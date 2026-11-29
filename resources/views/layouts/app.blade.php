@@ -22,10 +22,12 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('assets/css/store.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/immersive-3d.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/css/theme-palettes.css') }}">
     @stack('head')
     <script nonce="{{ request()->attributes->get('csp_nonce') }}" type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head>
-<body style="--ink: {{ $storeSettings->ink_color }}; --clay: {{ $storeSettings->accent_color }};">
+<body data-palette="botanical" style="--ink: {{ $storeSettings->ink_color }}; --clay: {{ $storeSettings->accent_color }};">
     <div class="announcement">
         {{ $storeSettings->tagline ?: 'زیبایی، از جزئیات آغاز می‌شود' }}
         <span>✦</span>
@@ -49,6 +51,15 @@
             <a href="{{ route('about') }}">داستان ما</a>
             <a href="{{ route('contact.index') }}">ارتباط</a>
         </nav>
+        <div class="theme-tools" aria-label="انتخاب رنگ و ساعت تهران">
+            <div class="theme-picker" role="group" aria-label="انتخاب تم رنگی">
+                <button class="theme-swatch" type="button" data-theme-choice="champagne" aria-label="تم شامپاینی" title="Champagne"></button>
+                <button class="theme-swatch" type="button" data-theme-choice="burgundy" aria-label="تم زرشکی" title="Burgundy"></button>
+                <button class="theme-swatch" type="button" data-theme-choice="botanical" aria-label="تم سبز گیاهی" title="Botanical"></button>
+                <button class="theme-swatch" type="button" data-theme-choice="pearl" aria-label="تم مرواریدی" title="Pearl"></button>
+            </div>
+            <time class="tehran-clock" id="tehran-clock" aria-label="تاریخ و ساعت تهران" dir="ltr">----</time>
+        </div>
         <div class="header-actions">
             <a href="{{ route('shop') }}" aria-label="جستجو">⌕</a>
             <a href="{{ auth()->check()&&!auth()->user()->is_admin?route('account.index'):route('customer.login') }}">{{ auth()->check()&&!auth()->user()->is_admin?'حساب کاربری':'ورود مشتری' }}</a>
@@ -104,5 +115,7 @@
 
     <script nonce="{{ request()->attributes->get('csp_nonce') }}" src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" defer></script>
     <script nonce="{{ request()->attributes->get('csp_nonce') }}" type="module" src="{{ asset('assets/js/store.js') }}"></script>
+    <script nonce="{{ request()->attributes->get('csp_nonce') }}" src="{{ asset('assets/js/immersive-3d.js') }}" defer></script>
+    <script nonce="{{ request()->attributes->get('csp_nonce') }}" src="{{ asset('assets/js/theme-switcher.js') }}" defer></script>
 </body>
 </html>
