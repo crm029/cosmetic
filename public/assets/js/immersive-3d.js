@@ -4,7 +4,7 @@
   const coarse = window.matchMedia('(pointer: coarse)').matches;
   const finePointer = !coarse && !reduce;
   const $ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
-  const revealTargets = $('.trust-strip,.section-block,.editorial,.page-intro,.shop-layout,.detail-layout,.checkout-layout,.cart-layout,.site-footer');
+  const revealTargets = $('.trust-strip,.section-block,.editorial,.featured-spotlight,.about-preview,.page-intro,.shop-layout,.detail-layout,.checkout-layout,.cart-layout,.site-footer');
   if (!reduce && 'IntersectionObserver' in window) {
     const revealObserver = new IntersectionObserver((entries, observer) => {
       entries.forEach(entry => { if (!entry.isIntersecting) return; entry.target.classList.add('depth-reveal', 'is-visible'); observer.unobserve(entry.target); });
