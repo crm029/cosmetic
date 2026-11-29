@@ -27,7 +27,7 @@
     @stack('head')
     <script nonce="{{ request()->attributes->get('csp_nonce') }}" type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head>
-<body data-palette="botanical">
+<body data-palette="botanical" style="--ink: {{ $storeSettings->ink_color }}; --clay: {{ $storeSettings->accent_color }};">
     <div class="announcement">
         {{ $storeSettings->tagline ?: 'زیبایی، از جزئیات آغاز می‌شود' }}
         <span>✦</span>
