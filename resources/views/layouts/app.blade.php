@@ -1,108 +1,59 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $seoTitle ?? $storeSettings->store_name }}</title>
-    <meta name="description" content="{{ $seoDescription ?? 'فروشگاه تخصصی محصولات زیبایی و مراقبت پوست و مو.' }}">
-    <meta name="robots" content="{{ $noIndex ? 'noindex,nofollow' : 'index,follow' }}">
-    <link rel="canonical" href="{{ $canonicalUrl }}">
-    <meta name="theme-color" content="#f4eee8">
-    <meta property="og:type" content="{{ isset($product) ? 'product' : 'website' }}">
-    <meta property="og:url" content="{{ $canonicalUrl }}">
-    <meta property="og:title" content="{{ $seoTitle ?? $storeSettings->store_name }}">
-    <meta property="og:description" content="{{ $seoDescription ?? 'فروشگاه تخصصی محصولات زیبایی.' }}">
-    @if($socialImage)
-        <meta property="og:image" content="{{ $socialImage }}">
-    @endif
-    <meta name="twitter:card" content="{{ $socialImage ? 'summary_large_image' : 'summary' }}">
-    <meta name="twitter:title" content="{{ $seoTitle ?? $storeSettings->store_name }}">
-    <meta name="twitter:description" content="{{ $seoDescription ?? 'فروشگاه تخصصی محصولات زیبایی.' }}">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('assets/css/store.css') }}">
-    @stack('head')
-    <script nonce="{{ request()->attributes->get('csp_nonce') }}" type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+ <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+ <title>{{ $seoTitle ?? $storeSettings->store_name }}</title>
+ <meta name="description" content="{{ $seoDescription ?? 'فروشگاه تخصصی محصولات زیبایی و مراقبت پوست و مو.' }}">
+ <meta name="robots" content="{{ $noIndex ? 'noindex,nofollow' : 'index,follow' }}"><link rel="canonical" href="{{ $canonicalUrl }}">
+ <meta name="theme-color" content="#29251f"><meta property="og:type" content="{{ isset($product) ? 'product' : 'website' }}"><meta property="og:url" content="{{ $canonicalUrl }}"><meta property="og:title" content="{{ $seoTitle ?? $storeSettings->store_name }}"><meta property="og:description" content="{{ $seoDescription ?? 'فروشگاه تخصصی محصولات زیبایی.' }}">
+ @if($socialImage)<meta property="og:image" content="{{ $socialImage }}">@endif
+ <meta name="twitter:card" content="{{ $socialImage ? 'summary_large_image' : 'summary' }}"><meta name="twitter:title" content="{{ $seoTitle ?? $storeSettings->store_name }}"><meta name="twitter:description" content="{{ $seoDescription ?? 'فروشگاه تخصصی محصولات زیبایی.' }}">
+ <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+ <link rel="stylesheet" href="{{ asset('assets/css/store.css') }}">@stack('head')
+ <script nonce="{{ request()->attributes->get('csp_nonce') }}" type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head>
-<body style="--ink: {{ $storeSettings->ink_color }}; --clay: {{ $storeSettings->accent_color }};">
-    <div class="announcement">
-        {{ $storeSettings->tagline ?: 'زیبایی، از جزئیات آغاز می‌شود' }}
-        <span>✦</span>
-        تجربه‌ای تازه در مراقبت روزانه
-    </div>
-
-    <header class="site-header">
-        <a class="brand" href="{{ route('home') }}">
-            @if($storeSettings->logo_path)
-<img class="brand-logo" src="{{ asset('storage/'.$storeSettings->logo_path) }}" alt="{{ $storeSettings->store_name }}">
+<body class="{{ request()->is('admin*') ? 'admin-shell' : 'storefront' }}" style="--ink: {{ $storeSettings->ink_color }}; --clay: {{ $storeSettings->accent_color }};">
+@if(!request()->is('admin*'))
+ <div class="taha-announcement">{{ $storeSettings->tagline ?: 'زیبایی، فراتر از انتظار' }} <span>✦</span> تجربه‌ای تازه در دنیای زیبایی</div>
+ <header class="taha-header">
+  <a class="taha-brand" href="{{ route('home') }}">
+   @if($storeSettings->logo_path)<img src="{{ asset('storage/'.$storeSettings->logo_path) }}" alt="{{ $storeSettings->store_name }}">@else<span class="taha-brand-mark">T</span>@endif
+   <span><b>TAHA <i>COSMETIC</i></b><small>THE BEAUTY EXPERIENCE</small></span>
+  </a>
+  <nav class="taha-nav" aria-label="منوی اصلی"><a href="{{ route('home') }}">خانه</a><a href="{{ route('shop') }}">فروشگاه</a><a href="{{ route('about') }}">درباره ما</a><a href="{{ route('faq') }}">سؤالات متداول</a><a href="{{ route('contact.index') }}">تماس با ما</a></nav>
+  <form class="taha-search" action="{{ route('shop') }}" method="GET"><input type="search" name="q" value="{{ request('q') }}" placeholder="جست‌وجوی محصولات..." aria-label="جست‌وجوی محصولات"><button type="submit" aria-label="جستجو">⌕</button></form>
+  <div class="taha-actions">
+   <div class="taha-palettes" aria-label="انتخاب تم رنگی"><button type="button" data-theme="champagne" aria-label="شامپاینی" title="Champagne"></button><button type="button" data-theme="burgundy" aria-label="زرشکی" title="Burgundy"></button><button type="button" data-theme="botanical" aria-label="سبز گیاهی" title="Botanical"></button><button type="button" data-theme="pearl" aria-label="مرواریدی" title="Pearl"></button></div>
+   <a class="taha-account" href="{{ auth()->check()&&!auth()->user()->is_admin?route('account.index'):route('customer.login') }}">ورود</a>
+   <a class="taha-cart" href="{{ route('cart.index') }}">سبد خرید <span>{{ array_sum(session('cart',[])) }}</span></a>
+  </div>
+ </header>
 @else
-<span class="brand-mark">{{ mb_substr($storeSettings->store_name,0,1) }}</span>
+ <div class="announcement">{{ $storeSettings->tagline ?: 'زیبایی، از جزئیات آغاز می‌شود' }} <span>✦</span> پنل مدیریت فروشگاه</div>
+ <header class="site-header">
+  <a class="brand" href="{{ route('home') }}">@if($storeSettings->logo_path)<img class="brand-logo" src="{{ asset('storage/'.$storeSettings->logo_path) }}" alt="{{ $storeSettings->store_name }}">@else<span class="brand-mark">T</span>@endif<span>{{ $storeSettings->store_name }}<small>ADMINISTRATION</small></span></a>
+  <nav class="main-nav"><a href="{{ route('home') }}">مشاهده سایت</a><a href="{{ route('admin.dashboard') }}">داشبورد</a></nav>
+  <div class="header-actions"><a href="{{ route('admin.dashboard') }}">پنل مدیریت</a></div>
+ </header>
 @endif
-            <span>{{ $storeSettings->store_name }}<small>THE BEAUTY EDIT</small></span>
-        </a>
-        <nav class="main-nav" aria-label="منوی اصلی">
-            <a href="{{ route('home') }}">خانه</a>
-            <a href="{{ route('shop') }}">فروشگاه</a>
-            <a href="{{ route('orders.track') }}">پیگیری سفارش</a>
-            <a href="{{ auth()->check()&&!auth()->user()->is_admin?route('account.index'):route('customer.login') }}">حساب من</a>
-            <a href="{{ route('about') }}">داستان ما</a>
-            <a href="{{ route('contact.index') }}">ارتباط</a>
-        </nav>
-        <div class="header-actions">
-            <a href="{{ route('shop') }}" aria-label="جستجو">⌕</a>
-            <a href="{{ auth()->check()&&!auth()->user()->is_admin?route('account.index'):route('customer.login') }}">{{ auth()->check()&&!auth()->user()->is_admin?'حساب کاربری':'ورود مشتری' }}</a>
-            <a class="bag-link" href="{{ route('cart.index') }}">سبد خرید <span>{{ array_sum(session('cart',[])) }}</span></a>
-        </div>
-    </header>
-
-    @if(session('success'))
-        <div class="global-notice">{{ session('success') }}</div>
-    @endif
-
-    <main>
-        @yield('content')
-    </main>
-
-    <footer id="footer" class="site-footer">
-        <div>
-            <a class="brand footer-brand" href="{{ route('home') }}">
-                @if($storeSettings->logo_path)
-                    <img class="brand-logo" src="{{ asset('storage/'.$storeSettings->logo_path) }}" alt="{{ $storeSettings->store_name }}">
-                @else
-                    <span class="brand-mark">{{ mb_substr($storeSettings->store_name,0,1) }}</span>
-                @endif
-                <span>{{ $storeSettings->store_name }}<small>THE BEAUTY EDIT</small></span>
-            </a>
-            <p>انتخاب‌هایی برای مراقبت بهتر، هر روز.</p>
-        </div>
-        <div>
-            <strong>راهنمای خرید</strong>
-            <a href="{{ route('shop') }}">فروشگاه</a>
-            <a href="{{ route('about') }}">درباره ما</a>
-            <a href="{{ route('faq') }}">پرسش‌های متداول</a>
-            <a href="{{ route('terms') }}">قوانین خرید</a>
-            <a href="{{ route('privacy') }}">حریم خصوصی</a>
-            <a href="{{ route('orders.track') }}">پیگیری سفارش</a>
-        </div>
-        <div>
-            <strong>همراه شما</strong>
-            <a href="{{ route('contact.index') }}">تماس با ما</a>
-            <a href="{{ route('contact.index') }}">پشتیبانی</a>
-            @if($storeSettings->support_mobile)
-                <small>{{ $storeSettings->support_mobile }}</small>
-            @endif
-            @if($storeSettings->support_email)
-                <small>{{ $storeSettings->support_email }}</small>
-            @endif
-            @if($storeSettings->address)
-                <small>{{ $storeSettings->address }}</small>
-            @endif
-        </div>
-        <small class="copyright">© {{ date('Y') }} {{ $storeSettings->store_name }} — تمامی حقوق محفوظ است.</small>
-    </footer>
-
-    <script nonce="{{ request()->attributes->get('csp_nonce') }}" src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" defer></script>
-    <script nonce="{{ request()->attributes->get('csp_nonce') }}" type="module" src="{{ asset('assets/js/store.js') }}"></script>
-</body>
-</html>
+@if(session('success'))<div class="global-notice">{{ session('success') }}</div>@endif
+<main>@yield('content')</main>
+@if(!request()->is('admin*'))
+ <footer class="taha-footer">
+  <div class="taha-footer-main">
+   <div class="taha-footer-brand"><a href="{{ route('home') }}">TAHA <span>COSMETIC</span></a><p>{{ $storeSettings->tagline ?: 'زیبایی، فراتر از انتظار' }}</p></div>
+   <div><h3>راهنمای خرید</h3><a href="{{ route('shop') }}">فروشگاه</a><a href="{{ route('about') }}">درباره ما</a><a href="{{ route('faq') }}">پرسش‌های متداول</a><a href="{{ route('terms') }}">قوانین خرید</a><a href="{{ route('privacy') }}">حریم خصوصی</a></div>
+   <div><h3>همراه شما</h3><a href="{{ route('contact.index') }}">تماس با ما</a><a href="{{ route('orders.track') }}">پیگیری سفارش</a>@if($storeSettings->support_mobile)<a href="tel:{{ $storeSettings->support_mobile }}">{{ $storeSettings->support_mobile }}</a>@endif @if($storeSettings->support_email)<a href="mailto:{{ $storeSettings->support_email }}">{{ $storeSettings->support_email }}</a>@endif @if($storeSettings->address)<p>{{ $storeSettings->address }}</p>@endif</div>
+  </div><div class="taha-footer-bottom"><span>© {{ date('Y') }} {{ $storeSettings->store_name }} — تمامی حقوق محفوظ است.</span><span>TAHA COSMETIC · BEAUTY & CARE</span></div>
+ </footer>
+@else
+ <footer id="footer" class="site-footer"><div><a class="brand footer-brand" href="{{ route('home') }}"><span class="brand-mark">T</span><span>{{ $storeSettings->store_name }}<small>THE BEAUTY EDIT</small></span></a><p>انتخاب‌هایی برای مراقبت بهتر، هر روز.</p></div><div><strong>راهنمای خرید</strong><a href="{{ route('shop') }}">فروشگاه</a><a href="{{ route('about') }}">درباره ما</a><a href="{{ route('faq') }}">پرسش‌های متداول</a><a href="{{ route('terms') }}">قوانین خرید</a></div><div><strong>همراه شما</strong><a href="{{ route('contact.index') }}">تماس با ما</a></div><small class="copyright">© {{ date('Y') }} {{ $storeSettings->store_name }} — تمامی حقوق محفوظ است.</small></footer>
+@endif
+<script nonce="{{ request()->attributes->get('csp_nonce') }}" src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" defer></script>
+<script nonce="{{ request()->attributes->get('csp_nonce') }}" type="module" src="{{ asset('assets/js/store.js') }}"></script>
+@if(!request()->is('admin*'))
+<script nonce="{{ request()->attributes->get('csp_nonce') }}">
+(()=>{const root=document.documentElement;const themes={champagne:{bg:'#29251f',surface:'#383027',surface2:'#453a30',text:'#f7f2e9',muted:'#c5b7a4',accent:'#b99a70',accent2:'#e8d7bd',line:'#ffffff22',glow:'#b99a7030'},burgundy:{bg:'#171216',surface:'#301a25',surface2:'#452532',text:'#f3e7e8',muted:'#c9aeb7',accent:'#a94b65',accent2:'#e8d7d2',line:'#ffffff22',glow:'#8e344a45'},botanical:{bg:'#20271f',surface:'#303a30',surface2:'#414b3d',text:'#f2efe6',muted:'#c4c8b8',accent:'#89977a',accent2:'#d9d6c5',line:'#ffffff22',glow:'#89977a40'},pearl:{bg:'#171620',surface:'#302e3c',surface2:'#403d4c',text:'#f1eff8',muted:'#c5c2d2',accent:'#b9b2d1',accent2:'#e9e6f2',line:'#ffffff25',glow:'#b9b2d140'}};const buttons=[...document.querySelectorAll('.taha-palettes button')];function setTheme(name){const theme=themes[name];if(!theme)return;Object.entries(theme).forEach(([key,value])=>root.style.setProperty('--taha-'+key,value));buttons.forEach(button=>button.classList.toggle('active',button.dataset.theme===name));try{localStorage.setItem('taha-theme',name)}catch(e){}}let saved='champagne';try{saved=localStorage.getItem('taha-theme')||'champagne'}catch(e){}setTheme(saved);buttons.forEach(button=>button.addEventListener('click',()=>setTheme(button.dataset.theme)));document.querySelectorAll('.taha-marquee-track').forEach(track=>{if(track.scrollWidth<track.parentElement.clientWidth*2)track.setAttribute('aria-hidden','true')});if(window.gsap&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){window.gsap.from('.taha-hero-copy > *',{y:24,opacity:0,duration:.8,stagger:.1,ease:'power2.out'});window.gsap.from('.taha-scene',{opacity:0,scale:.94,duration:1.1,ease:'power2.out',delay:.15})}})();
+</script>
+@endif
+</body></html>
