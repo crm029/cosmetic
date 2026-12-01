@@ -1,9 +1,9 @@
 <?php
-namespace App\\Http\\Controllers;
-use App\\Models\\Category;
-use App\\Models\\Product;
-use App\\Models\\StoreSetting;
-use Illuminate\\View\\View;
+namespace App\Http\Controllers;
+use App\Models\Category;
+use App\Models\Product;
+use App\Models\StoreSetting;
+use Illuminate\View\View;
 class HomeController extends Controller {
  public function index(): View {
   $store=StoreSetting::current();
