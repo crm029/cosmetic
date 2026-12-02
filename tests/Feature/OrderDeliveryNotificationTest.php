@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Order;
+use App\Models\IntegrationSetting;
 use App\Models\User;
 use App\Services\SmsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -15,14 +16,8 @@ class OrderDeliveryNotificationTest extends TestCase
 
     public function test_delivery_confirmation_sms_is_sent_only_once(): void
     {
-        config(['services.0098sms' => [
-            'base_url' => 'https://sms.example.test/send',
-            'username' => 'test-user',
-            'password' => 'test-password',
-            'sender' => '1000',
-            'domain' => '0098',
-        ]]);
-        Http::fake(['sms.example.test/*' => Http::response('0', 200)]);
+        IntegrationSetting::create(['sms_enabled'=>true,'sms_endpoint'=>'https://www.0098vip.com/sendsmslink.aspx','sms_username'=>'test-user','sms_password'=>'test-password','sms_sender'=>'1000','sms_domain'=>'0098']);
+        Http::fake(['www.0098vip.com/*' => Http::response('0', 200)]);
 
         $order = Order::create([
             'order_number' => 'CS-DELIVERY-SMS-001',
