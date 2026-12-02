@@ -825,6 +825,6 @@ html[data-theme="pomegranate"] body.storefront .taha-cart span{
 
 .payment-result-retry{display:grid;gap:14px;margin:26px auto 0;padding:22px;background:#f4ede5;border:1px solid var(--line);text-align:right}
 .payment-result-retry .checkout-field{display:grid;gap:8px}
-.payment-result-retry input{width:100%;min-height:46px;padding:10px 13px;border:1px solid var(--line);background:#fffaf5;color:var(--ink);font:inherit;direction:ltr;text-align:left}
+.payment-result-retry input{width:100%;min-height:46px;padding:10px 13px;border:1px solid var(--line);background:#fffaf5;color:var(--taha-text,#40332d);font:inherit;direction:ltr;text-align:left}
 .payment-result-retry button{width:100%;justify-content:center}
 .payment-result-retry small{color:var(--muted);font-size:11px;line-height:1.9}
