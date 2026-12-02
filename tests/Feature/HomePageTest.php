@@ -4,6 +4,7 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\ContactMessage;
 use App\Models\Order;
+use App\Models\IntegrationSetting;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\StoreSetting;
@@ -19,6 +20,17 @@ use Tests\TestCase;
 class HomePageTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        IntegrationSetting::create([
+            'zarinpal_enabled' => true,
+            'zarinpal_merchant_id' => 'test-merchant',
+            'zarinpal_environment' => 'production',
+        ]);
+    }
 
     public function test_order_paid_sms_is_claimed_and_sent_only_once(): void
     {
