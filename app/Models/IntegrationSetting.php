@@ -48,7 +48,7 @@ class IntegrationSetting extends Model
         return filled($this->sms_sender)
             && filled($this->sms_username)
             && filled($this->sms_password)
-            && filled($this->sms_domain)
+            && preg_match('/^[A-Za-z0-9.-]{1,20}$/', (string) $this->sms_domain) === 1
             && ($parts['scheme'] ?? null) === 'https'
             && in_array($host, [
                 'www.0098vip.com', '0098vip.com', 'www.0098sms.com', '0098sms.com',
