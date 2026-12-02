@@ -29,6 +29,8 @@ class OrderTrackingController extends Controller {
    return redirect()->away($fresh->payment_authority ? $gateway->startPayUrl($fresh) : $gateway->requestPayment($fresh));
   } catch(\Throwable $e) {
    report($e);
+   $fresh=$order->fresh();
+   if($fresh&&!$fresh->payment_authority)DB::transaction(fn()=>$reservations->releaseForOrder($fresh));
    return back()->withErrors(['payment'=>$e instanceof \RuntimeException?$e->getMessage():'ساخت لینک پرداخت ناموفق بود. کمی بعد دوباره تلاش کنید.']);
   }
  }
