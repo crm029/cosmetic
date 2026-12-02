@@ -44,7 +44,7 @@
                     <option value="">ابتدا تنوع موردنظر را انتخاب کنید</option>
                     @foreach($variants as $variant)
                         <option value="{{ $variant->id }}" data-price="{{ $variant->price ?? '' }}" data-compare="{{ $variant->compare_price ?? '' }}" data-stock="{{ $variant->available_stock }}" @selected(old('variant_id')==$variant->id)>
-                            {{ $variant->name }}@if($variant->attributes) — {{ collect($variant->attributes)->map(fn($value,$key)=>$key.': '.$value)->implode('، ') }}@endif
+                            {{ $variant->name }}@if($variant->attributes) — {{ collect($variant->attributes)->except(['مقدار','واحد'])->map(fn($value,$key)=>$key.': '.$value)->when(isset($variant->attributes['مقدار'],$variant->attributes['واحد']),fn($items)=>$items->push('اندازه: '.$variant->attributes['مقدار'].' '.$variant->attributes['واحد']))->implode('، ') }}@endif
                         </option>
                     @endforeach
                 </select>
