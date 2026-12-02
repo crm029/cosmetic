@@ -69,7 +69,7 @@ class SmsService
 
     private function orderReference(Order $order): string
     {
-        return mb_substr((string) $order->order_number, 0, 30, 'UTF-8');
+        return mb_substr((string) $order->order_number, 0, 40, 'UTF-8');
     }
 
     private function dispatchOnce(Order $order, string $sentColumn, string $claimedColumn, callable $send): bool
