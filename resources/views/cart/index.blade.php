@@ -3,6 +3,7 @@
 <section class="page-intro"><span class="eyebrow">YOUR SELECTION</span><h1>سبد <em>خرید</em></h1></section>
 <section class="section-block cart-page">
 @if(session('success'))<p class="notice-success">{{ session('success') }}</p>@endif
+@if(session('cart_warning'))<p class="notice-info">{{ session('cart_warning') }}</p>@endif
 @if($errors->any())<p class="notice-error">{{ $errors->first() }}</p>@endif
 @if(count($lines))
 <div class="cart-lines">
