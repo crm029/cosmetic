@@ -145,7 +145,8 @@ document.addEventListener('DOMContentLoaded',function(){
             controller=new AbortController();
             lastQuery=query;
             try{
-                const response=await fetch(input.dataset.liveSearch+'?q='+encodeURIComponent(query),{headers:{'Accept':'application/json'},signal:controller.signal});
+                const params=new URLSearchParams(new FormData(document.getElementById('shop-filter-form')));params.set('q',query);
+                const response=await fetch(input.dataset.liveSearch+'?'+params.toString(),{headers:{'Accept':'application/json'},signal:controller.signal});
                 if(!response.ok)throw new Error('جست‌وجو انجام نشد.');
                 const payload=await response.json();
                 if(input.value.trim()!==lastQuery)return;
