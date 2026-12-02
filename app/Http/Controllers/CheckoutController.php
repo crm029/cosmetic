@@ -24,22 +24,27 @@ class CheckoutController extends Controller {
  public function index(Request $request): View|RedirectResponse {
   $cart=$request->session()->get('cart',[]);if(empty($cart))return redirect()->route('cart.index');
   if(!is_array($cart)||count($cart)>50)return redirect()->route('cart.index')->withErrors(['cart'=>'سبد خرید معتبر نیست؛ لطفاً دوباره محصولات را انتخاب کنید.']);
-  $lines=[];$subtotal=0;
+  $lines=[];$subtotal=0;$validCart=[];$removedUnavailable=false;
   foreach($cart as $key=>$quantity){
    [$productId,$variantId]=$this->parseCartKey($key);$product=Product::with('variants')->find($productId);
-   if(!$product||!$product->is_active)return redirect()->route('cart.index')->withErrors(['cart'=>'یکی از محصولات سبد خرید دیگر در دسترس نیست.']);
+   if(!$product||!$product->is_active){$removedUnavailable=true;continue;}
    $variant=$variantId?ProductVariant::where('product_id',$productId)->where('is_active',true)->find($variantId):null;
-   if($variantId&&!$variant)return redirect()->route('cart.index')->withErrors(['cart'=>'یکی از تنوع‌های انتخاب‌شده دیگر فعال نیست.']);
-   if($product->variants->isNotEmpty()&&!$variant)return redirect()->route('cart.index')->withErrors(['cart'=>'برای محصول '.$product->name.' باید تنوع را دوباره انتخاب کنید.']);
-   $price=$variant?$variant->price:$product->price;if($price===null)return redirect()->route('cart.index')->withErrors(['cart'=>'قیمت '.$product->name.' نیازمند استعلام است و امکان پرداخت آنلاین ندارد.']);
+   if(($variantId&&!$variant)||($product->variants->isNotEmpty()&&!$variant)){$removedUnavailable=true;continue;}
+   $price=$variant?$variant->price:$product->price;
+   if($price===null){$removedUnavailable=true;continue;}
    $qty=(int)$quantity;$stock=$variant?(int)$variant->stock:(int)$product->stock;
-   if($qty<1||$qty>20||$qty>$stock-$this->reserved($productId,$variant?->id))return redirect()->route('cart.index')->withErrors(['cart'=>'موجودی آزاد '.$product->name.' برای تنوع انتخاب‌شده کافی نیست.']);
-   $line=$price*$qty;$subtotal+=$line;$lines[]=['product'=>$product,'variant'=>$variant,'quantity'=>$qty,'unit_price'=>$price,'line_total'=>$line];
+   if($qty<1||$qty>20)return redirect()->route('cart.index')->withErrors(['cart'=>'تعداد انتخاب‌شده برای '.$product->name.' معتبر نیست.']);
+   if($qty>$stock-$this->reserved($productId,$variant?->id))return redirect()->route('cart.index')->withErrors(['cart'=>'موجودی آزاد '.$product->name.' برای تنوع انتخاب‌شده کافی نیست.']);
+   $validCart[$key]=$qty;$line=$price*$qty;$subtotal+=$line;
+   $lines[]=['product'=>$product,'variant'=>$variant,'quantity'=>$qty,'unit_price'=>$price,'line_total'=>$line];
   }
+  if($validCart!==$cart)$request->session()->put('cart',$validCart);
+  if($removedUnavailable)return redirect()->route('cart.index')->withErrors(['cart'=>'محصول یا تنوع ناموجود از سبد خرید حذف شد. لطفاً سبد را بررسی کنید.']);
+  if(empty($validCart))return redirect()->route('cart.index')->withErrors(['cart'=>'سبد خرید خالی است یا محصولات آن دیگر در دسترس نیستند.']);
   $settings=StoreSetting::current();$fee=$settings->shipping_fee_toman;$threshold=$settings->free_shipping_threshold_toman;
   $shippingMethod=$request->query('shipping_method','post')==='pickup'?'pickup':'post';
   $shipping=$shippingMethod==='pickup'?0:(($threshold>0&&$subtotal>=$threshold)?0:$fee);
-  $coupon=\App\Models\Coupon::where('code',$request->session()->get('coupon_code'))->first();
+  $coupon=\\App\\Models\\Coupon::where('code',$request->session()->get('coupon_code'))->first();
   $discount=$coupon&&$coupon->isAvailable()?$coupon->discountFor($subtotal):0;$total=max(0,$subtotal+$shipping-$discount);
   return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','shippingMethod','settings'));
  }
