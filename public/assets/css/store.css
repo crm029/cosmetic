@@ -696,3 +696,39 @@ body.storefront .taha-header{isolation:isolate}
 body.storefront .taha-actions,body.storefront .taha-palettes{position:relative;z-index:2;pointer-events:auto}
 body.storefront .taha-palettes button{position:relative;z-index:3;display:inline-block;flex:0 0 auto;cursor:pointer;pointer-events:auto;touch-action:manipulation}
 body.storefront .taha-palettes button:focus-visible{outline:2px solid var(--taha-accent2);outline-offset:4px}
+
+
+/* Persian Pomegranate theme: warm cream surfaces with visible pomegranate UI accents.
+   Product photography is intentionally left untouched. */
+html[data-theme="pomegranate"] body.storefront .taha-header{
+ border-bottom:2px solid color-mix(in srgb,var(--taha-accent) 55%,transparent);
+}
+html[data-theme="pomegranate"] body.storefront .taha-brand-mark{
+ color:var(--taha-accent);border-color:var(--taha-accent);
+}
+html[data-theme="pomegranate"] body.storefront .taha-nav a:hover,
+html[data-theme="pomegranate"] body.storefront .taha-account:hover,
+html[data-theme="pomegranate"] body.storefront .taha-footer-main a:hover{
+ color:var(--taha-accent);
+}
+html[data-theme="pomegranate"] body.storefront .taha-announcement span,
+html[data-theme="pomegranate"] body.storefront .taha-eyebrow,
+html[data-theme="pomegranate"] body.storefront .taha-section-head .taha-kicker{
+ color:var(--taha-accent);
+}
+html[data-theme="pomegranate"] body.storefront .taha-footer{
+ border-top:2px solid color-mix(in srgb,var(--taha-accent) 45%,transparent);
+}
+html[data-theme="pomegranate"] body.storefront .taha-footer-main h3,
+html[data-theme="pomegranate"] body.storefront .taha-footer-brand>a,
+html[data-theme="pomegranate"] body.storefront .taha-footer-brand>a span{
+ color:var(--taha-accent2);
+}
+html[data-theme="pomegranate"] body.storefront .taha-product-tag,
+html[data-theme="pomegranate"] body.storefront .taha-stock-tag{
+ background:var(--taha-accent);
+ color:#fff!important;
+}
+html[data-theme="pomegranate"] body.storefront .text-link{
+ border-color:var(--taha-accent);
+}
