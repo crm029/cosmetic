@@ -28,16 +28,22 @@ class OrderFulfillmentService {
    $reservations=DB::table('stock_reservations')->where('order_id',$lockedOrder->id)->get();
    $active=DB::table('stock_reservations')->where('order_id',$lockedOrder->id)->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now())->get()->groupBy(fn($r)=>$this->key($r->product_id,$r->product_variant_id))->map(fn($rows)=>(int)$rows->sum('quantity'));
    $required=$items->map(fn($rows)=>(int)$rows->sum('quantity'));
-   if($reservations->isNotEmpty()&&$active->sortKeys()->all()!==$required->sortKeys()->all()){
+   $activeMatches=$active->sortKeys()->all()===$required->sortKeys()->all();
+   $hasUnexpectedActive=$active->keys()->diff($required->keys())->isNotEmpty();
+   foreach($active as $key=>$quantity){
+    if(!isset($required[$key])||(int)$quantity>(int)$required[$key]){$hasUnexpectedActive=true;break;}
+   }
+   if($hasUnexpectedActive){
     DB::table('stock_reservations')->where('order_id',$lockedOrder->id)->whereNull('released_at')->whereNull('consumed_at')->update(['released_at'=>now(),'updated_at'=>now()]);
-    $this->changeStatus($lockedOrder,'paid_stock_issue','رزروهای فعال سفارش با اقلام سفارش مطابقت ندارند یا منقضی شده‌اند.');return false;
+    $this->changeStatus($lockedOrder,'paid_stock_issue','رزرو فعال اضافی یا ناسازگار با اقلام سفارش شناسایی شد.');return false;
    }
    $otherReservations=DB::table('stock_reservations')->whereIn('product_id',$productIds)->where('order_id','!=',$lockedOrder->id)->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now())->get()->groupBy(fn($r)=>$this->key($r->product_id,$r->product_variant_id))->map(fn($rows)=>(int)$rows->sum('quantity'));
    foreach($items as $key=>$rows){
     $first=$rows->first();$product=$products->get($first->product_id);$variant=$first->product_variant_id?$variants->get($first->product_variant_id):null;
     $stock=$variant?(int)$variant->stock:(int)($product?->stock??0);
     $reserved=(int)($otherReservations[$key]??0);
-    if(!$product||($first->product_variant_id&&!$variant)||($reservations->isEmpty()&&$stock-$reserved<(int)$rows->sum('quantity'))){
+    if(!$product||($first->product_variant_id&&!$variant)||$stock-$reserved<(int)$rows->sum('quantity')){
+     DB::table('stock_reservations')->where('order_id',$lockedOrder->id)->whereNull('released_at')->whereNull('consumed_at')->update(['released_at'=>now(),'updated_at'=>now()]);
      $this->changeStatus($lockedOrder,'paid_stock_issue','موجودی آزاد یکی از تنوع‌های سفارش کافی نیست.');return false;
     }
    }
@@ -48,7 +54,8 @@ class OrderFulfillmentService {
     $new=$previous-$quantity;
     StockMovement::create(['product_id'=>$product->id,'product_variant_id'=>$first->product_variant_id,'order_id'=>$lockedOrder->id,'type'=>'sale','quantity'=>-$quantity,'previous_stock'=>$previous,'new_stock'=>$new,'note'=>'کسر موجودی بابت سفارش '.$lockedOrder->order_number]);
    }
-   if($reservations->isNotEmpty())DB::table('stock_reservations')->where('order_id',$lockedOrder->id)->whereNull('released_at')->whereNull('consumed_at')->update(['consumed_at'=>now(),'updated_at'=>now()]);
+   if($activeMatches){DB::table('stock_reservations')->where('order_id',$lockedOrder->id)->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now())->update(['consumed_at'=>now(),'updated_at'=>now()]);}
+   else{DB::table('stock_reservations')->where('order_id',$lockedOrder->id)->whereNull('released_at')->whereNull('consumed_at')->update(['released_at'=>now(),'updated_at'=>now()]);}
    $lockedOrder->update(['stock_deducted_at'=>now()]);
    if($lockedOrder->user_id){
     $eligibleAmount=max(0,(int)$lockedOrder->subtotal-(int)$lockedOrder->discount_amount);$points=intdiv($eligibleAmount,10000);
