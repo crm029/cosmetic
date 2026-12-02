@@ -74,15 +74,6 @@ const hero=document.querySelector('.hero-art');if(hero&&!reduced)mountHero3D(her
 const productViewer=document.querySelector('.product-3d-viewer');if(productViewer)mountProductModel(productViewer);
 const productStage=document.querySelector('[data-3d-placeholder="true"]');if(productStage&&!productViewer&&!reduced)mountHero3D(productStage);
 
-const shippingMethod=document.querySelector('#shipping-method');
-if(shippingMethod){
- shippingMethod.addEventListener('change',()=>{
-  const url=new URL(window.location.href);
-  url.searchParams.set('shipping_method',shippingMethod.value==='pickup'?'pickup':'post');
-  window.location.assign(url.toString());
- });
-}
-
 if(window.gsap&&!reduced){
  const heroCopy=document.querySelector('.hero-copy');
  if(heroCopy&&heroCopy.children.length){
