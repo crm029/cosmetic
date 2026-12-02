@@ -51,7 +51,14 @@ class CustomerAuthController extends Controller {
    Order::where('mobile',$data['mobile'])->whereNull('user_id')->update(['user_id'=>$user->id]);
    return ['user_id'=>$user->id];
   });
-  if(isset($result['error']))return back()->withErrors(['code'=>$result['error']])->withInput(['mobile'=>$data['mobile']]);
+  if(isset($result['error'])){
+   Log::channel('security')->warning('customer_otp_verification_failed',[
+    'ip'=>$request->ip(),
+    'mobile_suffix'=>substr($data['mobile'],-3),
+    'reason'=>str_contains($result['error'],'نادرست')?'invalid_code':'expired_or_missing_code',
+   ]);
+   return back()->withErrors(['code'=>$result['error']])->withInput(['mobile'=>$data['mobile']]);
+  }
   Auth::loginUsingId($result['user_id']);
   $request->session()->regenerate();
   $request->session()->forget('customer_otp_mobile');
