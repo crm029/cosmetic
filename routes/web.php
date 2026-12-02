@@ -15,6 +15,7 @@ use App\Http\Controllers\ContactController;
 use App\Models\StoreSetting;
 use Illuminate\Support\Facades\Route;
 Route::get('/',[HomeController::class,'index'])->name('home');
+Route::get('/shop/suggestions',[ProductController::class,'suggestions'])->middleware('throttle:60,1')->name('shop.suggestions');
 Route::get('/shop',[ProductController::class,'index'])->name('shop');
 Route::get('/category/{category:slug}',[ProductController::class,'category'])->name('categories.show');
 Route::get('/product/{product:slug}',[ProductController::class,'show'])->name('products.show');
