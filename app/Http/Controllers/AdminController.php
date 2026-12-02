@@ -205,7 +205,7 @@ class AdminController extends Controller {
    'sms_sender'=>['nullable','string','max:50'],
    'sms_username'=>['nullable','string','max:190'],
    'sms_password'=>['nullable','string','max:500'],
-   'sms_domain'=>['required','in:0098'],
+   'sms_domain'=>['required','string','max:20','regex:/^[A-Za-z0-9.-]+$/'],
    'zarinpal_merchant_id'=>['nullable','uuid'],
    'zarinpal_environment'=>['required','in:sandbox,production'],
   ]);
