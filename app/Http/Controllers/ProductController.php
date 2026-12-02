@@ -16,21 +16,21 @@ class ProductController extends Controller {
    'sort'=>['nullable','in:latest,price_asc,price_desc'],
    'in_stock'=>['nullable','boolean'],
   ]);
-  $products=Product::with('category')->where('is_active',true)
+  $products=Product::with(['category','variants'])->where('is_active',true)
    ->when(!empty($filters['category']),fn($q)=>$q->whereHas('category',fn($c)=>$c->where('slug',$filters['category'])))
    ->when(!empty($filters['q']),function($q)use($filters){$term='%'.$filters['q'].'%';$q->where(function($search)use($term){$search->where('name','like',$term)->orWhere('short_description','like',$term)->orWhere('sku','like',$term);});})
-   ->when(isset($filters['min_price']),fn($q)=>$q->where('price','>=',$filters['min_price']))
-   ->when(isset($filters['max_price']),fn($q)=>$q->where('price','<=',$filters['max_price']))
-   ->when(!empty($filters['in_stock']),fn($q)=>$q->whereRaw('products.stock > (SELECT COALESCE(SUM(stock_reservations.quantity),0) FROM stock_reservations WHERE stock_reservations.product_id = products.id AND stock_reservations.released_at IS NULL AND stock_reservations.consumed_at IS NULL AND stock_reservations.expires_at > ?)',[now()]))
-   ->when(($filters['sort']??'latest')==='price_asc',fn($q)=>$q->orderBy('price'))
-   ->when(($filters['sort']??'latest')==='price_desc',fn($q)=>$q->orderByDesc('price'))
+   ->when(isset($filters['min_price']),fn($q)=>$q->where(function($s)use($filters){$s->where('price','>=',$filters['min_price'])->orWhereHas('variants',fn($v)=>$v->where('is_active',true)->where('price','>=',$filters['min_price']));}))
+   ->when(isset($filters['max_price']),fn($q)=>$q->where(function($s)use($filters){$s->where('price','<=',$filters['max_price'])->orWhereHas('variants',fn($v)=>$v->where('is_active',true)->where('price','<=',$filters['max_price']));}))
+   ->when(!empty($filters['in_stock']),fn($q)=>$q->whereRaw('products.stock > (SELECT COALESCE(SUM(stock_reservations.quantity),0) FROM stock_reservations WHERE stock_reservations.product_id = products.id AND stock_reservations.product_variant_id IS NULL AND stock_reservations.released_at IS NULL AND stock_reservations.consumed_at IS NULL AND stock_reservations.expires_at > ?)',[now()])->orWhereHas('variants',fn($v)=>$v->where('is_active',true)->whereRaw('product_variants.stock > (SELECT COALESCE(SUM(stock_reservations.quantity),0) FROM stock_reservations WHERE stock_reservations.product_variant_id = product_variants.id AND stock_reservations.released_at IS NULL AND stock_reservations.consumed_at IS NULL AND stock_reservations.expires_at > ?)',[now()])))
+   ->when(($filters['sort']??'latest')==='price_asc',fn($q)=>$q->orderByRaw('COALESCE(price,(SELECT MIN(price) FROM product_variants WHERE product_variants.product_id=products.id AND product_variants.is_active=1)) ASC'))
+   ->when(($filters['sort']??'latest')==='price_desc',fn($q)=>$q->orderByRaw('COALESCE(price,(SELECT MIN(price) FROM product_variants WHERE product_variants.product_id=products.id AND product_variants.is_active=1)) DESC'))
    ->when(($filters['sort']??'latest')==='latest',fn($q)=>$q->latest())
    ->paginate(12)->withQueryString();
   return view('shop.index',['products'=>$products,'categories'=>Category::where('is_active',true)->orderBy('sort_order')->get(),'seoTitle'=>'فروشگاه محصولات زیبایی | '.StoreSetting::current()->store_name,'seoDescription'=>'محصولات مراقبت پوست، مو و زیبایی را بررسی کنید.']);
  }
  public function category(Category $category): View {
   abort_unless($category->is_active,404);
-  $products=$category->products()->where('is_active',true)->latest()->paginate(12)->withQueryString();
+  $products=$category->products()->with('variants')->where('is_active',true)->latest()->paginate(12)->withQueryString();
   return view('shop.category',['category'=>$category,'products'=>$products,'seoTitle'=>$category->seo_title ?: $category->name.' | '.config('app.name'),'seoDescription'=>$category->seo_description ?: ($category->description ?: 'مشاهده محصولات '.$category->name)]);
  }
  public function show(Product $product): View {
