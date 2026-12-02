@@ -41,7 +41,7 @@ class IntegrationSetting extends Model
 
     public function smsReady(): bool
     {
-        $parts = parse_url((string) $this->sms_endpoint);
+        $parts = parse_url((string) $this->sms_endpoint) ?: [];
         $host = strtolower((string) ($parts['host'] ?? ''));
         $path = (string) ($parts['path'] ?? '');
 
