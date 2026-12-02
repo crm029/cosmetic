@@ -18,7 +18,29 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 class AdminController extends Controller {
- public function dashboard(): View { return view('admin.dashboard',['products'=>Product::count(),'categories'=>Category::count(),'customerCount'=>Order::distinct('mobile')->count('mobile'),'orderCount'=>Order::count(),'paidRevenue'=>Order::where('payment_status','paid')->sum('total'),'pendingCount'=>Order::where('payment_status','unpaid')->count(),'lowStockCount'=>Product::where('is_active',true)->whereRaw('(products.stock - COALESCE((SELECT SUM(quantity) FROM stock_reservations WHERE stock_reservations.product_id = products.id AND stock_reservations.released_at IS NULL AND stock_reservations.consumed_at IS NULL AND stock_reservations.expires_at > ?), 0) BETWEEN 1 AND 5)',[now()])->count(),'unreadMessages'=>ContactMessage::where('is_read',false)->count(),'orders'=>Order::latest()->take(8)->get()]); }
+ public function dashboard(): View {
+  $today=now()->startOfDay();
+  $chartRows=Order::query()->selectRaw('DATE(created_at) as day, SUM(total) as revenue, COUNT(*) as orders_count')
+   ->where('payment_status','paid')->whereBetween('created_at',[$today->copy()->subDays(6),now()])
+   ->groupBy('day')->orderBy('day')->get()->keyBy('day');
+  $salesChart=collect();
+  for($day=$today->copy()->subDays(6);$day<=$today;$day->addDay()){
+   $key=$day->toDateString();$row=$chartRows->get($key);
+   $salesChart->push(['label'=>$day->format('m/d'),'revenue'=>(int)($row->revenue??0),'orders'=>(int)($row->orders_count??0)]);
+  }
+  return view('admin.dashboard',[
+   'products'=>Product::count(),'categories'=>Category::count(),
+   'customerCount'=>Order::distinct('mobile')->count('mobile'),'orderCount'=>Order::count(),
+   'paidRevenue'=>(int)Order::where('payment_status','paid')->sum('total'),
+   'pendingCount'=>Order::where('payment_status','unpaid')->count(),
+   'awaitingShipmentCount'=>Order::where('status','processing')->where('payment_status','paid')->count(),
+   'attentionCount'=>Order::whereIn('status',['pending','paid_stock_issue','refund_required'])->count(),
+   'lowStockCount'=>Product::where('is_active',true)->whereRaw('(products.stock - COALESCE((SELECT SUM(quantity) FROM stock_reservations WHERE stock_reservations.product_id = products.id AND stock_reservations.released_at IS NULL AND stock_reservations.consumed_at IS NULL AND stock_reservations.expires_at > ?), 0) BETWEEN 1 AND 5)',[now()])->count(),
+   'unreadMessages'=>ContactMessage::where('is_read',false)->count(),
+   'orders'=>Order::latest()->take(8)->get(),'salesChart'=>$salesChart,
+   'maxDailyRevenue'=>max(1,(int)$salesChart->max('revenue')),
+  ]);
+ }
  public function products(Request $request): View {
   $filters=$request->validate(['q'=>['nullable','string','max:100'],'category_id'=>['nullable','integer','exists:categories,id'],'visibility'=>['nullable','in:active,inactive'],'stock_status'=>['nullable','in:low,out']]);
   $reservedQuery=DB::table('stock_reservations')->selectRaw('COALESCE(SUM(quantity), 0)')->whereColumn('product_id','products.id')->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now());
