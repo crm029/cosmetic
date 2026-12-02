@@ -25,7 +25,7 @@ class HomePageTest extends TestCase
     {
         parent::setUp();
 
-        IntegrationSetting::create([
+        IntegrationSetting::current()->update([
             'zarinpal_enabled' => true,
             'zarinpal_merchant_id' => 'test-merchant',
             'zarinpal_environment' => 'sandbox',
