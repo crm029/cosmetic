@@ -223,12 +223,14 @@ class AdminController extends Controller {
  public function updateIntegrationToggles(Request $request) {
   $data=$request->validate(['sms_enabled'=>['required','boolean'],'zarinpal_enabled'=>['required','boolean']]);
   $settings=IntegrationSetting::current();
+  $errors=[];
   if($request->boolean('sms_enabled')&&!$settings->smsReady()) {
-   return back()->withErrors(['sms'=>'برای فعال‌سازی پیامک، آدرس، شماره فرستنده، نام کاربری و رمز معتبر را ابتدا در بخش سوپرادمین ثبت کنید.']);
+   $errors['sms']='برای فعال‌سازی پیامک، آدرس، شماره فرستنده، نام کاربری و رمز معتبر را ابتدا در بخش سوپرادمین ثبت کنید.';
   }
   if($request->boolean('zarinpal_enabled')&&!$settings->zarinpalReady()) {
-   return back()->withErrors(['zarinpal'=>'برای فعال‌سازی زرین‌پال، مرچنت‌آیدی معتبر را ابتدا سوپرادمین ثبت کند.']);
+   $errors['zarinpal']='برای فعال‌سازی زرین‌پال، مرچنت‌آیدی معتبر را ابتدا سوپرادمین ثبت کند.';
   }
+  if($errors)return back()->withErrors($errors);
   $settings->update($data);
   return back()->with('success','وضعیت فعال‌سازی سرویس‌ها ذخیره شد.');
  }
