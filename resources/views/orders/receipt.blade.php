@@ -124,6 +124,9 @@
                 <div class="receipt-info-row"><span>نام مشتری</span><strong>{{ $order->customer_name }}</strong></div>
                 <div class="receipt-info-row"><span>شماره موبایل</span><strong dir="ltr">{{ $order->mobile }}</strong></div>
                 <div class="receipt-info-row"><span>روش دریافت</span><strong>{{ $order->delivery_option_name ?: ($isPickup ? 'تحویل حضوری' : 'ارسال با پست / پیک') }}</strong></div>
+                @if($order->delivery_option_description)
+                    <div class="receipt-info-row"><span>توضیحات دریافت</span><strong>{{ $order->delivery_option_description }}</strong></div>
+                @endif
                 @if(!$isPickup)
                     <div class="receipt-info-row"><span>نشانی تحویل</span><strong>{{ $order->shipping_address }}</strong></div>
                 @endif
