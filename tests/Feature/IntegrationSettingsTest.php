@@ -91,6 +91,24 @@ class IntegrationSettingsTest extends TestCase
         $this->assertFalse(IntegrationSetting::current()->zarinpal_enabled);
     }
 
+    public function test_regular_admin_can_only_toggle_integrations_after_super_admin_configures_them(): void
+    {
+        $this->smsSettings(false);
+        IntegrationSetting::current()->update([
+            'zarinpal_merchant_id' => '00000000-0000-0000-0000-000000000000',
+            'zarinpal_environment' => 'sandbox',
+        ]);
+
+        $admin = $this->admin();
+        $this->actingAsAdmin($admin)->patch(route('admin.integrations.toggles'), [
+            'sms_enabled' => 1,
+            'zarinpal_enabled' => 1,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertTrue(IntegrationSetting::current()->fresh()->sms_enabled);
+        $this->assertTrue(IntegrationSetting::current()->fresh()->zarinpal_enabled);
+    }
+
     public function test_sms_toggle_is_enforced_by_the_service_not_only_the_admin_interface(): void
     {
         $this->smsSettings(false);
