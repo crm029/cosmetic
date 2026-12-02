@@ -28,10 +28,10 @@
  <p class="settings-hint">مدیران فروشگاه فقط می‌توانند سرویس‌ها را روشن یا خاموش کنند. اطلاعات محرمانه فقط در اختیار سوپرادمین است.</p>
  <form method="POST" action="{{ route('admin.integrations.toggles') }}" class="admin-form">
   @csrf @method('PATCH')
-  <label class="full-field"><input type="checkbox" name="sms_enabled" value="1" @checked(old('sms_enabled',$integrationSettings->sms_enabled))> فعال‌سازی ارسال پیامک</label>
   <input type="hidden" name="sms_enabled" value="0">
-  <label class="full-field"><input type="checkbox" name="zarinpal_enabled" value="1" @checked(old('zarinpal_enabled',$integrationSettings->zarinpal_enabled))> فعال‌سازی درگاه زرین‌پال</label>
+  <label class="full-field"><input type="checkbox" name="sms_enabled" value="1" @checked(old('sms_enabled',$integrationSettings->sms_enabled))> فعال‌سازی ارسال پیامک</label>
   <input type="hidden" name="zarinpal_enabled" value="0">
+  <label class="full-field"><input type="checkbox" name="zarinpal_enabled" value="1" @checked(old('zarinpal_enabled',$integrationSettings->zarinpal_enabled))> فعال‌سازی درگاه زرین‌پال</label>
   <button class="button button-dark" type="submit">ذخیره وضعیت سرویس‌ها</button>
  </form>
 </section>
