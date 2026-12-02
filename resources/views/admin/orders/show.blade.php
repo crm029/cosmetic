@@ -3,10 +3,18 @@
 <section class="admin-wrap">@if($errors->any())<p class="notice-error">{{ $errors->first() }}</p>@endif<div class="admin-top"><div><span class="eyebrow">ORDER DETAILS</span><h1>{{ $order->order_number }}</h1></div><a class="text-link" href="{{ route('admin.orders') }}">بازگشت به سفارش‌ها ←</a></div>
 <div class="admin-panel"><h2>مشخصات مشتری</h2><p>{{ $order->customer_name }} — {{ $order->mobile }}</p><p>ایمیل: {{ $order->email ?: 'ثبت نشده' }}</p><p>تاریخ ثبت: {{ $order->created_at?->format('Y/m/d H:i') }}</p><p>نشانی ارسال: {{ $order->shipping_address }}</p><h2>اقلام سفارش</h2>@foreach($order->items as $item)<p>{{ $item->product_name }}@if($item->variant_name) — {{ $item->variant_name }}@endif × {{ $item->quantity }} — هر عدد {{ number_format($item->unit_price) }} تومان | جمع {{ number_format($item->line_total) }} تومان</p>@endforeach
 <hr><p>جمع کالاها: {{ number_format($order->subtotal) }} تومان</p><p>روش دریافت: {{ $order->shipping_method==='pickup'?'تحویل حضوری':'ارسال با پست / پیک' }}</p><p>هزینه ارسال: {{ number_format($order->shipping_amount) }} تومان</p>@if($order->coupon_code)<p>کد تخفیف: {{ $order->coupon_code }} — مبلغ تخفیف: {{ number_format($order->discount_amount) }} تومان</p>@endif<p>جمع کل: <strong>{{ number_format($order->total) }} تومان</strong></p><p>وضعیت پرداخت: {{ ['unpaid'=>'پرداخت‌نشده','paid'=>'پرداخت‌شده','failed'=>'ناموفق','refunded'=>'بازپرداخت‌شده'][$order->payment_status] ?? $order->payment_status }}</p>
-@if($order->payment_status==='refunded')<p>مرجع بازپرداخت: {{ $order->refund_ref_id }}</p><p>تاریخ ثبت بازپرداخت: {{ $order->refunded_at?->format('Y/m/d H:i') }}</p><p>یادداشت بازپرداخت: {{ $order->refund_note }}</p>@endif<p>وضعیت سفارش: {{ ['pending'=>'در انتظار','processing'=>'در حال آماده‌سازی','shipped'=>'ارسال‌شده','delivered'=>'تحویل‌شده','cancelled'=>'لغوشده','paid_stock_issue'=>'مشکل موجودی؛ نیازمند بررسی دستی','refund_required'=>'پرداخت موفق؛ بازپرداخت وجه نیازمند اقدام دستی'][$order->status] ?? $order->status }}</p><div class="order-sms-status">
+@if($order->payment_status==='refunded')<p>مرجع بازپرداخت: {{ $order->refund_ref_id }}</p><p>تاریخ ثبت بازپرداخت: {{ $order->refunded_at?->format('Y/m/d H:i') }}</p><p>یادداشت بازپرداخت: {{ $order->refund_note }}</p>@endif<p>وضعیت سفارش: {{ ['pending'=>'در انتظار','processing'=>'در حال بسته‌بندی','handed_to_shipping'=>'تحویل واحد ارسال','shipped'=>'ارسال‌شده','delivered'=>'تحویل‌شده','cancelled'=>'لغوشده','paid_stock_issue'=>'مشکل موجودی؛ نیازمند بررسی دستی','refund_required'=>'پرداخت موفق؛ بازپرداخت وجه نیازمند اقدام دستی'][$order->status] ?? $order->status }}</p><div class="order-sms-status">
 <p>پیامک تأیید پرداخت: {{ $order->sms_sent_at ? $order->sms_sent_at->format('Y/m/d H:i') : 'ارسال نشده' }}</p>
 @if(!$order->sms_sent_at && $order->payment_status==='paid' && !in_array($order->status,['refund_required','cancelled'],true))
 <form method="POST" action="{{ route('admin.orders.sms.retry',[$order,'payment']) }}">@csrf<button class="button button-dark" type="submit">تلاش مجدد پیامک پرداخت</button></form>
+@endif
+<p>پیامک مرحله بسته‌بندی: {{ $order->processing_sms_sent_at ? $order->processing_sms_sent_at->format('Y/m/d H:i') : 'ارسال نشده' }}</p>
+@if(!$order->processing_sms_sent_at && $order->payment_status==='paid' && in_array($order->status,['processing','handed_to_shipping','shipped','delivered'],true))
+<form method="POST" action="{{ route('admin.orders.sms.retry',[$order,'processing']) }}">@csrf<button class="button button-dark" type="submit">تلاش مجدد پیامک بسته‌بندی</button></form>
+@endif
+<p>پیامک تحویل به واحد ارسال: {{ $order->shipping_handoff_sms_sent_at ? $order->shipping_handoff_sms_sent_at->format('Y/m/d H:i') : 'ارسال نشده' }}</p>
+@if(!$order->shipping_handoff_sms_sent_at && $order->payment_status==='paid' && in_array($order->status,['handed_to_shipping','shipped','delivered'],true))
+<form method="POST" action="{{ route('admin.orders.sms.retry',[$order,'handoff']) }}">@csrf<button class="button button-dark" type="submit">تلاش مجدد پیامک تحویل به واحد ارسال</button></form>
 @endif
 <p>پیامک ارسال مرسوله: {{ $order->shipment_sms_sent_at ? $order->shipment_sms_sent_at->format('Y/m/d H:i') : 'ارسال نشده' }}</p>
 @if(!$order->shipment_sms_sent_at && $order->payment_status==='paid' && in_array($order->status,['shipped','delivered'],true))
@@ -42,6 +50,7 @@
 $statusOptions=match($order->status){
 'pending'=>['pending'=>'در انتظار','processing'=>'در حال آماده‌سازی']+($order->payment_status==='paid'?[]:['cancelled'=>'لغوشده']),
 'processing'=>$order->shipping_method==='pickup'?['processing'=>'در حال آماده‌سازی','delivered'=>'تحویل حضوری انجام شد']:['processing'=>'در حال آماده‌سازی','shipped'=>'ارسال‌شده'],
+'handed_to_shipping'=>['handed_to_shipping'=>'تحویل واحد ارسال','shipped'=>'ارسال‌شده'],
 'shipped'=>['shipped'=>'ارسال‌شده','delivered'=>'تحویل‌شده'],
 'delivered'=>['delivered'=>'تحویل‌شده'],
 default=>[],
