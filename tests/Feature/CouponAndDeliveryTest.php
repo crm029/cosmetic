@@ -20,7 +20,7 @@ class CouponAndDeliveryTest extends TestCase {
    ->post(route('coupon.apply'),['code'=>'welcome20'])
    ->assertRedirect(route('checkout.index'))
    ->assertSessionHas('coupon_code','WELCOME20');
-  $this->get(route('checkout.index',['shipping_method'=>'pickup']))
+  $pickup=DeliveryOption::where('type','pickup')->firstOrFail();\n  $this->get(route('checkout.index',['delivery_option_id'=>$pickup->id]))
    ->assertOk()->assertSee('تحویل حضوری از فروشگاه')
    ->assertSee('WELCOME20')->assertSee('30,000')
    ->assertSee('تهران، خیابان تست');
@@ -41,4 +41,42 @@ class CouponAndDeliveryTest extends TestCase {
   $this->actingAsAdmin($admin)->patch(route('admin.coupons.toggle',$coupon))->assertRedirect();
   $this->assertFalse($coupon->fresh()->is_active);
  }
+ public function test_checkout_calculates_and_persists_the_selected_delivery_option_from_the_database(): void {
+  $product=$this->product();
+  $option=DeliveryOption::create(['name'=>'ارسال فوری با پیک','type'=>'shipping','description'=>'تحویل در همان روز','price_toman'=>45000,'sort_order'=>0,'is_active'=>true]);
+  IntegrationSetting::current()->update(['zarinpal_enabled'=>true,'zarinpal_merchant_id'=>'test-merchant','zarinpal_environment'=>'sandbox']);
+  $this->mock(ZarinpalService::class,function($mock){$mock->shouldReceive('requestPayment')->once()->andReturn('https://sandbox.zarinpal.com/StartPay/TEST');});
+  $this->withSession(['cart'=>[$product->id=>1]])->post(route('checkout.store'),[
+   'customer_name'=>'مشتری آزمایشی','mobile'=>'09123456789','delivery_option_id'=>$option->id,
+   'shipping_address'=>'تهران، خیابان نمونه، پلاک ۱۰',
+  ])->assertRedirect('https://sandbox.zarinpal.com/StartPay/TEST');
+  $order=Order::where('mobile','09123456789')->firstOrFail();
+  $this->assertSame('shipping',$order->shipping_method);
+  $this->assertSame($option->id,$order->delivery_option_id);
+  $this->assertSame('ارسال فوری با پیک',$order->delivery_option_name);
+  $this->assertSame('تحویل در همان روز',$order->delivery_option_description);
+  $this->assertSame(45000,(int)$order->shipping_amount);
+  $this->assertSame(245000,(int)$order->total);
+ }
+ public function test_checkout_rejects_inactive_delivery_options_and_requires_address_for_shipping(): void {
+  $product=$this->product();
+  $inactive=DeliveryOption::create(['name'=>'ارسال غیرفعال','type'=>'shipping','price_toman'=>10000,'is_active'=>false]);
+  $this->withSession(['cart'=>[$product->id=>1]])->post(route('checkout.store'),[
+   'customer_name'=>'مشتری آزمایشی','mobile'=>'09123456789','delivery_option_id'=>$inactive->id,
+  ])->assertRedirect(route('checkout.index'))->assertSessionHasErrors('delivery_option_id');
+  $shipping=DeliveryOption::where('type','shipping')->where('is_active',true)->firstOrFail();
+  $this->withSession(['cart'=>[$product->id=>1]])->post(route('checkout.store'),[
+   'customer_name'=>'مشتری آزمایشی','mobile'=>'09123456789','delivery_option_id'=>$shipping->id,
+  ])->assertSessionHasErrors('shipping_address');
+ }
+ public function test_admin_can_add_and_disable_a_delivery_option_without_disabling_the_last_active_option(): void {
+  $admin=User::create(['name'=>'مدیر ارسال','mobile'=>'09123456781','password'=>'a-secure-test-password','is_admin'=>true]);
+  $this->actingAsAdmin($admin)->post(route('admin.delivery-options.store'),[
+   'name'=>'ارسال ویژه','type'=>'shipping','description'=>'تحویل سریع','price_toman'=>60000,'sort_order'=>3,'is_active'=>1,
+  ])->assertRedirect()->assertSessionHasNoErrors();
+  $option=DeliveryOption::where('name','ارسال ویژه')->firstOrFail();
+  $this->actingAsAdmin($admin)->patch(route('admin.delivery-options.toggle',$option))->assertRedirect();
+  $this->assertFalse($option->fresh()->is_active);
+ }
+
 }
