@@ -5,7 +5,51 @@
 <form class="admin-form" method="POST" enctype="multipart/form-data" action="{{ $product->exists?route('admin.products.update',$product):route('admin.products.store') }}">@csrf @if($product->exists)@method('PUT')@endif
 <label>نام محصول<input name="name" value="{{ old('name',$product->name) }}" required></label><label>برند<input name="brand" value="{{ old('brand',$product->brand) }}" maxlength="120" placeholder="مثلاً لورآل، نوت، مای"></label><label>آدرس انگلیسی (slug)<input name="slug" value="{{ old('slug',$product->slug) }}" placeholder="sample-product"></label><label>کد محصول / SKU<input name="sku" value="{{ old('sku',$product->sku) }}"></label>
 <label>دسته‌بندی<select name="category_id"><option value="">بدون دسته</option>@foreach($categories as $category)<option value="{{ $category->id }}" @selected(old('category_id',$product->category_id)==$category->id)>{{ $category->name }}</option>@endforeach</select></label>
-<label>قیمت (تومان)<input type="number" name="price" min="0" value="{{ old('price',$product->price) }}" required></label><label>قیمت قبل از تخفیف<input type="number" name="compare_price" min="0" value="{{ old('compare_price',$product->compare_price) }}"></label><label>موجودی<input type="number" name="stock" min="0" value="{{ old('stock',$product->stock??0) }}" required></label>
+<div class="form-hint">اگر محصول تنوع ندارد، قیمت و موجودی پایه را وارد کن. اگر تنوع دارد، قیمت و موجودی هر ردیف در بخش تنوع‌ها جداگانه ثبت می‌شود. خالی بودن قیمت یعنی «تماس بگیرید» و محصول رایگان محسوب نمی‌شود.</div>
+<label>قیمت فروش پایه (تومان)<input type="number" name="price" min="0" value="{{ old('price',$product->price) }}" placeholder="برای استعلام قیمت خالی بگذار"></label><label>قیمت قبل از تخفیف پایه<input type="number" name="compare_price" min="0" value="{{ old('compare_price',$product->compare_price) }}"></label><label>موجودی پایه (فقط محصول بدون تنوع)<input type="number" name="stock" min="0" value="{{ old('stock',$product->stock??0) }}"></label>
+<div class="variant-editor">
+<h3>تنوع‌ها (رنگ، حجم، وزن و ...)</h3><p class="form-hint">برای مثال: ۵۰ میلی‌لیتر، ۱۰۰ میلی‌لیتر یا رنگ مشکی. اگر محصول چند ویژگی دارد، در مشخصات هر ردیف بنویس؛ هر ترکیب باید یک ردیف مستقل داشته باشد.</p>
+<input type="hidden" name="variants_present" value="1">
+<div id="variant-rows">
+@php
+$variantRows = old('variants', $product->exists ? $product->variants->map(fn($v) => ['id'=>$v->id,'name'=>$v->name,'attributes_text'=>collect($v->attributes ?? [])->map(fn($value,$key)=>$key.': '.$value)->implode('، '),'sku'=>$v->sku,'price'=>$v->price,'compare_price'=>$v->compare_price,'stock'=>$v->stock,'is_active'=>$v->is_active])->all() : []);
+@endphp
+@foreach($variantRows as $i=>$variant)
+<div class="variant-row">
+<input type="hidden" name="variants[{{ $i }}][id]" value="{{ $variant['id'] ?? '' }}">
+<label>عنوان تنوع<input name="variants[{{ $i }}][name]" value="{{ $variant['name'] ?? '' }}" required placeholder="مثلاً ۱۰۰ میلی‌لیتر"></label>
+<label>ویژگی‌ها<input name="variants[{{ $i }}][attributes_text]" value="{{ $variant['attributes_text'] ?? '' }}" placeholder="حجم: ۱۰۰ میلی‌لیتر، رنگ: مشکی"></label>
+<label>SKU<input name="variants[{{ $i }}][sku]" value="{{ $variant['sku'] ?? '' }}"></label>
+<label>قیمت فروش<input type="number" min="0" name="variants[{{ $i }}][price]" value="{{ $variant['price'] ?? '' }}" placeholder="خالی = تماس بگیرید"></label>
+<label>قیمت قبل از تخفیف<input type="number" min="0" name="variants[{{ $i }}][compare_price]" value="{{ $variant['compare_price'] ?? '' }}"></label>
+<label>موجودی این تنوع<input type="number" min="0" name="variants[{{ $i }}][stock]" value="{{ $variant['stock'] ?? 0 }}" required></label>
+<label class="variant-active"><input type="checkbox" name="variants[{{ $i }}][is_active]" value="1" @checked($variant['is_active'] ?? true)> فعال برای فروش</label>
+<button type="button" class="button button-outline remove-variant">حذف این تنوع</button>
+</div>
+@endforeach
+</div>
+<button type="button" class="button button-outline" id="add-variant">+ افزودن تنوع جدید</button>
+<template id="variant-template"><div class="variant-row">
+<input type="hidden" name="variants[__INDEX__][id]" value="">
+<label>عنوان تنوع<input name="variants[__INDEX__][name]" required placeholder="مثلاً ۱۰۰ میلی‌لیتر"></label>
+<label>ویژگی‌ها<input name="variants[__INDEX__][attributes_text]" placeholder="حجم: ۱۰۰ میلی‌لیتر، رنگ: مشکی"></label>
+<label>SKU<input name="variants[__INDEX__][sku]"></label>
+<label>قیمت فروش<input type="number" min="0" name="variants[__INDEX__][price]" placeholder="خالی = تماس بگیرید"></label>
+<label>قیمت قبل از تخفیف<input type="number" min="0" name="variants[__INDEX__][compare_price]"></label>
+<label>موجودی این تنوع<input type="number" min="0" name="variants[__INDEX__][stock]" value="0" required></label>
+<label class="variant-active"><input type="checkbox" name="variants[__INDEX__][is_active]" value="1" checked> فعال برای فروش</label>
+<button type="button" class="button button-outline remove-variant">حذف این تنوع</button>
+</div></template>
+</div>
+<script nonce="{{ request()->attributes->get('csp_nonce') }}">
+document.addEventListener('DOMContentLoaded',function(){
+ const wrap=document.getElementById('variant-rows'),tpl=document.getElementById('variant-template'),add=document.getElementById('add-variant');
+ if(!wrap||!tpl||!add)return;
+ let nextIndex={{ count($variantRows) }};
+ add.addEventListener('click',function(){const html=tpl.innerHTML.replaceAll('__INDEX__',String(nextIndex++));wrap.insertAdjacentHTML('beforeend',html);});
+ wrap.addEventListener('click',function(event){if(event.target.closest('.remove-variant'))event.target.closest('.variant-row').remove();});
+});
+</script>
 <label>توضیح کوتاه<textarea name="short_description" rows="2">{{ old('short_description',$product->short_description) }}</textarea></label><label>توضیحات کامل<textarea name="description" rows="5">{{ old('description',$product->description) }}</textarea></label>
 <label>تصویر اصلی محصول (حداکثر ۵ مگابایت)<input type="file" name="image" accept="image/jpeg,image/png,image/webp,image/avif"></label>@if($product->image)<img class="admin-preview" src="{{ asset('storage/'.$product->image) }}" alt="{{ $product->name }}"><label><input type="checkbox" name="remove_image" value="1"> حذف تصویر فعلی</label>@endif
 <label>تصاویر گالری محصول (حداکثر ۸ تصویر، هرکدام ۵ مگابایت)<input type="file" name="gallery_images[]" accept="image/jpeg,image/png,image/webp,image/avif" multiple></label>@if($product->gallery)<div class="admin-gallery-grid">@foreach($product->gallery as $index=>$image)<label class="admin-gallery-item"><img src="{{ asset('storage/'.$image) }}" alt="تصویر گالری {{ $index+1 }}"><span><input type="checkbox" name="remove_gallery[]" value="{{ $index }}"> حذف تصویر</span></label>@endforeach</div>@endif
