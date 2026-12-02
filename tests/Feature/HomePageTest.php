@@ -176,15 +176,16 @@ class HomePageTest extends TestCase
         Http::fake(['*' => Http::response(['data' => ['code' => -9]], 503)]);
         $product = Product::create(['name' => 'محصول تست', 'slug' => 'checkout-product', 'price' => 120000, 'stock' => 5, 'is_active' => true]);
         $pickup = DeliveryOption::where('type', 'pickup')->where('is_active', true)->firstOrFail();
-        $this->withSession(['cart' => [$product->id => 2]])->post('/checkout', [
+        $response = $this->withSession(['cart' => [$product->id => 2]])->post('/checkout', [
             'customer_name' => 'مشتری آزمایشی',
             'mobile' => '09123456789',
             'delivery_option_id' => $pickup->id,
-        ])->assertRedirect('/checkout')->assertSessionHasErrors('checkout');
+        ])->assertOk()->assertViewIs('payment.result');
 
         $this->assertDatabaseHas('orders', ['total' => 240000, 'payment_status' => 'unpaid']);
         $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 5]);
         $order = Order::latest('id')->firstOrFail();
+        $this->assertNotEmpty($response->viewData('retryUrl'));
         $this->assertDatabaseHas('order_status_histories', [
             'order_id' => $order->id,
             'from_status' => null,
