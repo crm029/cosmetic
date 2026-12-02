@@ -3,28 +3,25 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\PhoneVerification;
 use App\Models\User;
+use App\Services\SmsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 class CustomerAuthController extends Controller {
  public function show(): View{return view('account.login');}
- public function sendCode(Request $request) {
+ public function sendCode(Request $request,SmsService $sms) {
   $data=$request->validate(['mobile'=>['required','regex:/^09[0-9]{9}$/']]);$mobile=$data['mobile'];
   if(User::where('mobile',$mobile)->where('is_admin',true)->exists())return back()->withErrors(['mobile'=>'امکان ورود مشتری با این شماره وجود ندارد.'])->withInput();
   $last=PhoneVerification::where('mobile',$mobile)->latest()->first();
   if($last&&$last->created_at->gt(now()->subSeconds(60)))return back()->withErrors(['mobile'=>'برای دریافت کد جدید کمی صبر کنید.'])->withInput();
   $code=(string)random_int(100000,999999);
-  $base=config('services.0098sms.base_url');$username=config('services.0098sms.username');$password=config('services.0098sms.password');$sender=config('services.0098sms.sender');$domain=config('services.0098sms.domain','0098');
-  if(!$base||!$username||!$password||!$sender||!$domain||!str_starts_with($base,'https://'))return back()->withErrors(['mobile'=>'ارسال پیامک در حال حاضر در دسترس نیست.'])->withInput();
-  try {
-   $response=Http::timeout(15)->get($base,['FROM'=>$sender,'TO'=>$mobile,'TEXT'=>'کد ورود شما: '.$code.' — اعتبار: ۵ دقیقه','USERNAME'=>$username,'PASSWORD'=>$password,'DOMAIN'=>$domain]);
-   if(!$response->successful()||trim($response->body())!=='0')return back()->withErrors(['mobile'=>'ارسال کد تأیید ناموفق بود. دوباره تلاش کنید.'])->withInput();
-  }catch(\Throwable $e){Log::warning('Customer OTP delivery failed',['exception'=>$e::class]);return back()->withErrors(['mobile'=>'ارتباط با سرویس پیامک برقرار نشد.'])->withInput();}
+  if(!$sms->sendMessageToMobile($mobile,'کد ورود/احراز هویت: '.$code)) {
+   return back()->withErrors(['mobile'=>'ارسال کد تأیید ناموفق بود. تنظیمات پیامک را بررسی کنید.'])->withInput();
+  }
   PhoneVerification::where('mobile',$mobile)->whereNull('consumed_at')->delete();
   PhoneVerification::create(['mobile'=>$mobile,'code_hash'=>Hash::make($code),'expires_at'=>now()->addMinutes(5)]);
   $request->session()->put('customer_otp_mobile',$mobile);
