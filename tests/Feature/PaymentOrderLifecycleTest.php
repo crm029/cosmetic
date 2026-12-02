@@ -204,6 +204,47 @@ class PaymentOrderLifecycleTest extends TestCase
         $this->get($tamperedUrl)->assertForbidden();
     }
 
+    public function test_guest_can_retry_cancelled_payment_with_signed_link_and_mobile_verification(): void
+    {
+        IntegrationSetting::current()->update([
+            'zarinpal_enabled' => true,
+            'zarinpal_merchant_id' => '11111111-1111-1111-1111-111111111111',
+            'zarinpal_environment' => 'sandbox',
+        ]);
+
+        [$order, $product] = $this->paidCandidate('CS-GUEST-RETRY-01');
+
+        $result = $this->get(route('payment.callback', [
+            'Status' => 'NOK',
+            'Authority' => $order->payment_authority,
+        ]))->assertOk();
+
+        $retryUrl = $result->viewData('retryUrl');
+        $this->assertNotEmpty($retryUrl);
+
+        Http::fake([
+            'sandbox.zarinpal.com/pg/v4/payment/request.json' => Http::response([
+                'data' => ['code' => 100, 'authority' => 'S-GUEST-RETRY-NEW'],
+                'errors' => [],
+            ], 200),
+        ]);
+
+        $this->post($retryUrl, ['mobile' => $order->mobile])
+            ->assertRedirect('https://sandbox.zarinpal.com/pg/StartPay/S-GUEST-RETRY-NEW');
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'payment_status' => 'unpaid',
+            'payment_authority' => 'S-GUEST-RETRY-NEW',
+        ]);
+        $this->assertTrue(DB::table('stock_reservations')
+            ->where('order_id', $order->id)
+            ->whereNull('released_at')
+            ->whereNull('consumed_at')
+            ->where('expires_at', '>', now())
+            ->exists());
+    }
+
     public function test_customer_cancelled_payment_releases_reservation_without_marking_order_paid(): void
     {
         [$order, $product] = $this->paidCandidate('CS-PAYMENT-CALLBACK-02');
