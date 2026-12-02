@@ -668,20 +668,28 @@ body.admin-shell .admin-sidebar-brand small{font-family:var(--font-body)!importa
 /* Pastel palette controls and accessible contrast */
 .taha-palettes button[data-theme="soft-neutral"]{background:#B9AA9A}
 .taha-palettes button[data-theme="blush-lilac"]{background:linear-gradient(135deg,#E9DDEB 0 50%,#D9C7D9 50% 100%)}
+.taha-palettes button[data-theme="pomegranate"]{background:linear-gradient(135deg,#A64F68 0 52%,#D8A6A0 52% 100%)}
 html[data-theme="soft-neutral"] .taha-cart,
 html[data-theme="soft-neutral"] .taha-primary,
 html[data-theme="soft-neutral"] .button-dark,
 html[data-theme="blush-lilac"] .taha-cart,
 html[data-theme="blush-lilac"] .taha-primary,
-html[data-theme="blush-lilac"] .button-dark{color:#51483F!important}
+html[data-theme="blush-lilac"] .button-dark,
+html[data-theme="pomegranate"] .taha-cart,
+html[data-theme="pomegranate"] .taha-primary,
+html[data-theme="pomegranate"] .button-dark{color:#49333A!important}
 html[data-theme="soft-neutral"] .taha-primary:hover,
 html[data-theme="soft-neutral"] .button-dark:hover,
 html[data-theme="blush-lilac"] .taha-primary:hover,
-html[data-theme="blush-lilac"] .button-dark:hover{color:#51483F!important}
+html[data-theme="blush-lilac"] .button-dark:hover,
+html[data-theme="pomegranate"] .taha-primary:hover,
+html[data-theme="pomegranate"] .button-dark:hover{color:#49333A!important}
 html[data-theme="soft-neutral"] .taha-brand-mark,
 html[data-theme="blush-lilac"] .taha-brand-mark{color:var(--taha-accent2)}
+html[data-theme="pomegranate"] .taha-brand-mark{color:var(--taha-accent2)}
 html[data-theme="soft-neutral"] .product-tag,
 html[data-theme="blush-lilac"] .product-tag{background:var(--taha-surface);color:var(--taha-text)}
+html[data-theme="pomegranate"] .product-tag{background:var(--taha-surface);color:var(--taha-text)}
 
 /* Reliable, touch-friendly storefront palette controls */
 body.storefront .taha-header{isolation:isolate}
