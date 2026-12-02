@@ -99,7 +99,7 @@
                 if(Number(quantity.value)>Number(quantity.max))quantity.value=quantity.max;
                 button.disabled=!chosen||price===''||stock<1;
                 if(contactLink)contactLink.hidden=!(chosen&&price==='');
-                button.textContent=!chosen?'ابتدا تنوع را انتخاب کنید':(price===''?'استعلام قیمت':(stock<1?'ناموجود':'افزودن به سبد خرید ←'));
+                button.textContent=!chosen?'ابتدا تنوع را انتخاب کنید':(price===''?'استعلام قیمت':(stock<1?'ناموجود':'خرید آنلاین ←'));
             }
             select.addEventListener('change',refresh);refresh();
         });
