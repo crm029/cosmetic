@@ -21,7 +21,7 @@ class OrderFulfillmentService {
    if($lockedOrder->status==='cancelled'){$this->changeStatus($lockedOrder,'refund_required','پرداخت پس از لغو سفارش تأیید شد؛ بازپرداخت لازم است.');return false;}
    $items=$lockedOrder->items()->get()->groupBy(fn($item)=>$this->key($item->product_id,$item->product_variant_id));
    if($items->isEmpty()){$this->changeStatus($lockedOrder,'paid_stock_issue','کسر موجودی سفارش با مشکل مواجه شد و نیاز به بررسی دارد.');return false;}
-   $productIds=$items->pluck('0.product_id')->filter()->unique()->sort()->values();
+   $productIds=$items->flatten()->pluck('product_id')->filter()->unique()->sort()->values();
    $products=Product::whereIn('id',$productIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
    $variantIds=$items->flatten()->pluck('product_variant_id')->filter()->unique()->sort()->values();
    $variants=ProductVariant::whereIn('id',$variantIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
