@@ -35,22 +35,32 @@ class ProductController extends Controller {
  }
  public function show(Product $product): View {
   abort_unless($product->is_active,404);
-  $reserved=(int)DB::table('stock_reservations')->where('product_id',$product->id)->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now())->sum('quantity');
+  $variants=$product->variants()->where('is_active',true)->get();
+  foreach($variants as $variant){
+   $reserved=(int)DB::table('stock_reservations')->where('product_id',$product->id)->where('product_variant_id',$variant->id)->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now())->sum('quantity');
+   $variant->setAttribute('available_stock',max(0,(int)$variant->stock-$reserved));
+  }
+  $reserved=(int)DB::table('stock_reservations')->where('product_id',$product->id)->whereNull('product_variant_id')->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now())->sum('quantity');
   $availableStock=max(0,(int)$product->stock-$reserved);
-  $images=[];
-  if($product->image)$images[]=asset('storage/'.$product->image);
-  foreach($product->gallery??[] as $image)$images[]=asset('storage/'.$image);
-  $productSchema=['@context'=>'https://schema.org','@type'=>'Product','name'=>$product->name,'brand'=>$product->brand?['@type'=>'Brand','name'=>$product->brand]:null,'url'=>route('products.show',$product),'description'=>$product->short_description ?: $product->description,'sku'=>$product->sku,'category'=>$product->category?->name,'offers'=>['@type'=>'Offer','priceCurrency'=>'IRR','price'=>$product->price*10,'availability'=>$availableStock>0?'https://schema.org/InStock':'https://schema.org/OutOfStock','url'=>url()->current()]];
+  $images=[];if($product->image)$images[]=asset('storage/'.$product->image);foreach($product->gallery??[] as $image)$images[]=asset('storage/'.$image);
+  $pricedVariants=$variants->whereNotNull('price');
+  $productSchema=['@context'=>'https://schema.org','@type'=>'Product','name'=>$product->name,'brand'=>$product->brand?['@type'=>'Brand','name'=>$product->brand]:null,'url'=>route('products.show',$product),'description'=>$product->short_description ?: $product->description,'sku'=>$product->sku,'category'=>$product->category?->name];
   if($images)$productSchema['image']=$images;
+  if($pricedVariants->isNotEmpty()){
+   $prices=$pricedVariants->pluck('price')->map(fn($price)=>(int)$price*10);
+   $productSchema['offers']=['@type'=>'AggregateOffer','priceCurrency'=>'IRR','lowPrice'=>$prices->min(),'highPrice'=>$prices->max(),'offerCount'=>$pricedVariants->count(),'availability'=>$variants->contains(fn($v)=>$v->available_stock>0&&$v->price!==null)?'https://schema.org/InStock':'https://schema.org/OutOfStock','url'=>url()->current()];
+  } elseif($product->price!==null){
+   $productSchema['offers']=['@type'=>'Offer','priceCurrency'=>'IRR','price'=>(int)$product->price*10,'availability'=>$availableStock>0?'https://schema.org/InStock':'https://schema.org/OutOfStock','url'=>url()->current()];
+  }
   $breadcrumbSchema=['@context'=>'https://schema.org','@type'=>'BreadcrumbList','itemListElement'=>[
    ['@type'=>'ListItem','position'=>1,'name'=>'خانه','item'=>route('home')],
    ['@type'=>'ListItem','position'=>2,'name'=>'فروشگاه','item'=>route('shop')],
    ['@type'=>'ListItem','position'=>3,'name'=>$product->name,'item'=>url()->current()],
   ]];
-  $relatedProducts=Product::with('category')->where('is_active',true)->where('id','!=',$product->id)->when($product->category_id,fn($q)=>$q->where('category_id',$product->category_id))->latest()->take(4)->get();
+  $relatedProducts=Product::with(['category','variants'])->where('is_active',true)->where('id','!=',$product->id)->when($product->category_id,fn($q)=>$q->where('category_id',$product->category_id))->latest()->take(4)->get();
   $approvedReviews=$product->approvedReviews()->with('user')->latest()->paginate(10);
   $reviewStats=$product->approvedReviews()->selectRaw('COUNT(*) as count, AVG(rating) as average')->first();
   if((int)$reviewStats->count>0)$productSchema['aggregateRating']=['@type'=>'AggregateRating','ratingValue'=>round((float)$reviewStats->average,1),'reviewCount'=>(int)$reviewStats->count,'bestRating'=>5,'worstRating'=>1];
-  return view('shop.show',['approvedReviews'=>$approvedReviews,'reviewStats'=>$reviewStats,'product'=>$product,'availableStock'=>$availableStock,'relatedProducts'=>$relatedProducts,'productSchema'=>$productSchema,'breadcrumbSchema'=>$breadcrumbSchema,'seoTitle'=>$product->seo_title ?: trim(($product->brand?$product->brand.' ':'').$product->name.' | خرید آنلاین از '.StoreSetting::current()->store_name),'seoDescription'=>$product->seo_description ?: ($product->short_description ?: 'خرید '.($product->brand?$product->brand.' ':'').$product->name.' از فروشگاه '.StoreSetting::current()->store_name)]);
+  return view('shop.show',['approvedReviews'=>$approvedReviews,'reviewStats'=>$reviewStats,'product'=>$product,'variants'=>$variants,'availableStock'=>$availableStock,'relatedProducts'=>$relatedProducts,'productSchema'=>$productSchema,'breadcrumbSchema'=>$breadcrumbSchema,'seoTitle'=>$product->seo_title ?: trim(($product->brand?$product->brand.' ':'').$product->name.' | خرید آنلاین از '.StoreSetting::current()->store_name),'seoDescription'=>$product->seo_description ?: ($product->short_description ?: 'خرید '.($product->brand?$product->brand.' ':'').$product->name.' از فروشگاه '.StoreSetting::current()->store_name)]);
  }
 }
