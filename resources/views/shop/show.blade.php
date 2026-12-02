@@ -63,8 +63,9 @@
             <form method="POST" action="{{ route('cart.add',$product) }}" class="add-cart-form" id="variant-cart-form">
                 @csrf
                 <label>تعداد<input type="number" name="quantity" id="product-quantity" min="1" max="20" value="1"></label>
-                <button class="button button-dark" type="submit" id="product-add-button" @disabled(!$variants->isNotEmpty() && ($product->price===null || $availableStock<1))>افزودن به سبد خرید <span>←</span></button>
+                <button class="button button-dark" type="submit" id="product-add-button" @disabled($variants->isNotEmpty() || $product->price===null || $availableStock<1)>افزودن به سبد خرید <span>←</span></button>
             </form>
+            <a class="button button-outline" id="product-contact-link" href="{{ route('contact.index') }}" hidden>استعلام قیمت و خرید</a>
         @else
             <a class="button button-dark" href="{{ route('contact.index') }}">استعلام قیمت و خرید</a>
         @endif
@@ -77,6 +78,7 @@
             const button=document.getElementById('product-add-button');
             const quantity=document.getElementById('product-quantity');
             const form=document.getElementById('variant-cart-form');
+            const contactLink=document.getElementById('product-contact-link');
             function refresh(){
                 const option=select.options[select.selectedIndex];
                 const chosen=!!option.value;
@@ -88,6 +90,7 @@
                 quantity.max=String(Math.max(1,Math.min(20,stock)));
                 if(Number(quantity.value)>Number(quantity.max))quantity.value=quantity.max;
                 button.disabled=!chosen||price===''||stock<1;
+                if(contactLink)contactLink.hidden=!(chosen&&price==='');
                 button.textContent=!chosen?'ابتدا تنوع را انتخاب کنید':(price===''?'استعلام قیمت':(stock<1?'ناموجود':'افزودن به سبد خرید ←'));
             }
             select.addEventListener('change',refresh);refresh();
