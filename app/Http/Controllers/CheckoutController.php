@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use App\Models\Order;
+use App\Models\IntegrationSetting;
 use App\Models\OrderStatusHistory;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -49,6 +50,7 @@ class CheckoutController extends Controller {
   return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','shippingMethod','settings'));
  }
  public function store(Request $request,ZarinpalService $gateway,StockReservationService $reservations): RedirectResponse {
+  if(!IntegrationSetting::current()->zarinpal_enabled)return redirect()->route('checkout.index')->withErrors(['checkout'=>'درگاه پرداخت آنلاین در حال حاضر غیرفعال است.']);
   $data=$request->validate(['customer_name'=>['required','string','max:120'],'mobile'=>['required','regex:/^09[0-9]{9}$/'],'email'=>['nullable','email','max:190'],'shipping_address'=>['required','string','min:10','max:1500'],'notes'=>['nullable','string','max:1000'],'shipping_method'=>['sometimes','in:post,pickup']]);
   $data['shipping_method']=$data['shipping_method']??'post';$cart=$request->session()->get('cart',[]);
   if(!$cart)return redirect()->route('cart.index');
