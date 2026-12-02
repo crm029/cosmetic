@@ -625,7 +625,8 @@ body.storefront .variant-choice-text{font-size:12px}
 /* TAHA COSMETIC — unified clean Persian typography */
 :root{--font-body:"Vazirmatn",Tahoma,sans-serif}
 body.storefront,body.admin-shell,
-body.storefront *,body.admin-shell *{
+body.storefront :is(p,a,span,div,li,dt,dd,label,button,input,select,textarea,strong,b,small,summary,th,td,legend),
+body.admin-shell :is(p,a,span,div,li,dt,dd,label,button,input,select,textarea,strong,b,small,summary,th,td,legend){
  font-family:var(--font-body)!important;
 }
 body.storefront h1,body.storefront h2,body.storefront h3,
@@ -662,3 +663,22 @@ body.admin-shell button,body.admin-shell input,body.admin-shell select,body.admi
 }
 body.admin-shell .admin-sidebar-brand b,
 body.admin-shell .admin-sidebar-brand small{font-family:var(--font-body)!important}
+
+
+/* Pastel palette controls and accessible contrast */
+.taha-palettes button[data-theme="soft-neutral"]{background:#B9AA9A}
+.taha-palettes button[data-theme="blush-lilac"]{background:linear-gradient(135deg,#E9DDEB 0 50%,#D9C7D9 50% 100%)}
+html[data-theme="soft-neutral"] .taha-cart,
+html[data-theme="soft-neutral"] .taha-primary,
+html[data-theme="soft-neutral"] .button-dark,
+html[data-theme="blush-lilac"] .taha-cart,
+html[data-theme="blush-lilac"] .taha-primary,
+html[data-theme="blush-lilac"] .button-dark{color:#51483F!important}
+html[data-theme="soft-neutral"] .taha-primary:hover,
+html[data-theme="soft-neutral"] .button-dark:hover,
+html[data-theme="blush-lilac"] .taha-primary:hover,
+html[data-theme="blush-lilac"] .button-dark:hover{color:#51483F!important}
+html[data-theme="soft-neutral"] .taha-brand-mark,
+html[data-theme="blush-lilac"] .taha-brand-mark{color:var(--taha-accent2)}
+html[data-theme="soft-neutral"] .product-tag,
+html[data-theme="blush-lilac"] .product-tag{background:var(--taha-surface);color:var(--taha-text)}
