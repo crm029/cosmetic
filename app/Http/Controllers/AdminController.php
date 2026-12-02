@@ -392,6 +392,7 @@ class AdminController extends Controller {
   $brand=trim((string)($data['brand']??''));
   $name=trim((string)($data['name']??''));
   $storeName=StoreSetting::current()->store_name;
+  if(empty($data['image_alt']))$data['image_alt']=Str::limit(trim($name.($brand?' '.$brand:'')),190,'');
   if(empty($data['seo_title'])){
    $title=trim(($brand?$brand.' ':'').$name);
    $data['seo_title']=Str::limit($title.' | خرید آنلاین از '.$storeName,185,'');
@@ -406,11 +407,11 @@ class AdminController extends Controller {
   return $data;
  }
  private function validatedProduct(Request $request,?Product $product=null): array {
-  return $request->validate([
+  $validated=$request->validate([
    'category_id'=>['nullable','exists:categories,id'],'name'=>['required','string','max:190'],'brand'=>['nullable','string','max:120'],
    'slug'=>['nullable','string','max:190','regex:/^[a-z0-9-]+$/',Rule::unique('products','slug')->ignore($product?->id)],
    'sku'=>['nullable','string','max:100',Rule::unique('products','sku')->ignore($product?->id)],
-   'short_description'=>['nullable','string','max:500'],'description'=>['nullable','string'],
+   'short_description'=>['nullable','string','max:500'],'description'=>['nullable','string'],'image_alt'=>['nullable','string','max:190'],
    'price'=>['nullable','integer','min:0'],'compare_price'=>['nullable','integer','min:0'],
    'stock'=>['nullable','integer','min:0'],
    'variants_present'=>['nullable','boolean'],'variants'=>['nullable','array','max:100'],
@@ -447,5 +448,7 @@ class AdminController extends Controller {
    'is_active'=>['nullable','boolean'],'is_featured'=>['nullable','boolean'],
    'seo_title'=>['nullable','string','max:190'],'seo_description'=>['nullable','string','max:300'],'canonical_url'=>['nullable','url','max:500']
   ])+['is_active'=>$request->boolean('is_active'),'is_featured'=>$request->boolean('is_featured')];
+  if(!$request->boolean('variants_present')&&!empty($validated['compare_price'])&&isset($validated['price'])&&(int)$validated['compare_price']<=(int)$validated['price'])throw ValidationException::withMessages(['compare_price'=>'قیمت قبل از تخفیف باید از قیمت فروش بیشتر باشد.']);
+  return $validated;
  }
 }
