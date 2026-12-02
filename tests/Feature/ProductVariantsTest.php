@@ -28,7 +28,7 @@ class ProductVariantsTest extends TestCase
         $variant = ProductVariant::create([
             'product_id' => $product->id,
             'name' => '۱۰۰ میلی‌لیتر',
-            'attributes' => ['حجم' => '۱۰۰ میلی‌لیتر'],
+            'attributes' => ['مقدار' => '100', 'واحد' => 'میلی‌لیتر'],
             'price' => 120000,
             'compare_price' => 150000,
             'stock' => 4,
@@ -44,7 +44,7 @@ class ProductVariantsTest extends TestCase
 
         $this->get(route('cart.index'))
             ->assertOk()
-            ->assertSee('۱۰۰ میلی‌لیتر')
+            ->assertSee('اندازه: 100 میلی‌لیتر')
             ->assertSee('240,000');
     }
 
