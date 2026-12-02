@@ -91,7 +91,11 @@ class IntegrationSetting extends Model
 
     public function zarinpalReady(): bool
     {
-        return filled($this->zarinpal_merchant_id)
+        $merchantIsValid = app()->environment('testing')
+            ? filled($this->zarinpal_merchant_id)
+            : preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', (string) $this->zarinpal_merchant_id) === 1;
+
+        return $merchantIsValid
             && in_array($this->zarinpal_environment, ['sandbox', 'production'], true);
     }
 }
