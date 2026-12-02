@@ -38,6 +38,14 @@ class AppServiceProvider extends ServiceProvider {
    Limit::perMinutes(10,10)->by('order-pay-ip|'.$request->ip()),
    Limit::perMinutes(10,3)->by('order-pay-mobile|'.preg_replace('/\\D+/','',(string)$request->input('mobile'))),
   ]);
+
+  // Make store settings available while child views (such as home.blade.php) render.
+  $sharedStoreSettings = null;
+  View::composer('*',function($view) use (&$sharedStoreSettings) {
+   $sharedStoreSettings ??= StoreSetting::current();
+   $view->with('storeSettings',$sharedStoreSettings);
+  });
+
   View::composer('layouts.app',function($view){
    $data=$view->getData();$product=$data['product']??null;$category=$data['category']??null;$storeSettings=StoreSetting::current();
    $productImage=data_get($product,'image');$categoryImage=data_get($category,'image');
