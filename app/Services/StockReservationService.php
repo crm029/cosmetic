@@ -10,7 +10,7 @@ class StockReservationService {
  public function reserveForOrder(Order $order): void {
   $items=$order->items()->get()->groupBy(fn($item)=>$this->key($item->product_id,$item->product_variant_id));
   if($items->isEmpty())throw new RuntimeException('اقلام سفارش برای رزرو موجودی معتبر نیستند.');
-  $productIds=$items->pluck('0.product_id')->filter()->unique()->sort()->values();
+  $productIds=$items->flatten()->pluck('product_id')->filter()->unique()->sort()->values();
   $products=Product::whereIn('id',$productIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
   $variantIds=$items->flatten()->pluck('product_variant_id')->filter()->unique()->sort()->values();
   $variants=ProductVariant::whereIn('id',$variantIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
