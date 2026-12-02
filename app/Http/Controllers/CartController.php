@@ -31,16 +31,28 @@ class CartController extends Controller {
   if($needsReselect)$request->session()->flash('cart_warning','تنوع یکی از محصولات تغییر کرده بود؛ آن قلم از سبد حذف شد. لطفاً تنوع جدید را از صفحه محصول انتخاب کن.');
   return view('cart.index',compact('lines','total'));
  }
- public function add(Request $request,Product $product): RedirectResponse {
+ public function add(Request $request,Product $product) {
   abort_unless($product->is_active,404);
-  $data=$request->validate(['quantity'=>['nullable','integer','min:1','max:20'],'variant_id'=>['nullable','integer','exists:product_variants,id']]);
-  $variant=null;if(!empty($data['variant_id']))$variant=ProductVariant::where('product_id',$product->id)->where('is_active',true)->findOrFail($data['variant_id']);
-  if($product->variants()->exists()&&!$variant)return back()->withErrors(['cart'=>'لطفاً ابتدا نوع یا حجم محصول را انتخاب کنید.']);
-  $price=$variant?$variant->price:$product->price;if($price===null)return back()->withErrors(['cart'=>'برای استعلام قیمت این محصول با فروشگاه تماس بگیرید.']);
+  $data=$request->validate([
+   'quantity'=>['nullable','integer','min:1','max:20'],
+   'variant_id'=>['nullable','integer','exists:product_variants,id'],
+   'intent'=>['nullable','in:add,buy_now'],
+  ]);
+  $fail=function(string $message)use($request){
+   return $request->expectsJson()?response()->json(['message'=>$message],422):back()->withErrors(['cart'=>$message]);
+  };
+  $variant=null;
+  if(!empty($data['variant_id']))$variant=ProductVariant::where('product_id',$product->id)->where('is_active',true)->findOrFail($data['variant_id']);
+  if($product->variants()->exists()&&!$variant)return $fail('لطفاً ابتدا نوع یا حجم محصول را انتخاب کنید.');
+  $price=$variant?$variant->price:$product->price;
+  if($price===null)return $fail('برای استعلام قیمت این محصول با فروشگاه تماس بگیرید.');
   $quantity=(int)($data['quantity']??1);$cart=$request->session()->get('cart',[]);$key=$this->key($product->id,$variant?->id);$new=(int)($cart[$key]??0)+$quantity;
-  if($new>20)return back()->withErrors(['cart'=>'حداکثر تعداد هر تنوع در سبد خرید ۲۰ عدد است.']);
-  if($new>$this->available($product,$variant))return back()->withErrors(['cart'=>'تعداد انتخاب‌شده بیشتر از موجودی آزاد این تنوع است.']);
-  $cart[$key]=$new;$request->session()->put('cart',$cart);return redirect()->route('cart.index')->with('success','محصول به سبد خرید اضافه شد.');
+  if($new>20)return $fail('حداکثر تعداد هر تنوع در سبد خرید ۲۰ عدد است.');
+  if($new>$this->available($product,$variant))return $fail('تعداد انتخاب‌شده بیشتر از موجودی آزاد این تنوع است.');
+  $cart[$key]=$new;$request->session()->put('cart',$cart);
+  if(($data['intent']??'add')==='buy_now')return redirect()->route('cart.index')->with('success','محصول به سبد خرید اضافه شد.');
+  if($request->expectsJson())return response()->json(['message'=>'محصول به سبد خرید اضافه شد.','cart_count'=>array_sum($cart)]);
+  return back()->with('success','محصول به سبد خرید اضافه شد.');
  }
  public function update(Request $request,Product $product): RedirectResponse {
   $data=$request->validate(['quantity'=>['required','integer','min:1','max:20'],'variant_id'=>['nullable','integer','exists:product_variants,id']]);
