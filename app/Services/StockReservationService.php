@@ -10,9 +10,9 @@ class StockReservationService {
  public function reserveForOrder(Order $order): void {
   $items=$order->items()->get()->groupBy(fn($item)=>$this->key($item->product_id,$item->product_variant_id));
   if($items->isEmpty())throw new RuntimeException('اقلام سفارش برای رزرو موجودی معتبر نیستند.');
-  $productIds=$items->flatten()->pluck('product_id')->filter()->unique()->sort()->values();
+  $productIds=$items->flatMap(fn($rows)=>$rows)->pluck('product_id')->filter()->unique()->sort()->values();
   $products=Product::whereIn('id',$productIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-  $variantIds=$items->flatten()->pluck('product_variant_id')->filter()->unique()->sort()->values();
+  $variantIds=$items->flatMap(fn($rows)=>$rows)->pluck('product_variant_id')->filter()->unique()->sort()->values();
   $variants=ProductVariant::whereIn('id',$variantIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
   $now=now();
   $existing=DB::table('stock_reservations')->where('order_id',$order->id)->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',$now)->get()->groupBy(fn($r)=>$this->key($r->product_id,$r->product_variant_id))->map(fn($rows)=>(int)$rows->sum('quantity'));
