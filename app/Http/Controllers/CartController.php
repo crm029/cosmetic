@@ -15,9 +15,20 @@ class CartController extends Controller {
   return max(0,(int)($variant?$variant->stock:$product->stock)-(int)$query->sum('quantity'));
  }
  public function index(Request $request): View {
-  $cart=$request->session()->get('cart',[]);$normalized=[];$lines=[];$total=0;
-  foreach($cart as $key=>$quantity){[$productId,$variantId]=$this->parseKey($key);$normalized[$this->key($productId,$variantId)]=(int)$quantity;$product=Product::with('variants')->find($productId);if(!$product||!$product->is_active)continue;$variant=$variantId?$product->variants->firstWhere('id',$variantId):null;if($variantId&&(!$variant||!$variant->is_active))continue;$price=$variant?$variant->price:$product->price;if($price===null)continue;$qty=(int)$quantity;$line=$price*$qty;$total+=$line;$lines[]=['product'=>$product,'variant'=>$variant,'quantity'=>$qty,'unit_price'=>$price,'line_total'=>$line,'available_stock'=>$this->available($product,$variant),'cart_key'=>$key];}
+  $cart=$request->session()->get('cart',[]);$normalized=[];$lines=[];$total=0;$needsReselect=false;
+  foreach($cart as $key=>$quantity){
+   [$productId,$variantId]=$this->parseKey($key);$product=Product::with('variants')->find($productId);
+   if(!$product||!$product->is_active)continue;
+   $variant=$variantId?$product->variants->firstWhere('id',$variantId):null;
+   if($product->variants->isNotEmpty()&&!$variant){$needsReselect=true;continue;}
+   if($variantId&&(!$variant||!$variant->is_active))continue;
+   $price=$variant?$variant->price:$product->price;if($price===null)continue;
+   $normalized[$this->key($productId,$variant?->id)]=(int)$quantity;
+   $qty=(int)$quantity;$line=$price*$qty;$total+=$line;
+   $lines[]=['product'=>$product,'variant'=>$variant,'quantity'=>$qty,'unit_price'=>$price,'line_total'=>$line,'available_stock'=>$this->available($product,$variant),'cart_key'=>$key];
+  }
   if($normalized!==$cart)$request->session()->put('cart',$normalized);
+  if($needsReselect)$request->session()->flash('cart_warning','تنوع یکی از محصولات تغییر کرده بود؛ آن قلم از سبد حذف شد. لطفاً تنوع جدید را از صفحه محصول انتخاب کن.');
   return view('cart.index',compact('lines','total'));
  }
  public function add(Request $request,Product $product): RedirectResponse {
