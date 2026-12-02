@@ -46,7 +46,7 @@ class CheckoutController extends Controller {
   $settings=StoreSetting::current();
   $deliveryOptions=DeliveryOption::where('is_active',true)->orderBy('sort_order')->orderBy('id')->get();
   if($deliveryOptions->isEmpty())return redirect()->route('cart.index')->withErrors(['checkout'=>'در حال حاضر روش دریافت فعالی برای سفارش‌ها تعریف نشده است.']);
-  $requestedOptionId=$request->query('delivery_option_id',$request->session()->getOldInput('delivery_option_id'));
+  $requestedOptionId=$request->query('delivery_option_id',$request->session()->getOldInput('delivery_option_id',$request->session()->get('checkout_delivery_option_id')));
   $selectedDeliveryOption=$deliveryOptions->firstWhere('id',(int)$requestedOptionId) ?? $deliveryOptions->first();
   $shipping=($selectedDeliveryOption->type==='shipping'&&$settings->free_shipping_threshold_toman>0&&$subtotal>=$settings->free_shipping_threshold_toman)?0:(int)$selectedDeliveryOption->price_toman;
   $coupon=\App\Models\Coupon::where('code',$request->session()->get('coupon_code'))->first();
