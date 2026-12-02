@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Product;
 use App\Models\StoreSetting;
+use App\Models\DeliveryOption;
 use App\Models\IntegrationSetting;
 use App\Models\StockMovement;
 use App\Services\OrderFulfillmentService;
@@ -198,6 +199,28 @@ class AdminController extends Controller {
   }
   if(($newLogo||$removeLogo)&&$oldLogo&&$oldLogo!==$newLogo)Storage::disk('public')->delete($oldLogo);
   return back()->with('success','تنظیمات فروشگاه ذخیره شد.');
+ }
+ public function storeDeliveryOption(Request $request) {
+  $data=$request->validate(['name'=>['required','string','max:120'],'type'=>['required','in:shipping,pickup'],'description'=>['nullable','string','max:255'],'price_toman'=>['required','integer','min:0','max:100000000'],'sort_order'=>['nullable','integer','min:0','max:100000']]);
+  $data['sort_order']=$data['sort_order']??(DeliveryOption::max('sort_order')+1);$data['is_active']=$request->boolean('is_active');
+  DeliveryOption::create($data);
+  return back()->with('success','روش دریافت جدید ثبت شد.');
+ }
+ public function updateDeliveryOption(Request $request,DeliveryOption $deliveryOption) {
+  $data=$request->validate(['name'=>['required','string','max:120'],'type'=>['required','in:shipping,pickup'],'description'=>['nullable','string','max:255'],'price_toman'=>['required','integer','min:0','max:100000000'],'sort_order'=>['nullable','integer','min:0','max:100000'],'is_active'=>['required','boolean']]);
+  if(!$data['is_active']&&$deliveryOption->is_active&&DeliveryOption::where('is_active',true)->count()<=1)return back()->withErrors(['delivery_option'=>'حداقل یک روش دریافت باید فعال باقی بماند.']);
+  $deliveryOption->update($data);
+  return back()->with('success','روش دریافت به‌روزرسانی شد.');
+ }
+ public function toggleDeliveryOption(DeliveryOption $deliveryOption) {
+  if($deliveryOption->is_active&&DeliveryOption::where('is_active',true)->count()<=1)return back()->withErrors(['delivery_option'=>'حداقل یک روش دریافت باید فعال باقی بماند.']);
+  $deliveryOption->update(['is_active'=>!$deliveryOption->is_active]);
+  return back()->with('success','وضعیت روش دریافت تغییر کرد.');
+ }
+ public function deleteDeliveryOption(DeliveryOption $deliveryOption) {
+  if($deliveryOption->is_active&&DeliveryOption::where('is_active',true)->count()<=1)return back()->withErrors(['delivery_option'=>'ابتدا روش دیگری را فعال کنید؛ حداقل یک روش باید فعال بماند.']);
+  $deliveryOption->delete();
+  return back()->with('success','روش دریافت حذف شد. اطلاعات سفارش‌های قبلی محفوظ است.');
  }
  public function updateIntegrationCredentials(Request $request) {
   $data=$request->validate([
