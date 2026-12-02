@@ -30,14 +30,14 @@ class IntegrationSettingsTest extends TestCase
 
     private function smsSettings(bool $enabled = true): IntegrationSetting
     {
-        return IntegrationSetting::create([
+        return tap(IntegrationSetting::current(), fn ($settings) => $settings->update([
             'sms_enabled' => $enabled,
             'sms_endpoint' => 'https://www.0098vip.com/sendsmslink.aspx',
             'sms_sender' => '1000',
             'sms_username' => 'test-user',
             'sms_password' => 'sms-secret-for-test',
             'sms_domain' => '0098',
-        ]);
+        ]))->fresh();
     }
 
     public function test_only_super_admin_can_save_provider_credentials_and_secrets_are_encrypted(): void
@@ -150,7 +150,7 @@ class IntegrationSettingsTest extends TestCase
 
     public function test_new_zarinpal_payment_is_blocked_when_gateway_is_disabled(): void
     {
-        IntegrationSetting::create([
+        IntegrationSetting::current()->update([
             'zarinpal_enabled' => false,
             'zarinpal_merchant_id' => '00000000-0000-0000-0000-000000000000',
             'zarinpal_environment' => 'sandbox',
