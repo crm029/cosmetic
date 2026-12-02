@@ -460,7 +460,7 @@ class AdminController extends Controller {
    'is_active'=>['nullable','boolean'],'is_featured'=>['nullable','boolean'],
    'seo_title'=>['nullable','string','max:190'],'seo_description'=>['nullable','string','max:300'],'canonical_url'=>['nullable','url','max:500']
   ])+['is_active'=>$request->boolean('is_active'),'is_featured'=>$request->boolean('is_featured')];
-  if(empty($validated['variants'])&&!empty($validated['compare_price'])&&isset($validated['price'])&&(int)$validated['compare_price']<=(int)$validated['price'])throw ValidationException::withMessages(['compare_price'=>'قیمت قبل از تخفیف باید از قیمت فروش بیشتر باشد.']);
+  if(empty($validated['variants'])&&!empty($validated['compare_price'])&&(!isset($validated['price'])||(int)$validated['compare_price']<=(int)$validated['price']))throw ValidationException::withMessages(['compare_price'=>'قیمت قبل از تخفیف باید از قیمت فروش بیشتر باشد.']);
   return $validated;
  }
 }
