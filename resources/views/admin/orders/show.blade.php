@@ -49,7 +49,7 @@
 @php
 $statusOptions=match($order->status){
 'pending'=>['pending'=>'در انتظار','processing'=>'در حال آماده‌سازی']+($order->payment_status==='paid'?[]:['cancelled'=>'لغوشده']),
-'processing'=>$order->shipping_method==='pickup'?['processing'=>'در حال آماده‌سازی','delivered'=>'تحویل حضوری انجام شد']:['processing'=>'در حال آماده‌سازی','shipped'=>'ارسال‌شده'],
+'processing'=>$order->shipping_method==='pickup'?['processing'=>'در حال بسته‌بندی','delivered'=>'تحویل حضوری انجام شد']:['processing'=>'در حال بسته‌بندی','handed_to_shipping'=>'تحویل واحد ارسال'],
 'handed_to_shipping'=>['handed_to_shipping'=>'تحویل واحد ارسال','shipped'=>'ارسال‌شده'],
 'shipped'=>['shipped'=>'ارسال‌شده','delivered'=>'تحویل‌شده'],
 'delivered'=>['delivered'=>'تحویل‌شده'],
@@ -65,7 +65,8 @@ default=>[],
     @php
         $statusLabels = [
             'pending' => 'در انتظار پرداخت',
-            'processing' => 'در حال آماده‌سازی',
+            'processing' => 'در حال بسته‌بندی',
+            'handed_to_shipping' => 'تحویل به واحد ارسال',
             'shipped' => 'ارسال‌شده',
             'delivered' => 'تحویل‌شده',
             'cancelled' => 'لغوشده',
