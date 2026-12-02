@@ -391,3 +391,16 @@ body.admin-shell{background:#f2eee8;color:#29251f}
  .admin-chart{gap:1px}
  .admin-chart-track{width:65%}
 }
+
+/* Product variant editor */
+.variant-editor{grid-column:1/-1;margin:18px 0;padding:20px;border:1px solid rgba(190,160,110,.25);border-radius:16px;background:rgba(255,255,255,.025)}
+.variant-editor h3{margin:0 0 8px}
+.variant-editor .form-hint{margin-bottom:16px}
+.variant-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px;margin:12px 0;border:1px solid rgba(190,160,110,.2);border-radius:12px}
+.variant-row label{display:flex;flex-direction:column;gap:6px}
+.variant-row .variant-active{flex-direction:row;align-items:center}
+.variant-row .remove-variant{align-self:end}
+.variant-select-label{display:flex;flex-direction:column;gap:8px;margin:18px 0}
+.variant-select-label select{width:100%;min-height:48px}
+#product-contact-link[hidden]{display:none}
+@media(max-width:640px){.variant-row{grid-template-columns:1fr}.variant-editor{padding:14px}}
