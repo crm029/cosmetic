@@ -38,27 +38,61 @@
         <h1>{{ $product->name }}</h1>
         @if($product->brand)<p class="product-brand">برند: {{ $product->brand }}</p>@endif
         <p>{{ $product->short_description }}</p>
-        <div class="product-detail-price">
-            @if($product->compare_price && $product->compare_price > $product->price)
-                <del>{{ number_format($product->compare_price) }} تومان</del>
-                <span class="sale-badge">پیشنهاد ویژه</span>
+        @if($variants->isNotEmpty())
+            <label class="variant-select-label">انتخاب نوع / حجم / رنگ
+                <select name="variant_id" id="product-variant-select" form="variant-cart-form">
+                    <option value="">ابتدا تنوع موردنظر را انتخاب کنید</option>
+                    @foreach($variants as $variant)
+                        <option value="{{ $variant->id }}" data-price="{{ $variant->price ?? '' }}" data-compare="{{ $variant->compare_price ?? '' }}" data-stock="{{ $variant->available_stock }}" @selected(old('variant_id')==$variant->id)>
+                            {{ $variant->name }}@if($variant->attributes) — {{ collect($variant->attributes)->map(fn($value,$key)=>$key.': '.$value)->implode('، ') }}@endif
+                        </option>
+                    @endforeach
+                </select>
+            </label>
+        @endif
+        <div class="product-detail-price" id="product-detail-price">
+            @if(!$variants->isNotEmpty())
+                @if($product->compare_price && $product->price !== null && $product->compare_price > $product->price)<del>{{ number_format($product->compare_price) }} تومان</del><span class="sale-badge">پیشنهاد ویژه</span>@endif
+                <strong class="detail-price">{{ $product->price !== null ? number_format($product->price).' تومان' : 'تماس بگیرید' }}</strong>
+            @else
+                <strong class="detail-price">انتخاب تنوع</strong>
             @endif
-            <strong class="detail-price">{{ number_format($product->price) }} تومان</strong>
         </div>
-        <p class="stock-note">{{ $availableStock > 0 ? 'موجود در فروشگاه' : 'در حال حاضر ناموجود یا رزروشده' }}</p>
-
-        @if($availableStock > 0)
-            <form method="POST" action="{{ route('cart.add',$product) }}" class="add-cart-form">
+        <p class="stock-note" id="product-stock-note">{{ $variants->isNotEmpty() ? 'برای مشاهده قیمت و موجودی، تنوع را انتخاب کنید.' : ($availableStock > 0 ? 'موجود در فروشگاه' : 'در حال حاضر ناموجود یا رزروشده') }}</p>
+        @if($product->price !== null || $variants->isNotEmpty())
+            <form method="POST" action="{{ route('cart.add',$product) }}" class="add-cart-form" id="variant-cart-form">
                 @csrf
-                <label>تعداد
-                    <input type="number" name="quantity" min="1" max="{{ min(20,$availableStock) }}" value="1">
-                </label>
-                <button class="button button-dark" type="submit">افزودن به سبد خرید <span>←</span></button>
+                <label>تعداد<input type="number" name="quantity" id="product-quantity" min="1" max="20" value="1"></label>
+                <button class="button button-dark" type="submit" id="product-add-button" @disabled(!$variants->isNotEmpty() && ($product->price===null || $availableStock<1))>افزودن به سبد خرید <span>←</span></button>
             </form>
         @else
-            <button class="button button-dark" disabled>ناموجود</button>
+            <a class="button button-dark" href="{{ route('contact.index') }}">استعلام قیمت و خرید</a>
         @endif
-
+        <script nonce="{{ request()->attributes->get('csp_nonce') }}">
+        document.addEventListener('DOMContentLoaded',function(){
+            const select=document.getElementById('product-variant-select');
+            if(!select)return;
+            const priceBox=document.getElementById('product-detail-price');
+            const stockNote=document.getElementById('product-stock-note');
+            const button=document.getElementById('product-add-button');
+            const quantity=document.getElementById('product-quantity');
+            const form=document.getElementById('variant-cart-form');
+            function refresh(){
+                const option=select.options[select.selectedIndex];
+                const chosen=!!option.value;
+                const price=option.dataset.price;
+                const stock=parseInt(option.dataset.stock||'0',10);
+                const compare=option.dataset.compare;
+                priceBox.innerHTML=!chosen?'<strong class="detail-price">انتخاب تنوع</strong>':(price===''?'<strong class="detail-price">تماس بگیرید</strong>':(compare&&Number(compare)>Number(price)?'<del>'+Number(compare).toLocaleString('fa-IR')+' تومان</del> <strong class="detail-price">'+Number(price).toLocaleString('fa-IR')+' تومان</strong>':'<strong class="detail-price">'+Number(price).toLocaleString('fa-IR')+' تومان</strong>'));
+                stockNote.textContent=!chosen?'برای مشاهده قیمت و موجودی، تنوع را انتخاب کنید.':(stock>0?'موجودی: '+stock.toLocaleString('fa-IR')+' عدد':'این تنوع ناموجود است.');
+                quantity.max=String(Math.max(1,Math.min(20,stock)));
+                if(Number(quantity.value)>Number(quantity.max))quantity.value=quantity.max;
+                button.disabled=!chosen||price===''||stock<1;
+                button.textContent=!chosen?'ابتدا تنوع را انتخاب کنید':(price===''?'استعلام قیمت':(stock<1?'ناموجود':'افزودن به سبد خرید ←'));
+            }
+            select.addEventListener('change',refresh);refresh();
+        });
+        </script>
         <div class="detail-description">{!! nl2br(e($product->description)) !!}</div>
     </div>
 </section>
