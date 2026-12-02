@@ -31,6 +31,7 @@ class OrderTrackingController extends Controller {
    report($e);
    return back()->withErrors(['payment'=>$e instanceof \RuntimeException?$e->getMessage():'ساخت لینک پرداخت ناموفق بود. کمی بعد دوباره تلاش کنید.']);
   }
+ }
 
  public function retryPaymentWithSignedLink(Request $request,Order $order,ZarinpalService $gateway,StockReservationService $reservations): RedirectResponse {
   $data=$request->validate(['mobile'=>['required','regex:/^09[0-9]{9}$/']]);
@@ -52,6 +53,5 @@ class OrderTrackingController extends Controller {
    if($fresh&&!$fresh->payment_authority)DB::transaction(fn()=>$reservations->releaseForOrder($fresh));
    return back()->withErrors(['payment'=>$e instanceof \RuntimeException?$e->getMessage():'ساخت لینک پرداخت ناموفق بود. کمی بعد دوباره تلاش کنید.']);
   }
- }
  }
 }
