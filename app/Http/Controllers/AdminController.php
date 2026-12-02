@@ -202,8 +202,8 @@ class AdminController extends Controller {
  public function updateIntegrationCredentials(Request $request) {
   $data=$request->validate([
    'sms_endpoint'=>['required','url','max:255','regex:/^https:\/\/(www\.)?(0098vip\.com|0098sms\.com)\/sendsmslink\.aspx$/i'],
-   'sms_sender'=>['required','string','max:50'],
-   'sms_username'=>['required','string','max:190'],
+   'sms_sender'=>['nullable','string','max:50'],
+   'sms_username'=>['nullable','string','max:190'],
    'sms_password'=>['nullable','string','max:500'],
    'sms_domain'=>['required','in:0098'],
    'zarinpal_merchant_id'=>['nullable','uuid'],
@@ -211,8 +211,8 @@ class AdminController extends Controller {
   ]);
   $settings=IntegrationSetting::current();
   $settings->sms_endpoint=$data['sms_endpoint'];
-  $settings->sms_sender=$data['sms_sender'];
-  $settings->sms_username=$data['sms_username'];
+  if(filled($data['sms_sender']??null))$settings->sms_sender=$data['sms_sender'];
+  if(filled($data['sms_username']??null))$settings->sms_username=$data['sms_username'];
   $settings->sms_domain=$data['sms_domain'];
   if(filled($data['sms_password']??null))$settings->sms_password=$data['sms_password'];
   if(filled($data['zarinpal_merchant_id']??null))$settings->zarinpal_merchant_id=$data['zarinpal_merchant_id'];
