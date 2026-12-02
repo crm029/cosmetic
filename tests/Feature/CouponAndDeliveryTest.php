@@ -19,13 +19,14 @@ class CouponAndDeliveryTest extends TestCase {
   $product=$this->product();
   Coupon::create(['code'=>'WELCOME20','type'=>'percent','value'=>20,'minimum_order_toman'=>100000,'maximum_discount_toman'=>30000,'is_active'=>true]);
   StoreSetting::current()->update(['shipping_fee_toman'=>25000,'free_shipping_threshold_toman'=>500000,'address'=>'تهران، خیابان تست']);
+  $pickup=DeliveryOption::where('type','pickup')->firstOrFail();
   $this->withSession(['cart'=>[$product->id=>1]])
    ->from(route('checkout.index'))
-   ->post(route('coupon.apply'),['code'=>'welcome20'])
+   ->post(route('coupon.apply'),['code'=>'welcome20','delivery_option_id'=>$pickup->id])
    ->assertRedirect(route('checkout.index'))
-   ->assertSessionHas('coupon_code','WELCOME20');
-  $pickup=DeliveryOption::where('type','pickup')->firstOrFail();
-  $this->get(route('checkout.index',['delivery_option_id'=>$pickup->id]))
+   ->assertSessionHas('coupon_code','WELCOME20')
+   ->assertSessionHas('checkout_delivery_option_id',$pickup->id);
+  $this->get(route('checkout.index'))
    ->assertOk()->assertSee('تحویل حضوری از فروشگاه')
    ->assertSee('WELCOME20')->assertSee('30,000')
    ->assertSee('تهران، خیابان تست');
