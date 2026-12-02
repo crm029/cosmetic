@@ -31,7 +31,7 @@ class ProductController extends Controller {
   return view('shop.index',['products'=>$products,'categories'=>Category::where('is_active',true)->orderBy('sort_order')->get(),'brands'=>Product::where('is_active',true)->whereNotNull('brand')->where('brand','!=','')->distinct()->orderBy('brand')->pluck('brand'),'seoTitle'=>'فروشگاه محصولات زیبایی | '.StoreSetting::current()->store_name,'seoDescription'=>'محصولات مراقبت پوست، مو و زیبایی را بررسی کنید.']);
  }
  public function suggestions(Request $request) {
-  $data=$request->validate(['q'=>['required','string','min:2','max:100']]);
+  $data=$request->validate(['q'=>['required','string','min:1','max:100']]);
   $term='%'.$data['q'].'%';
   $products=Product::with('category')->where('is_active',true)->where(function($query)use($term){
    $query->where('name','like',$term)->orWhere('brand','like',$term)->orWhere('sku','like',$term)->orWhere('short_description','like',$term);
