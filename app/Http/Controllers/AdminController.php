@@ -36,7 +36,7 @@ class AdminController extends Controller {
    'pendingCount'=>Order::where('payment_status','unpaid')->count(),
    'awaitingShipmentCount'=>Order::where('status','processing')->where('payment_status','paid')->count(),
    'attentionCount'=>Order::whereIn('status',['pending','paid_stock_issue','refund_required'])->count(),
-   'lowStockCount'=>Product::where('is_active',true)->whereRaw('(products.stock - COALESCE((SELECT SUM(quantity) FROM stock_reservations WHERE stock_reservations.product_id = products.id AND stock_reservations.released_at IS NULL AND stock_reservations.consumed_at IS NULL AND stock_reservations.expires_at > ?), 0) BETWEEN 1 AND 5)',[now()])->count(),
+   'lowStockCount'=>Product::where('is_active',true)->whereRaw('(products.stock - COALESCE((SELECT SUM(quantity) FROM stock_reservations WHERE stock_reservations.product_id = products.id AND stock_reservations.product_variant_id IS NULL AND stock_reservations.released_at IS NULL AND stock_reservations.consumed_at IS NULL AND stock_reservations.expires_at > ?), 0) BETWEEN 1 AND 5)',[now()])->count(),
    'unreadMessages'=>ContactMessage::where('is_read',false)->count(),
    'orders'=>Order::latest()->take(8)->get(),'salesChart'=>$salesChart,
    'maxDailyRevenue'=>max(1,(int)$salesChart->max('revenue')),
@@ -44,9 +44,9 @@ class AdminController extends Controller {
  }
  public function products(Request $request): View {
   $filters=$request->validate(['q'=>['nullable','string','max:100'],'category_id'=>['nullable','integer','exists:categories,id'],'visibility'=>['nullable','in:active,inactive'],'stock_status'=>['nullable','in:low,out']]);
-  $reservedQuery=DB::table('stock_reservations')->selectRaw('COALESCE(SUM(quantity), 0)')->whereColumn('product_id','products.id')->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now());
+  $reservedQuery=DB::table('stock_reservations')->selectRaw('COALESCE(SUM(quantity), 0)')->whereColumn('product_id','products.id')->whereNull('product_variant_id')->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now());
   $availableExpression="products.stock - (SELECT COALESCE(SUM(quantity), 0) FROM stock_reservations WHERE stock_reservations.product_id = products.id AND stock_reservations.released_at IS NULL AND stock_reservations.consumed_at IS NULL AND stock_reservations.expires_at > ?)";
-  $products=Product::with('category')->select('products.*')->selectSub($reservedQuery,'reserved_stock')
+  $products=Product::with(['category','variants'])->select('products.*')->selectSub($reservedQuery,'reserved_stock')
    ->when(!empty($filters['q']),function($q)use($filters){$term='%'.$filters['q'].'%';$q->where(function($s)use($term){$s->where('name','like',$term)->orWhere('sku','like',$term)->orWhere('slug','like',$term);});})
    ->when(!empty($filters['category_id']),fn($q)=>$q->where('category_id',$filters['category_id']))
    ->when(($filters['visibility']??null)==='active',fn($q)=>$q->where('is_active',true))
