@@ -28,7 +28,7 @@
     <section class="checkout-coupon-outside">
         <div class="checkout-coupon-heading"><span class="checkout-card-number">+</span><div><h2>کد تخفیف</h2><p>اگر کد تخفیف دارید، اینجا وارد کنید.</p></div></div>
         <div class="checkout-coupon-row">
-            <form method="POST" action="{{ route('coupon.apply') }}">@csrf<input name="code" maxlength="40" value="{{ $coupon?->code }}" placeholder="کد تخفیف را وارد کنید"><button type="submit">اعمال کد</button></form>
+            <form method="POST" action="{{ route('coupon.apply') }}">@csrf<input type="hidden" name="delivery_option_id" id="coupon-delivery-option" value="{{ $selectedDeliveryOption->id }}"><input name="code" maxlength="40" value="{{ $coupon?->code }}" placeholder="کد تخفیف را وارد کنید"><button type="submit">اعمال کد</button></form>
             @if($coupon)<form method="POST" action="{{ route('coupon.remove') }}">@csrf @method('DELETE')<button class="checkout-coupon-remove" type="submit">حذف کد {{ $coupon->code }}</button></form>@endif
         </div>
     </section>
@@ -112,6 +112,7 @@
     const addressHint = document.getElementById('checkout-address-hint');
     const requiredMark = document.getElementById('address-required-mark');
     const pickupAddress = document.getElementById('checkout-pickup-address');
+    const couponDeliveryOption = document.getElementById('coupon-delivery-option');
     const subtotal = {{ (int) $subtotal }};
     const discount = {{ (int) $discount }};
     const money = value => new Intl.NumberFormat('en-US').format(value) + ' تومان';
@@ -119,6 +120,7 @@
         const selected = form.querySelector('input[name="delivery_option_id"]:checked');
         if (!selected) return;
         const shipping = Number(selected.dataset.price || 0);
+        if (couponDeliveryOption) couponDeliveryOption.value = selected.value;
         shippingOutput.textContent = shipping > 0 ? money(shipping) : 'رایگان';
         totalOutput.innerHTML = new Intl.NumberFormat('en-US').format(Math.max(0, subtotal + shipping - discount)) + ' <small>تومان</small>';
         const needsAddress = selected.dataset.addressRequired === '1';
