@@ -739,3 +739,25 @@ html[data-theme="pomegranate"] body.storefront .text-link{
 html[data-theme="pomegranate"] body.storefront .taha-cart span{
  color:#fff!important;
 }
+
+
+/* Dedicated payment result */
+.payment-result-page{min-height:58vh;display:grid;place-items:center;padding:70px 20px;background:var(--paper)}
+.payment-result-card{width:min(100%,650px);padding:48px 42px;text-align:center;background:#fffaf5;border:1px solid var(--line);box-shadow:0 24px 70px rgba(41,37,31,.08)}
+.payment-result-icon{width:66px;height:66px;margin:0 auto 22px;border:1px solid currentColor;border-radius:50%;display:grid;place-items:center;font:32px Georgia,serif}
+.payment-result-card.is-success .payment-result-icon{color:#52744f}
+.payment-result-card.is-cancelled .payment-result-icon,.payment-result-card.is-error .payment-result-icon{color:#a34e43}
+.payment-result-card.is-warning .payment-result-icon{color:#9a7138}
+.payment-result-card.is-refunded .payment-result-icon{color:#6e668c}
+.payment-result-card h1{margin:12px 0 10px;font-size:30px;font-weight:400}
+.payment-result-message{max-width:480px;margin:0 auto;color:var(--muted);font-size:13px;line-height:2.2}
+.payment-result-details{margin:30px 0 8px;padding:8px 18px;background:#f4ede5;text-align:right}
+.payment-result-details>div{display:flex;justify-content:space-between;gap:15px;padding:13px 0;border-bottom:1px solid var(--line);font-size:12px}
+.payment-result-details>div:last-child{border-bottom:0}
+.payment-result-details span{color:var(--muted)}
+.payment-result-details strong{font-weight:500;overflow-wrap:anywhere}
+.payment-result-actions{display:flex;justify-content:center;align-items:center;gap:24px;flex-wrap:wrap;margin-top:22px}
+.payment-result-actions .button{margin-top:0}
+.payment-result-secondary{font-size:12px;color:var(--muted);border-bottom:1px solid var(--clay);padding-bottom:5px}
+.payment-result-support{display:block;margin-top:30px;color:var(--muted);font-size:10px;line-height:2}
+@media(max-width:620px){.payment-result-page{padding:42px 15px}.payment-result-card{padding:35px 20px}.payment-result-card h1{font-size:25px}.payment-result-details{padding:6px 12px}}
