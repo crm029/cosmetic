@@ -83,6 +83,16 @@ class CouponAndDeliveryTest extends TestCase {
   $this->assertSame(45000,(int)$order->shipping_amount);
   $this->assertSame(245000,(int)$order->total);
  }
+ public function test_checkout_and_coupon_forms_use_relative_same_origin_actions(): void {
+  $product=$this->product();
+  $pickup=DeliveryOption::where('type','pickup')->firstOrFail();
+
+  $this->withSession(['cart'=>[$product->id=>1]])
+   ->get(route('checkout.index'))
+   ->assertOk()
+   ->assertSee('action="/checkout"',false)
+   ->assertSee('action="/coupon/apply"',false);
+ }
  public function test_checkout_rejects_inactive_delivery_options_and_requires_address_for_shipping(): void {
   $product=$this->product();
   $inactive=DeliveryOption::create(['name'=>'ارسال غیرفعال','type'=>'shipping','price_toman'=>10000,'is_active'=>false]);
