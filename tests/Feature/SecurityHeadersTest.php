@@ -38,6 +38,7 @@ class SecurityHeadersTest extends TestCase
 
         $this->assertStringContainsString("img-src 'self' data: blob:", $policy);
         $this->assertStringContainsString("connect-src 'self'", $policy);
+        $this->assertStringContainsString("form-action 'self' https://cosmetic.nayrica.ir", $policy);
         $this->assertDoesNotMatchRegularExpression("/(?:img-src|connect-src)[^;]*https:/", $policy);
     }
 
