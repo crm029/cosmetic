@@ -348,6 +348,7 @@ class AdminController extends Controller {
   }
   if(!$deducted)return back()->withErrors(['stock'=>'موجودی کافی نیست یا محصول حذف شده است؛ پس از اصلاح موجودی دوباره تلاش کنید.']);
   $sms->sendOrderPaidOnce($order->fresh());
+  $sms->sendProcessingUpdateOnce($order->fresh());
   return back()->with('success','رزرو تازه ثبت شد، موجودی سفارش کسر و سفارش به مرحله آماده‌سازی منتقل شد.');
  }
  public function retryOrderSms(Order $order,string $type,SmsService $sms) {
