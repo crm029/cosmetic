@@ -33,17 +33,23 @@ class ProductController extends Controller {
  public function suggestions(Request $request) {
   $data=$request->validate(['q'=>['required','string','min:1','max:100']]);
   $term='%'.$data['q'].'%';
-  $products=Product::with('category')->where('is_active',true)->where(function($query)use($term){
+  $query=Product::with(['category','variants'])->where('is_active',true)->where(function($query)use($term){
    $query->where('name','like',$term)->orWhere('brand','like',$term)->orWhere('sku','like',$term)->orWhere('short_description','like',$term);
-  })->latest()->take(7)->get();
-  return response()->json(['results'=>$products->map(fn($product)=>[
-   'name'=>$product->name,
-   'brand'=>$product->brand,
-   'category'=>$product->category?->name,
-   'price'=>$product->price,
-   'url'=>route('products.show',$product),
-   'image'=>$product->image?asset('storage/'.$product->image):null,
-  ])]);
+  });
+  $count=(clone $query)->count();
+  $products=(clone $query)->latest()->take(12)->get();
+  return response()->json([
+   'count'=>$count,
+   'html'=>view('shop.partials.product-grid',['products'=>$products])->render(),
+   'results'=>$products->take(7)->map(fn($product)=>[
+    'name'=>$product->name,
+    'brand'=>$product->brand,
+    'category'=>$product->category?->name,
+    'price'=>$product->price,
+    'url'=>route('products.show',$product),
+    'image'=>$product->image?asset('storage/'.$product->image):null,
+   ])->values(),
+  ]);
  }
  public function category(Category $category): View {
   abort_unless($category->is_active,404);
