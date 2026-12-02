@@ -41,7 +41,7 @@ class OrderDeliveryNotificationTest extends TestCase
     }
     public function test_admin_can_retry_a_failed_delivery_sms_without_duplicate_successful_messages(): void
     {
-        IntegrationSetting::create(['sms_enabled'=>true,'sms_endpoint'=>'https://www.0098vip.com/sendsmslink.aspx','sms_username'=>'test-user','sms_password'=>'test-password','sms_sender'=>'1000','sms_domain'=>'0098']);
+        IntegrationSetting::current()->update(['sms_enabled'=>true,'sms_endpoint'=>'https://www.0098vip.com/sendsmslink.aspx','sms_username'=>'test-user','sms_password'=>'test-password','sms_sender'=>'1000','sms_domain'=>'0098']);
         Http::fake([
             'www.0098vip.com/*' => Http::sequence()
                 ->push('temporary provider error', 200)
