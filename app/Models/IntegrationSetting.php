@@ -41,19 +41,25 @@ class IntegrationSetting extends Model
 
     public function smsReady(): bool
     {
-        return filled($this->sms_endpoint)
-            && filled($this->sms_sender)
+        $parts = parse_url((string) $this->sms_endpoint);
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        $path = (string) ($parts['path'] ?? '');
+
+        return filled($this->sms_sender)
             && filled($this->sms_username)
             && filled($this->sms_password)
             && $this->sms_domain === '0098'
-            && in_array(parse_url((string) $this->sms_endpoint, PHP_URL_HOST), [
+            && ($parts['scheme'] ?? null) === 'https'
+            && in_array($host, [
                 'www.0098vip.com', '0098vip.com', 'www.0098sms.com', '0098sms.com',
-            ], true);
+            ], true)
+            && $path === '/sendsmslink.aspx'
+            && !isset($parts['user'], $parts['pass']);
     }
 
     public function zarinpalReady(): bool
     {
-        return filled($this->zarinpal_merchant_id)
+        return preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', (string) $this->zarinpal_merchant_id) === 1
             && in_array($this->zarinpal_environment, ['sandbox', 'production'], true);
     }
 }
