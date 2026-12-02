@@ -22,5 +22,46 @@
 <label>رنگ تأکیدی<input type="color" name="accent_color" value="{{ old('accent_color',$settings->accent_color) }}" required></label>
 <button class="button button-dark" type="submit">ذخیره تنظیمات ←</button>
 </form>
+
+<section class="admin-panel integration-settings-panel">
+ <h2>وضعیت سرویس‌های آنلاین</h2>
+ <p class="settings-hint">مدیران فروشگاه فقط می‌توانند سرویس‌ها را روشن یا خاموش کنند. اطلاعات محرمانه فقط در اختیار سوپرادمین است.</p>
+ <form method="POST" action="{{ route('admin.integrations.toggles') }}" class="admin-form">
+  @csrf @method('PATCH')
+  <input type="hidden" name="sms_enabled" value="0">
+  <label class="full-field"><input type="checkbox" name="sms_enabled" value="1" @checked(old('sms_enabled',$integrationSettings->sms_enabled))> فعال‌سازی ارسال پیامک</label>
+  <input type="hidden" name="zarinpal_enabled" value="0">
+  <label class="full-field"><input type="checkbox" name="zarinpal_enabled" value="1" @checked(old('zarinpal_enabled',$integrationSettings->zarinpal_enabled))> فعال‌سازی درگاه زرین‌پال</label>
+  <button class="button button-dark" type="submit">ذخیره وضعیت سرویس‌ها</button>
+ </form>
+</section>
+
+@if(auth()->user()->is_super_admin)
+<section class="admin-panel integration-settings-panel">
+ <h2>اطلاعات اتصال سرویس‌ها · ویژه سوپرادمین</h2>
+ <p class="settings-hint">رمز پیامک و مرچنت‌آیدی زرین‌پال به‌صورت رمزنگاری‌شده در دیتابیس ذخیره می‌شوند. برای حفظ مقدار قبلی، فیلد رمز را خالی بگذار.</p>
+ <form method="POST" action="{{ route('admin.integrations.credentials') }}" class="admin-form">
+  @csrf @method('PUT')
+  <h3>پنل پیامکی 0098</h3>
+  <label class="full-field">آدرس کامل API
+   <input type="url" name="sms_endpoint" value="{{ old('sms_endpoint',$integrationSettings->sms_endpoint ?: 'https://www.0098vip.com/sendsmslink.aspx') }}" required maxlength="255">
+  </label>
+  <label>شماره فرستنده (FROM)<input name="sms_sender" value="{{ old('sms_sender',$integrationSettings->sms_sender) }}" required maxlength="50"></label>
+  <label>نام کاربری (USERNAME)<input name="sms_username" value="{{ old('sms_username',$integrationSettings->sms_username) }}" required maxlength="190" autocomplete="off"></label>
+  <label>رمز عبور (PASSWORD)<input type="password" name="sms_password" value="" maxlength="500" autocomplete="new-password" placeholder="{{ $integrationSettings->sms_password ? 'رمز ذخیره شده؛ برای تغییر وارد کن' : 'رمز پنل پیامکی' }}"></label>
+  <label>پارامتر DOMAIN<input name="sms_domain" value="{{ old('sms_domain',$integrationSettings->sms_domain ?: '0098') }}" maxlength="20"></label>
+  <p class="settings-hint full-field">دامنه API در آدرس بالا تنظیم می‌شود؛ مقدار پارامتر DOMAIN طبق مستندات 0098 برابر 0098 است.</p>
+  <h3>درگاه زرین‌پال</h3>
+  <label class="full-field">مرچنت‌آیدی<input type="password" name="zarinpal_merchant_id" value="" maxlength="36" autocomplete="new-password" placeholder="{{ $integrationSettings->zarinpal_merchant_id ? 'مرچنت‌آیدی ذخیره شده؛ برای تغییر وارد کن' : 'UUID مرچنت‌آیدی زرین‌پال' }}"></label>
+  <label>محیط درگاه
+   <select name="zarinpal_environment" required>
+    <option value="sandbox" @selected(old('zarinpal_environment',$integrationSettings->zarinpal_environment)==='sandbox')>آزمایشی (Sandbox)</option>
+    <option value="production" @selected(old('zarinpal_environment',$integrationSettings->zarinpal_environment)==='production')>واقعی (Production)</option>
+   </select>
+  </label>
+  <button class="button button-dark" type="submit">ذخیره اطلاعات محرمانه</button>
+ </form>
+</section>
+@endif
 </section>
 @endsection

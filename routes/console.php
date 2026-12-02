@@ -9,8 +9,9 @@ Artisan::command('store:make-admin',function(){
  if(User::where('mobile',$mobile)->exists()){ $this->error('این شماره قبلاً ثبت شده است.');return 1; }
  $password=$this->secret('رمز عبور (حداقل 12 کاراکتر)');
  if(strlen((string)$password)<12){$this->error('رمز عبور باید حداقل 12 کاراکتر باشد.');return 1;}
- User::create(['name'=>$name,'mobile'=>$mobile,'password'=>$password,'is_admin'=>true]);
- $this->info('حساب مدیر با موفقیت ساخته شد.');return 0;
+ $isFirstAdmin = !User::where('is_super_admin', true)->exists();
+ User::create(['name'=>$name,'mobile'=>$mobile,'password'=>$password,'is_admin'=>true,'is_super_admin'=>$isFirstAdmin]);
+ $this->info($isFirstAdmin?'حساب سوپرادمین با موفقیت ساخته شد.':'حساب مدیر با موفقیت ساخته شد.');return 0;
 })->purpose('Create the first store administrator securely from the command line');
 
 Schedule::call(fn () => app(\App\Services\StockReservationService::class)->releaseExpired())

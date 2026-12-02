@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Product;
 use App\Models\StoreSetting;
+use App\Models\IntegrationSetting;
 use App\Models\StockMovement;
 use App\Services\OrderFulfillmentService;
 use App\Services\ProductVariantManager;
@@ -181,7 +182,7 @@ class AdminController extends Controller {
   if($image)Storage::disk('public')->delete($image);
   return back()->with('success','دسته‌بندی حذف شد.');
  }
- public function settings(): View { return view('admin.settings', ['settings'=>StoreSetting::current()]); }
+ public function settings(): View { return view('admin.settings', ['settings'=>StoreSetting::current(),'integrationSettings'=>IntegrationSetting::current()]); }
  public function updateSettings(Request $request) {
   $data=$request->validate(['store_name'=>['required','string','max:150'],'tagline'=>['nullable','string','max:255'],'shipping_fee_toman'=>['required','integer','min:0','max:100000000'],'free_shipping_threshold_toman'=>['required','integer','min:0','max:100000000'],'support_mobile'=>['nullable','regex:/^09[0-9]{9}$/'],'support_email'=>['nullable','email','max:190'],'address'=>['nullable','string','max:1500'],'ink_color'=>['required','regex:/^#[0-9A-Fa-f]{6}$/'],'accent_color'=>['required','regex:/^#[0-9A-Fa-f]{6}$/'],'logo'=>['nullable','image','mimes:jpg,jpeg,png,webp,avif','max:2048'],'remove_logo'=>['nullable','boolean']]);
   $settings=StoreSetting::current();$oldLogo=$settings->logo_path;$newLogo=null;
@@ -197,6 +198,41 @@ class AdminController extends Controller {
   }
   if(($newLogo||$removeLogo)&&$oldLogo&&$oldLogo!==$newLogo)Storage::disk('public')->delete($oldLogo);
   return back()->with('success','تنظیمات فروشگاه ذخیره شد.');
+ }
+ public function updateIntegrationCredentials(Request $request) {
+  $data=$request->validate([
+   'sms_endpoint'=>['required','url','max:255','regex:/^https:\/\/(www\.)?(0098vip\.com|0098sms\.com)\/sendsmslink\.aspx$/i'],
+   'sms_sender'=>['nullable','string','max:50'],
+   'sms_username'=>['nullable','string','max:190'],
+   'sms_password'=>['nullable','string','max:500'],
+   'sms_domain'=>['required','string','max:20','regex:/^[A-Za-z0-9.-]+$/'],
+   'zarinpal_merchant_id'=>['nullable','uuid'],
+   'zarinpal_environment'=>['required','in:sandbox,production'],
+  ]);
+  $settings=IntegrationSetting::current();
+  $settings->sms_endpoint=$data['sms_endpoint'];
+  if(filled($data['sms_sender']??null))$settings->sms_sender=$data['sms_sender'];
+  if(filled($data['sms_username']??null))$settings->sms_username=$data['sms_username'];
+  $settings->sms_domain=$data['sms_domain'];
+  if(filled($data['sms_password']??null))$settings->sms_password=$data['sms_password'];
+  if(filled($data['zarinpal_merchant_id']??null))$settings->zarinpal_merchant_id=$data['zarinpal_merchant_id'];
+  $settings->zarinpal_environment=$data['zarinpal_environment'];
+  $settings->save();
+  return back()->with('success','اطلاعات محرمانه سرویس‌ها با رمزنگاری در دیتابیس ذخیره شد.');
+ }
+ public function updateIntegrationToggles(Request $request) {
+  $data=$request->validate(['sms_enabled'=>['required','boolean'],'zarinpal_enabled'=>['required','boolean']]);
+  $settings=IntegrationSetting::current();
+  $errors=[];
+  if($request->boolean('sms_enabled')&&!$settings->smsReady()) {
+   $errors['sms']='برای فعال‌سازی پیامک، آدرس، شماره فرستنده، نام کاربری و رمز معتبر را ابتدا در بخش سوپرادمین ثبت کنید.';
+  }
+  if($request->boolean('zarinpal_enabled')&&!$settings->zarinpalReady()) {
+   $errors['zarinpal']='برای فعال‌سازی زرین‌پال، مرچنت‌آیدی معتبر را ابتدا سوپرادمین ثبت کند.';
+  }
+  if($errors)return back()->withErrors($errors);
+  $settings->update($data);
+  return back()->with('success','وضعیت فعال‌سازی سرویس‌ها ذخیره شد.');
  }
  public function messages(Request $request): View {
   $filters=$request->validate(['q'=>['nullable','string','max:120'],'status'=>['nullable','in:all,unread,read']]);
@@ -225,7 +261,7 @@ class AdminController extends Controller {
   return back()->with('success',$isRead?'پیام به‌عنوان خوانده‌شده ثبت شد.':'پیام به فهرست خوانده‌نشده‌ها برگشت.');
  }
  public function orders(Request $request): View {
-  $filters=$request->validate(['q'=>['nullable','string','max:100'],'status'=>['nullable','in:pending,processing,shipped,delivered,cancelled,paid_stock_issue,refund_required'],'payment_status'=>['nullable','in:unpaid,paid,failed,refunded']]);
+  $filters=$request->validate(['q'=>['nullable','string','max:100'],'status'=>['nullable','in:pending,processing,handed_to_shipping,shipped,delivered,cancelled,paid_stock_issue,refund_required'],'payment_status'=>['nullable','in:unpaid,paid,failed,refunded']]);
   $orders=Order::when(!empty($filters['q']),function($q)use($filters){$term='%'.$filters['q'].'%';$q->where(function($s)use($term){$s->where('order_number','like',$term)->orWhere('customer_name','like',$term)->orWhere('mobile','like',$term);});})->when(!empty($filters['status']),fn($q)=>$q->where('status',$filters['status']))->when(!empty($filters['payment_status']),fn($q)=>$q->where('payment_status',$filters['payment_status']))->latest()->paginate(25)->withQueryString();
   return view('admin.orders.index',compact('orders'));
  }
@@ -314,13 +350,16 @@ class AdminController extends Controller {
   }
   if(!$deducted)return back()->withErrors(['stock'=>'موجودی کافی نیست یا محصول حذف شده است؛ پس از اصلاح موجودی دوباره تلاش کنید.']);
   $sms->sendOrderPaidOnce($order->fresh());
+  $sms->sendProcessingUpdateOnce($order->fresh());
   return back()->with('success','رزرو تازه ثبت شد، موجودی سفارش کسر و سفارش به مرحله آماده‌سازی منتقل شد.');
  }
  public function retryOrderSms(Order $order,string $type,SmsService $sms) {
-  $sentColumn=match($type){'payment'=>'sms_sent_at','shipment'=>'shipment_sms_sent_at','delivery'=>'delivery_sms_sent_at',default=>null};
+  $sentColumn=match($type){'payment'=>'sms_sent_at','processing'=>'processing_sms_sent_at','handoff'=>'shipping_handoff_sms_sent_at','shipment'=>'shipment_sms_sent_at','delivery'=>'delivery_sms_sent_at',default=>null};
   if(!$sentColumn)return back()->withErrors(['sms'=>'نوع پیامک معتبر نیست.']);
   $eligible=match($type){
    'payment'=>$order->payment_status==='paid'&&!in_array($order->status,['refund_required','cancelled'],true),
+   'processing'=>$order->payment_status==='paid'&&in_array($order->status,['processing','handed_to_shipping','shipped','delivered'],true),
+   'handoff'=>$order->payment_status==='paid'&&in_array($order->status,['handed_to_shipping','shipped','delivered'],true),
    'shipment'=>$order->payment_status==='paid'&&in_array($order->status,['shipped','delivered'],true),
    'delivery'=>$order->payment_status==='paid'&&$order->status==='delivered',
    default=>false,
@@ -330,6 +369,8 @@ class AdminController extends Controller {
   if($order->{$sentColumn})return back()->with('success','این پیامک قبلاً با موفقیت ثبت شده است و دوباره ارسال نشد.');
   $sent=match($type){
    'payment'=>$sms->sendOrderPaidOnce($order),
+   'processing'=>$sms->sendProcessingUpdateOnce($order),
+   'handoff'=>$sms->sendShippingHandoffOnce($order),
    'shipment'=>$sms->sendShipmentUpdateOnce($order),
    'delivery'=>$sms->sendDeliveryUpdateOnce($order),
   };
@@ -355,16 +396,17 @@ class AdminController extends Controller {
   return back()->with('success','بازپرداخت انجام‌شده در درگاه با شماره مرجع ثبت شد.');
  }
  public function updateOrderStatus(Request $request,Order $order,SmsService $sms,StockReservationService $reservations) {
-  $data=$request->validate(['status'=>['required','in:pending,processing,shipped,delivered,cancelled'],'shipping_carrier'=>['nullable','string','max:100'],'tracking_code'=>['nullable','string','max:120']]);
+  $data=$request->validate(['status'=>['required','in:pending,processing,handed_to_shipping,shipped,delivered,cancelled'],'shipping_carrier'=>['nullable','string','max:100'],'tracking_code'=>['nullable','string','max:120']]);
   $error=DB::transaction(function()use($order,$data,$reservations){
    $locked=Order::whereKey($order->id)->lockForUpdate()->first();
    if(in_array($locked->status,['cancelled','refund_required'],true)&&$data['status']!==$locked->status)return 'سفارش لغوشده یا نیازمند بازپرداخت قابل فعال‌سازی مجدد نیست.';
    if($locked->status==='paid_stock_issue'&&!$locked->stock_deducted_at)return 'ابتدا مشکل موجودی را از طریق گزینه تلاش مجدد برای کسر موجودی برطرف کنید.';
    if($locked->payment_status==='paid'&&$data['status']==='cancelled')return 'سفارش پرداخت‌شده را نمی‌توان بدون ثبت بازپرداخت لغو کرد.';
-   if(in_array($data['status'],['processing','shipped','delivered'],true)&&($locked->payment_status!=='paid'||!$locked->stock_deducted_at))return 'تا پیش از تأیید پرداخت و کسر موجودی، امکان تغییر این وضعیت وجود ندارد.';
+   if(in_array($data['status'],['processing','handed_to_shipping','shipped','delivered'],true)&&($locked->payment_status!=='paid'||!$locked->stock_deducted_at))return 'تا پیش از تأیید پرداخت و کسر موجودی، امکان تغییر این وضعیت وجود ندارد.';
    $allowedTransitions=[
     'pending'=>['pending','processing','cancelled'],
-    'processing'=>$locked->shipping_method==='pickup'?['processing','delivered']:['processing','shipped'],
+    'processing'=>$locked->shipping_method==='pickup'?['processing','delivered']:['processing','handed_to_shipping'],
+    'handed_to_shipping'=>['handed_to_shipping','shipped'],
     'shipped'=>['shipped','delivered'],
     'delivered'=>['delivered'],
    ];
@@ -381,6 +423,8 @@ class AdminController extends Controller {
    return null;
   });
   if($error)return back()->withErrors(['status'=>$error]);
+  if($data['status']==='processing')$sms->sendProcessingUpdateOnce($order->fresh());
+  if($data['status']==='handed_to_shipping')$sms->sendShippingHandoffOnce($order->fresh());
   if($data['status']==='shipped')$sms->sendShipmentUpdateOnce($order->fresh());
   if($data['status']==='delivered')$sms->sendDeliveryUpdateOnce($order->fresh());
   return back()->with('success','وضعیت سفارش به‌روزرسانی شد.');

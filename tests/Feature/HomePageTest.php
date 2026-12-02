@@ -4,6 +4,7 @@ namespace Tests\Feature;
 use App\Models\Category;
 use App\Models\ContactMessage;
 use App\Models\Order;
+use App\Models\IntegrationSetting;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\StoreSetting;
@@ -19,6 +20,17 @@ use Tests\TestCase;
 class HomePageTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        IntegrationSetting::current()->update([
+            'zarinpal_enabled' => true,
+            'zarinpal_merchant_id' => 'test-merchant',
+            'zarinpal_environment' => 'sandbox',
+        ]);
+    }
 
     public function test_order_paid_sms_is_claimed_and_sent_only_once(): void
     {
@@ -160,6 +172,7 @@ class HomePageTest extends TestCase
 
     public function test_checkout_uses_server_price_and_does_not_deduct_stock_before_payment(): void
     {
+        Http::fake(['*' => Http::response(['data' => ['code' => -9]], 503)]);
         $product = Product::create(['name' => 'محصول تست', 'slug' => 'checkout-product', 'price' => 120000, 'stock' => 5, 'is_active' => true]);
         $this->withSession(['cart' => [$product->id => 2]])->post('/checkout', [
             'customer_name' => 'مشتری آزمایشی',
@@ -445,7 +458,7 @@ class HomePageTest extends TestCase
 
         $this->get('/payment/callback?Authority='.$order->payment_authority.'&Status=OK')->assertRedirect('/');
         $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 3]);
-        Http::assertSentCount(2);
+        Http::assertSentCount(3);
     }
 
     public function test_catalog_filters_products_by_price_and_stock(): void
@@ -628,16 +641,23 @@ class HomePageTest extends TestCase
         ]);
 
         $this->actingAsAdmin($admin)->patch('/admin/orders/'.$order->id, [
+            'status' => 'handed_to_shipping',
+            'shipping_carrier' => 'پست پیشتاز',
+            'tracking_code' => '123456789012345',
+        ])->assertRedirect();
+
+        $this->patch('/admin/orders/'.$order->id, [
             'status' => 'shipped',
             'shipping_carrier' => 'پست پیشتاز',
             'tracking_code' => '123456789012345',
         ])->assertRedirect();
 
         $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'shipped', 'tracking_code' => '123456789012345']);
+        $this->assertNotNull($order->fresh()->shipping_handoff_sms_sent_at);
         $this->assertNotNull($order->fresh()->shipment_sms_sent_at);
-        Http::assertSentCount(1);
+        Http::assertSentCount(2);
         $this->patch('/admin/orders/'.$order->id, ['status' => 'shipped'])->assertRedirect();
-        Http::assertSentCount(1);
+        Http::assertSentCount(2);
         $customer = User::create(['name' => 'مشتری ارسال', 'mobile' => '09123456789', 'password' => 'a-secure-test-password', 'is_admin' => false]);
         $this->actingAs($customer)->post('/order/track', ['order_number' => $order->order_number, 'mobile' => $customer->mobile])
             ->assertOk()
@@ -1736,6 +1756,12 @@ class HomePageTest extends TestCase
         ]);
 
         $this->actingAsAdmin($admin)->patch(route('admin.orders.update', $order), [
+            'status' => 'handed_to_shipping',
+            'shipping_carrier' => 'پست',
+            'tracking_code' => 'TEST-TRACK-123',
+        ])->assertSessionHasNoErrors();
+
+        $this->patch(route('admin.orders.update', $order), [
             'status' => 'shipped',
             'shipping_carrier' => 'پست',
             'tracking_code' => 'TEST-TRACK-123',

@@ -1,6 +1,7 @@
 <?php
 namespace Tests\Feature;
 use App\Models\Order;
+use App\Models\IntegrationSetting;
 use App\Models\OrderItem;
 use App\Models\PhoneVerification;
 use App\Models\Product;
@@ -25,7 +26,7 @@ class CustomerAccountAndReviewTest extends TestCase {
  }
  public function test_customer_can_receive_sms_otp_and_existing_orders_are_linked_after_verification(): void {
   $oldOrder=Order::create(['order_number'=>'CS-OLD-OTP-01','customer_name'=>'مشتری قبلی','mobile'=>'09123456782','shipping_address'=>'تهران، نشانی آزمایشی معتبر','subtotal'=>100000,'shipping_amount'=>0,'total'=>100000]);
-  config(['services.0098sms'=>['base_url'=>'https://sms.example.test/send','username'=>'test','password'=>'secret','sender'=>'1000','domain'=>'0098']]);
+  IntegrationSetting::current()->update(['sms_enabled'=>true,'sms_endpoint'=>'https://www.0098vip.com/sendsmslink.aspx','sms_username'=>'test','sms_password'=>'secret','sms_sender'=>'1000','sms_domain'=>'0098']);
   Http::fake(function($request){preg_match('/(\d{6})/',$request->data()['TEXT']??'',$matches);self::$otp=$matches[1]??'';return Http::response('0',200);});
   $this->post(route('customer.send-code'),['mobile'=>'09123456782'])->assertRedirect()->assertSessionHas('customer_otp_mobile','09123456782');
   $this->assertNotEmpty(self::$otp);
@@ -36,7 +37,7 @@ class CustomerAccountAndReviewTest extends TestCase {
   $this->assertDatabaseHas('phone_verifications',['mobile'=>'09123456782']);
  }
  public function test_customer_otp_is_rate_limited_and_invalid_codes_consume_attempts(): void {
-  config(['services.0098sms'=>['base_url'=>'https://sms.example.test/send','username'=>'test','password'=>'secret','sender'=>'1000','domain'=>'0098']]);
+  IntegrationSetting::current()->update(['sms_enabled'=>true,'sms_endpoint'=>'https://www.0098vip.com/sendsmslink.aspx','sms_username'=>'test','sms_password'=>'secret','sms_sender'=>'1000','sms_domain'=>'0098']);
   Http::fake(fn()=>Http::response('0',200));
   $this->post(route('customer.send-code'),['mobile'=>'09123456783'])->assertRedirect();
   $this->withSession(['customer_otp_mobile'=>'09123456783'])->post(route('customer.verify'),['mobile'=>'09123456783','code'=>'000000'])->assertSessionHasErrors('code');

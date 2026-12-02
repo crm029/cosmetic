@@ -47,8 +47,9 @@ class PaymentController extends Controller {
    if(!$settlement['paid'])return redirect()->route('home')->withErrors(['payment'=>'وضعیت پرداخت نیازمند بررسی پشتیبانی است.']);
    if($settlement['payment_status']==='refunded')return redirect()->route('home')->with('success','این سفارش قبلاً بازپرداخت شده است.');
    if($settlement['status']==='refund_required')return redirect()->route('home')->withErrors(['payment'=>'پرداخت موفق ثبت شد؛ اما سفارش قبلاً لغو شده بود. بازپرداخت وجه نیازمند بررسی پشتیبانی است.']);
-   if(!$fulfillment->deductStock($order->fresh()))return redirect()->route('home')->withErrors(['payment'=>'پرداخت موفق بود، اما موجودی رزروشده منقضی شده یا نیاز به بررسی دستی دارد. با پشتیبانی فروشگاه تماس بگیرید.']);
    $sms->sendOrderPaidOnce($order->fresh());
+   if(!$fulfillment->deductStock($order->fresh()))return redirect()->route('home')->withErrors(['payment'=>'پرداخت موفق بود، اما موجودی رزروشده منقضی شده یا نیاز به بررسی دستی دارد. با پشتیبانی فروشگاه تماس بگیرید.']);
+   if($settlement['status']==='processing')$sms->sendProcessingUpdateOnce($order->fresh());
    session()->forget('cart');
    return redirect()->route('home')->with('success','پرداخت با موفقیت تأیید شد. شماره سفارش: '.$order->order_number);
   } catch(\Throwable $e) {

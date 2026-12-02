@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use App\Models\Order;
+use App\Models\IntegrationSetting;
 use App\Models\OrderStatusHistory;
 use App\Models\OrderItem;
 use App\Models\Product;
@@ -54,6 +55,7 @@ class CheckoutController extends Controller {
   if(!$cart)return redirect()->route('cart.index');
   if(!is_array($cart)||count($cart)>50)return redirect()->route('cart.index')->withErrors(['cart'=>'سبد خرید معتبر نیست.']);
   foreach($cart as $quantity)if(!is_numeric($quantity)||(int)$quantity<1||(int)$quantity>20)return redirect()->route('cart.index')->withErrors(['cart'=>'تعداد هر تنوع باید بین ۱ تا ۲۰ عدد باشد.']);
+  if(!IntegrationSetting::current()->zarinpal_enabled)return redirect()->route('checkout.index')->withErrors(['checkout'=>'درگاه پرداخت آنلاین در حال حاضر غیرفعال است.']);
   $order=null;$couponCode=$request->session()->get('coupon_code');
   try {
    $order=DB::transaction(function()use($cart,$data,$reservations,$couponCode){

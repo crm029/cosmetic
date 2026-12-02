@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Order;
+use App\Models\IntegrationSetting;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Services\StockReservationService;
@@ -54,9 +55,10 @@ class PaymentOrderLifecycleTest extends TestCase
 
     public function test_successful_gateway_callback_confirms_payment_and_deducts_stock_only_once(): void
     {
-        config([
-            'services.zarinpal.base_url' => 'https://sandbox.zarinpal.com/pg/v4/payment',
-            'services.zarinpal.merchant_id' => '00000000-0000-0000-0000-000000000000',
+        IntegrationSetting::current()->update([
+            'zarinpal_enabled' => false,
+            'zarinpal_merchant_id' => '00000000-0000-0000-0000-000000000000',
+            'zarinpal_environment' => 'sandbox',
         ]);
 
         [$order, $product] = $this->paidCandidate('CS-PAYMENT-CALLBACK-01');
