@@ -53,6 +53,69 @@ class PaymentOrderLifecycleTest extends TestCase
         return [$order, $product];
     }
 
+    public function test_payment_verification_uses_the_merchant_id_saved_with_the_authority(): void
+    {
+        IntegrationSetting::current()->update([
+            'zarinpal_enabled' => true,
+            'zarinpal_merchant_id' => '11111111-1111-1111-1111-111111111111',
+            'zarinpal_environment' => 'sandbox',
+        ]);
+
+        $product = Product::create([
+            'name' => 'محصول مرچنت',
+            'slug' => 'merchant-snapshot-product',
+            'price' => 100000,
+            'stock' => 2,
+            'is_active' => true,
+        ]);
+        $order = Order::create([
+            'order_number' => 'CS-MERCHANT-SNAPSHOT-01',
+            'customer_name' => 'مشتری مرچنت',
+            'mobile' => '09123456789',
+            'shipping_address' => 'تهران، نشانی تست',
+            'subtotal' => 100000,
+            'shipping_amount' => 0,
+            'total' => 100000,
+            'status' => 'pending',
+            'payment_status' => 'unpaid',
+        ]);
+        OrderItem::create([
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'unit_price' => $product->price,
+            'quantity' => 1,
+            'line_total' => 100000,
+        ]);
+
+        Http::fake([
+            'sandbox.zarinpal.com/pg/v4/payment/request.json' => Http::response([
+                'data' => ['code' => 100, 'authority' => 'S-MERCHANT-SNAPSHOT'],
+                'errors' => [],
+            ], 200),
+            'sandbox.zarinpal.com/pg/v4/payment/verify.json' => Http::response([
+                'data' => ['code' => 100, 'ref_id' => 123456789],
+                'errors' => [],
+            ], 200),
+        ]);
+
+        $gateway = app(\App\Services\ZarinpalService::class);
+        $gateway->requestPayment($order);
+
+        $this->assertSame('11111111-1111-1111-1111-111111111111', $order->fresh()->payment_gateway_merchant_id);
+
+        IntegrationSetting::current()->update([
+            'zarinpal_merchant_id' => '22222222-2222-2222-2222-222222222222',
+        ]);
+
+        $gateway->verify($order->fresh());
+
+        Http::assertSent(function ($request) {
+            return str_ends_with($request->url(), '/verify.json')
+                && $request['merchant_id'] === '11111111-1111-1111-1111-111111111111';
+        });
+    }
+
     public function test_successful_gateway_callback_confirms_payment_and_deducts_stock_only_once(): void
     {
         IntegrationSetting::current()->update([
