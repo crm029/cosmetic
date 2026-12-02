@@ -24,7 +24,7 @@
 
 <section class="admin-panel delivery-admin-panel">
  <div class="delivery-admin-heading"><div><span class="eyebrow">DELIVERY CONFIGURATION</span><h2>مدیریت روش‌های دریافت</h2><p class="settings-hint">روش‌های فعال در صفحه تسویه‌حساب مشتری نمایش داده می‌شوند. قیمت هر روش مستقل است و با انتخاب آن در مبلغ سفارش محاسبه می‌شود.</p></div></div>
- @foreach(\\App\\Models\\DeliveryOption::orderBy('sort_order')->orderBy('id')->get() as $option)
+ @foreach($deliveryOptions as $option)
  <form class="delivery-admin-item" method="POST" action="{{ route('admin.delivery-options.update',$option) }}">
   @csrf @method('PUT')
   <div class="delivery-admin-fields">
