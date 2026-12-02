@@ -13,15 +13,49 @@
 <label>شماره پشتیبانی<input name="support_mobile" value="{{ old('support_mobile',$settings->support_mobile) }}" placeholder="09xxxxxxxxx"></label>
 <label>ایمیل پشتیبانی<input type="email" name="support_email" value="{{ old('support_email',$settings->support_email) }}"></label>
 <label class="full-field">نشانی فروشگاه<textarea name="address" rows="3">{{ old('address',$settings->address) }}</textarea></label>
-<h3>هزینه ارسال</h3>
-<label>هزینه ارسال (تومان)<input type="number" name="shipping_fee_toman" min="0" value="{{ old('shipping_fee_toman',$settings->shipping_fee_toman) }}" required></label>
-<label>حداقل خرید برای ارسال رایگان (تومان)<input type="number" name="free_shipping_threshold_toman" min="0" value="{{ old('free_shipping_threshold_toman',$settings->free_shipping_threshold_toman) }}" required></label>
-<p class="settings-hint full-field">اگر حداقل خرید ارسال رایگان را صفر بگذاری، ارسال رایگانِ خودکار غیرفعال می‌شود.</p>
+<h3>ارسال رایگان بر اساس مبلغ خرید</h3>
+<label class="full-field">حداقل مبلغ خرید برای رایگان شدن روش‌های ارسال (تومان)<input type="number" name="free_shipping_threshold_toman" min="0" value="{{ old('free_shipping_threshold_toman',$settings->free_shipping_threshold_toman) }}" required></label>
+<p class="settings-hint full-field">برای غیرفعال‌کردن ارسال رایگان خودکار، مقدار را صفر قرار بده. هزینه هر روش از بخش «مدیریت روش‌های دریافت» تعیین می‌شود.</p>
 <h3>رنگ‌بندی قالب</h3>
 <label>رنگ اصلی<input type="color" name="ink_color" value="{{ old('ink_color',$settings->ink_color) }}" required></label>
 <label>رنگ تأکیدی<input type="color" name="accent_color" value="{{ old('accent_color',$settings->accent_color) }}" required></label>
 <button class="button button-dark" type="submit">ذخیره تنظیمات ←</button>
 </form>
+
+<section class="admin-panel delivery-admin-panel">
+ <div class="delivery-admin-heading"><div><span class="eyebrow">DELIVERY CONFIGURATION</span><h2>مدیریت روش‌های دریافت</h2><p class="settings-hint">روش‌های فعال در صفحه تسویه‌حساب مشتری نمایش داده می‌شوند. قیمت هر روش مستقل است و با انتخاب آن در مبلغ سفارش محاسبه می‌شود.</p></div></div>
+ @foreach($deliveryOptions as $option)
+ <form class="delivery-admin-item" method="POST" action="{{ route('admin.delivery-options.update',$option) }}">
+  @csrf @method('PUT')
+  <div class="delivery-admin-fields">
+   <label>عنوان روش<input name="name" value="{{ $option->name }}" required maxlength="120"></label>
+   <label>نوع دریافت<select name="type"><option value="shipping" @selected($option->type==='shipping')>ارسال به نشانی مشتری</option><option value="pickup" @selected($option->type==='pickup')>تحویل حضوری</option></select></label>
+   <label>هزینه (تومان)<input type="number" name="price_toman" min="0" max="100000000" value="{{ $option->price_toman }}" required></label>
+   <label>ترتیب نمایش<input type="number" name="sort_order" min="0" max="100000" value="{{ $option->sort_order }}"></label>
+   <label class="delivery-admin-description">توضیحات کوتاه<input name="description" value="{{ $option->description }}" maxlength="255" placeholder="مثلاً تحویل ۲ تا ۴ روز کاری"></label>
+   <input type="hidden" name="is_active" value="0">
+   <label class="delivery-admin-active"><input type="checkbox" name="is_active" value="1" @checked($option->is_active)> نمایش به مشتری</label>
+  </div>
+  <div class="delivery-admin-actions"><button class="button button-dark" type="submit">ذخیره تغییرات</button></div>
+ </form>
+ <div class="delivery-admin-secondary">
+  <form method="POST" action="{{ route('admin.delivery-options.toggle',$option) }}">@csrf @method('PATCH')<button type="submit">{{ $option->is_active ? 'غیرفعال‌کردن' : 'فعال‌کردن' }}</button></form>
+  <form method="POST" action="{{ route('admin.delivery-options.delete',$option) }}" onsubmit="return confirm('این روش دریافت حذف شود؟')">@csrf @method('DELETE')<button type="submit">حذف روش</button></form>
+ </div>
+ @endforeach
+ <h3>افزودن روش دریافت جدید</h3>
+ <form class="admin-form delivery-admin-create" method="POST" action="{{ route('admin.delivery-options.store') }}">
+  @csrf
+  <label>عنوان روش<input name="name" required maxlength="120" placeholder="مثلاً ارسال فوری با پیک"></label>
+  <label>نوع دریافت<select name="type" required><option value="shipping">ارسال به نشانی مشتری</option><option value="pickup">تحویل حضوری</option></select></label>
+  <label>هزینه (تومان)<input type="number" name="price_toman" min="0" max="100000000" value="0" required></label>
+  <label>ترتیب نمایش<input type="number" name="sort_order" min="0" value="0"></label>
+  <label class="full-field">توضیحات کوتاه<input name="description" maxlength="255" placeholder="مثلاً تحویل در روز کاری بعد"></label>
+  <input type="hidden" name="is_active" value="0">
+  <label class="full-field delivery-admin-active"><input type="checkbox" name="is_active" value="1" checked> بلافاصله برای مشتریان فعال شود</label>
+  <button class="button button-dark" type="submit">افزودن روش دریافت</button>
+ </form>
+</section>
 
 <section class="admin-panel integration-settings-panel">
  <h2>وضعیت سرویس‌های آنلاین</h2>

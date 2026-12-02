@@ -1,10 +1,16 @@
 <?php
 namespace App\Http\Controllers;
 use App\Models\Coupon;
+use App\Models\DeliveryOption;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 class CouponController extends Controller {
+ private function rememberDeliveryOption(Request $request): void {
+  $optionId=(int)$request->input('delivery_option_id',0);
+  if($optionId>0&&DeliveryOption::whereKey($optionId)->where('is_active',true)->exists())$request->session()->put('checkout_delivery_option_id',$optionId);
+ }
  public function apply(Request $request): RedirectResponse {
+  $this->rememberDeliveryOption($request);
   $data=$request->validate(['code'=>['required','string','max:40','regex:/^[A-Za-z0-9_-]+$/']]);
   $coupon=Coupon::where('code',strtoupper(trim($data['code'])))->first();
   if(!$coupon||!$coupon->isAvailable())return back()->withErrors(['coupon'=>'کد تخفیف معتبر نیست یا مهلت استفاده از آن به پایان رسیده است.']);
@@ -16,6 +22,7 @@ class CouponController extends Controller {
   return back()->with('success','کد تخفیف با موفقیت اعمال شد.');
  }
  public function remove(Request $request): RedirectResponse {
+  $this->rememberDeliveryOption($request);
   $request->session()->forget('coupon_code');
   return back()->with('success','کد تخفیف از سبد خرید حذف شد.');
  }

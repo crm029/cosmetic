@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use App\Models\Order;
+use App\Models\DeliveryOption;
 use App\Models\IntegrationSetting;
 use App\Models\OrderStatusHistory;
 use App\Models\OrderItem;
@@ -42,23 +43,32 @@ class CheckoutController extends Controller {
   if($validCart!==$cart)$request->session()->put('cart',$validCart);
   if($removedUnavailable)return redirect()->route('cart.index')->withErrors(['cart'=>'محصول یا تنوع ناموجود از سبد خرید حذف شد. لطفاً سبد را بررسی کنید.']);
   if(empty($validCart))return redirect()->route('cart.index')->withErrors(['cart'=>'سبد خرید خالی است یا محصولات آن دیگر در دسترس نیستند.']);
-  $settings=StoreSetting::current();$fee=$settings->shipping_fee_toman;$threshold=$settings->free_shipping_threshold_toman;
-  $requestedShippingMethod=$request->query('shipping_method',$request->session()->getOldInput('shipping_method','post'));$shippingMethod=$requestedShippingMethod==='pickup'?'pickup':'post';
-  $shipping=$shippingMethod==='pickup'?0:(($threshold>0&&$subtotal>=$threshold)?0:$fee);
+  $settings=StoreSetting::current();
+  $deliveryOptions=DeliveryOption::where('is_active',true)->orderBy('sort_order')->orderBy('id')->get();
+  if($deliveryOptions->isEmpty())return redirect()->route('cart.index')->withErrors(['checkout'=>'در حال حاضر روش دریافت فعالی برای سفارش‌ها تعریف نشده است.']);
+  $requestedOptionId=$request->query('delivery_option_id',$request->session()->getOldInput('delivery_option_id',$request->session()->get('checkout_delivery_option_id')));
+  $selectedDeliveryOption=$deliveryOptions->firstWhere('id',(int)$requestedOptionId) ?? $deliveryOptions->first();
+  $shipping=($selectedDeliveryOption->type==='shipping'&&$settings->free_shipping_threshold_toman>0&&$subtotal>=$settings->free_shipping_threshold_toman)?0:(int)$selectedDeliveryOption->price_toman;
   $coupon=\App\Models\Coupon::where('code',$request->session()->get('coupon_code'))->first();
   $discount=$coupon&&$coupon->isAvailable()?$coupon->discountFor($subtotal):0;$total=max(0,$subtotal+$shipping-$discount);
-  return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','shippingMethod','settings'));
+  return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','settings','deliveryOptions','selectedDeliveryOption'));
  }
  public function store(Request $request,ZarinpalService $gateway,StockReservationService $reservations): RedirectResponse {
-  $data=$request->validate(['customer_name'=>['required','string','max:120'],'mobile'=>['required','regex:/^09[0-9]{9}$/'],'email'=>['nullable','email','max:190'],'shipping_address'=>['required','string','min:10','max:1500'],'notes'=>['nullable','string','max:1000'],'shipping_method'=>['sometimes','in:post,pickup']]);
-  $data['shipping_method']=$data['shipping_method']??'post';$cart=$request->session()->get('cart',[]);
+  $data=$request->validate(['customer_name'=>['required','string','max:120'],'mobile'=>['required','regex:/^09[0-9]{9}$/'],'email'=>['nullable','email','max:190'],'delivery_option_id'=>['required','integer','exists:delivery_options,id'],'notes'=>['nullable','string','max:1000']]);
+  $deliveryOption=DeliveryOption::whereKey($data['delivery_option_id'])->where('is_active',true)->first();
+  if(!$deliveryOption)return redirect()->route('checkout.index')->withErrors(['delivery_option_id'=>'روش دریافت انتخاب‌شده دیگر فعال نیست؛ لطفاً روش دیگری انتخاب کنید.'])->withInput();
+  $addressRules=$deliveryOption->type==='shipping'?['required','string','min:10','max:1500']:['nullable','string','max:1500'];
+  $addressData=$request->validate(['shipping_address'=>$addressRules]);
+  $data['shipping_address']=$addressData['shipping_address']??'';
+  $data['shipping_method']=$deliveryOption->type;
+  $cart=$request->session()->get('cart',[]);
   if(!$cart)return redirect()->route('cart.index');
   if(!is_array($cart)||count($cart)>50)return redirect()->route('cart.index')->withErrors(['cart'=>'سبد خرید معتبر نیست.']);
   foreach($cart as $quantity)if(!is_numeric($quantity)||(int)$quantity<1||(int)$quantity>20)return redirect()->route('cart.index')->withErrors(['cart'=>'تعداد هر تنوع باید بین ۱ تا ۲۰ عدد باشد.']);
   if(!IntegrationSetting::current()->zarinpal_enabled)return redirect()->route('checkout.index')->withErrors(['checkout'=>'درگاه پرداخت آنلاین در حال حاضر غیرفعال است.']);
   $order=null;$couponCode=$request->session()->get('coupon_code');
   try {
-   $order=DB::transaction(function()use($cart,$data,$reservations,$couponCode){
+   $order=DB::transaction(function()use($cart,$data,$reservations,$couponCode,$deliveryOption){
     $parsed=[];$productIds=[];
     foreach($cart as $key=>$qty){[$pid,$vid]=$this->parseCartKey($key);$parsed[]=['product_id'=>$pid,'variant_id'=>$vid?:null,'quantity'=>(int)$qty];$productIds[]=$pid;}
     $products=Product::whereIn('id',array_unique($productIds))->where('is_active',true)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
@@ -75,12 +85,14 @@ class CheckoutController extends Controller {
      if($stock-$reserved<$line['quantity'])throw new RuntimeException('موجودی آزاد '.$p->name.' برای تنوع انتخاب‌شده کافی نیست.');
      $subtotal+=$price*$line['quantity'];$orderLines[]=['product'=>$p,'variant'=>$v,'quantity'=>$line['quantity'],'price'=>$price];
     }
-    $settings=StoreSetting::current();$fee=$settings->shipping_fee_toman;$threshold=$settings->free_shipping_threshold_toman;
-    $shipping=$data['shipping_method']==='pickup'?0:(($threshold>0&&$subtotal>=$threshold)?0:$fee);
+    $settings=StoreSetting::current();
+    $lockedDeliveryOption=DeliveryOption::whereKey($deliveryOption->id)->where('is_active',true)->lockForUpdate()->first();
+    if(!$lockedDeliveryOption)throw new RuntimeException('روش دریافت انتخاب‌شده دیگر در دسترس نیست؛ لطفاً دوباره انتخاب کنید.');
+    $shipping=($lockedDeliveryOption->type==='shipping'&&$settings->free_shipping_threshold_toman>0&&$subtotal>=$settings->free_shipping_threshold_toman)?0:(int)$lockedDeliveryOption->price_toman;
     $coupon=null;$discount=0;
     if($couponCode){$coupon=\App\Models\Coupon::where('code',$couponCode)->lockForUpdate()->first();if(!$coupon||!$coupon->isAvailable())throw new RuntimeException('کد تخفیف دیگر معتبر نیست؛ لطفاً آن را دوباره بررسی کنید.');$discount=$coupon->discountFor($subtotal);if($discount<1)throw new RuntimeException('حداقل مبلغ خرید برای استفاده از کد تخفیف فراهم نیست.');$coupon->increment('used_count');}
     $total=max(0,$subtotal+$shipping-$discount);
-    $created=Order::create(['user_id'=>auth()->check()&&!auth()->user()->is_admin?auth()->id():null,'coupon_id'=>$coupon?->id,'coupon_code'=>$coupon?->code,'discount_amount'=>$discount,'shipping_method'=>$data['shipping_method'],'order_number'=>'CS-'.now()->format('ymd').'-'.Str::upper(Str::random(6)),'customer_name'=>$data['customer_name'],'mobile'=>$data['mobile'],'email'=>$data['email']??null,'shipping_address'=>$data['shipping_address'],'subtotal'=>$subtotal,'shipping_amount'=>$shipping,'total'=>$total,'status'=>'pending','payment_status'=>'unpaid','notes'=>$data['notes']??null]);
+    $created=Order::create(['user_id'=>auth()->check()&&!auth()->user()->is_admin?auth()->id():null,'coupon_id'=>$coupon?->id,'coupon_code'=>$coupon?->code,'discount_amount'=>$discount,'shipping_method'=>$lockedDeliveryOption->type,'delivery_option_id'=>$lockedDeliveryOption->id,'delivery_option_name'=>$lockedDeliveryOption->name,'delivery_option_description'=>$lockedDeliveryOption->description,'order_number'=>'CS-'.now()->format('ymd').'-'.Str::upper(Str::random(6)),'customer_name'=>$data['customer_name'],'mobile'=>$data['mobile'],'email'=>$data['email']??null,'shipping_address'=>$data['shipping_address'],'subtotal'=>$subtotal,'shipping_amount'=>$shipping,'total'=>$total,'status'=>'pending','payment_status'=>'unpaid','notes'=>$data['notes']??null]);
     foreach($orderLines as $line){$p=$line['product'];$v=$line['variant'];OrderItem::create(['order_id'=>$created->id,'product_id'=>$p->id,'product_variant_id'=>$v?->id,'product_name'=>$p->name,'variant_name'=>$v?->name,'variant_sku'=>$v?->sku,'variant_attributes'=>$v?->attributes,'unit_price'=>$line['price'],'quantity'=>$line['quantity'],'line_total'=>$line['price']*$line['quantity']]);}
     OrderStatusHistory::create(['order_id'=>$created->id,'from_status'=>null,'to_status'=>'pending','actor_type'=>'customer','note'=>'سفارش توسط مشتری ثبت شد.']);
     $reservations->reserveForOrder($created);return $created;
