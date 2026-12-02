@@ -68,6 +68,8 @@ Route::middleware(['auth','admin'])->prefix('admin')->name('admin.')->group(func
  Route::post('/coupons',[AdminController::class,'storeCoupon'])->name('coupons.store');
  Route::patch('/coupons/{coupon}/toggle',[AdminController::class,'toggleCoupon'])->name('coupons.toggle');
  Route::put('/settings',[AdminController::class,'updateSettings'])->name('settings.update');
+ Route::patch('/integrations/toggles',[AdminController::class,'updateIntegrationToggles'])->name('integrations.toggles');
+ Route::put('/integrations/credentials',[AdminController::class,'updateIntegrationCredentials'])->middleware('superadmin')->name('integrations.credentials');
  Route::get('/messages',[AdminController::class,'messages'])->name('messages');
  Route::patch('/messages/{message}/read',[AdminController::class,'markMessageRead'])->name('messages.read');
  Route::get('/reports',[AdminController::class,'reports'])->name('reports');
