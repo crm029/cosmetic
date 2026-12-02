@@ -404,3 +404,16 @@ body.admin-shell{background:#f2eee8;color:#29251f}
 .variant-select-label select{width:100%;min-height:48px}
 #product-contact-link[hidden]{display:none}
 @media(max-width:640px){.variant-row{grid-template-columns:1fr}.variant-editor{padding:14px}}
+
+
+/* Product purchase actions */
+.product-purchase-form{display:grid;gap:14px;margin-top:18px}
+.product-purchase-form>label{display:flex;align-items:center;gap:14px;font-size:11px;color:var(--muted)}
+.product-purchase-form input[type=number]{width:88px;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:12px "Vazirmatn"}
+.purchase-actions{display:flex;flex-wrap:wrap;gap:10px}
+.purchase-actions .button{justify-content:center;flex:1;min-width:170px;margin:0;gap:10px}
+.purchase-actions .button-outline{border:1px solid var(--clay);background:transparent;color:var(--ink)}
+.purchase-actions button:disabled{opacity:.42;cursor:not-allowed}
+.cart-feedback{margin:8px 0 0;padding:10px 13px;border-radius:8px;background:#e6eee5;color:#365b3d;font-size:11px;line-height:1.9}
+.cart-feedback[hidden]{display:none}
+@media(max-width:620px){.purchase-actions{display:grid;grid-template-columns:1fr}.purchase-actions .button{width:100%;min-width:0}}
