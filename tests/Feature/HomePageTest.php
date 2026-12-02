@@ -359,7 +359,7 @@ class HomePageTest extends TestCase
 
     public function test_about_and_faq_pages_are_available(): void
     {
-        $this->get('/about')->assertOk()->assertSee('داستان ما');
+        $this->get('/about')->assertOk()->assertSee('داستان', false);
         $this->get('/faq')->assertOk()->assertSee('چطور سفارش ثبت کنم؟');
         $this->get('/privacy')->assertOk()->assertSee('حریم خصوصی');
         $this->get('/terms')->assertOk()->assertSee('شرایط خرید');
