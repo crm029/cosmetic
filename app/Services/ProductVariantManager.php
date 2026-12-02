@@ -19,15 +19,17 @@ class ProductVariantManager {
     $parts=explode(':',$pair,2);
     if(count($parts)===2&&trim($parts[0])!=='')$attributes[trim($parts[0])]=trim($parts[1]);
    }
+   $sku=trim((string)($row['sku']??''))?:null;
+   if($sku&&ProductVariant::where('sku',$sku)->when($id,fn($q)=>$q->where('id','!=',$id))->exists())throw ValidationException::withMessages(["variants.$index.sku"=>'این کد SKU قبلاً برای تنوع دیگری ثبت شده است.']);
    $payload=[
     'product_id'=>$product->id,'name'=>trim((string)$row['name']),
-    'attributes'=>$attributes?:null,'sku'=>trim((string)($row['sku']??''))?:null,
+    'attributes'=>$attributes?:null,'sku'=>$sku,
     'price'=>($row['price']??'')===''?null:(int)$row['price'],
     'compare_price'=>($row['compare_price']??'')===''?null:(int)$row['compare_price'],
     'stock'=>(int)$row['stock'],'is_active'=>filter_var($row['is_active']??false,FILTER_VALIDATE_BOOLEAN),
     'sort_order'=>(int)$index,
    ];
-   if($payload['compare_price']!==null&&$payload['price']!==null&&$payload['compare_price']<=$payload['price'])throw ValidationException::withMessages(["variants.$index.compare_price"=>'قیمت قبل از تخفیف باید از قیمت فروش بیشتر باشد.']);
+   if($payload['compare_price']!==null&&($payload['price']===null||$payload['compare_price']<=$payload['price']))throw ValidationException::withMessages(["variants.$index.compare_price"=>'قیمت قبل از تخفیف باید از قیمت فروش بیشتر باشد.']);
    if($id){
     $variant=$existing->get($id);$previous=(int)$variant->stock;
     $reserved=(int)DB::table('stock_reservations')->where('product_variant_id',$id)->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now())->sum('quantity');
