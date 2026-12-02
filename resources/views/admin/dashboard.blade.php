@@ -14,9 +14,9 @@
   <a href="{{ route('admin.categories') }}"><span>دسته‌بندی‌ها</span><b>{{ number_format($categories) }}</b></a>
   <a href="{{ route('admin.customers') }}"><span>مشتریان</span><b>{{ number_format($customerCount) }}</b></a>
   <a href="{{ route('admin.orders',['payment_status'=>'paid']) }}"><span>کل فروش ثبت‌شده (تومان)</span><b>{{ number_format($paidRevenue) }}</b></a>
-  <a href="{{ route('admin.orders',['payment_status'=>'unpaid']) }}"><span>پرداخت‌نشده</span><b>{{ number_format($pendingCount) }}</b></a>
+  <a href="{{ route('admin.orders',['payment_status'=>'unpaid']) }}"><span>سفارش‌های پرداخت‌نشده</span><b>{{ number_format($pendingCount) }}</b></a>
   <a href="{{ route('admin.orders') }}"><span>کل سفارش‌ها</span><b>{{ number_format($orderCount) }}</b></a>
-  <a href="{{ route('admin.products',['stock_status'=>'low']) }}"><span>محصولات کم‌موجود</span><b>{{ number_format($lowStockCount) }}</b></a>
+  <a href="{{ route('admin.products',['stock_status'=>'low']) }}"><span>محصولات با موجودی کم ({{ number_format($lowStockCount) }})</span><b>{{ number_format($lowStockCount) }}</b></a>
  </div>
 
  <section class="admin-panel admin-chart-panel">
