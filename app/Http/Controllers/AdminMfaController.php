@@ -3,6 +3,7 @@ namespace App\Http\Controllers;
 use App\Services\TotpService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 class AdminMfaController extends Controller
@@ -32,7 +33,13 @@ class AdminMfaController extends Controller
         $secret = $request->session()->get('admin_totp_setup_secret');
         abort_unless(is_string($secret) && $secret !== '', 419);
         $step = $totp->verify($secret, $data['code'], now()->timestamp);
-        if ($step === null) return back()->withErrors(['code' => 'کد تأیید معتبر نیست. ساعت تلفن همراه را بررسی کنید.']);
+        if ($step === null) {
+            Log::channel('security')->warning('admin_mfa_enrollment_failed', [
+                'user_id' => $request->user()->id,
+                'ip' => $request->ip(),
+            ]);
+            return back()->withErrors(['code' => 'کد تأیید معتبر نیست. ساعت تلفن همراه را بررسی کنید.']);
+        }
         $user = $request->user();
         $user->forceFill(['totp_secret' => $secret, 'totp_enabled_at' => now(), 'totp_last_used_step' => $step])->save();
         $request->session()->forget('admin_totp_setup_secret');
@@ -56,6 +63,11 @@ class AdminMfaController extends Controller
         abort_unless($user->totp_enabled_at && $user->totp_secret, 403);
         $step = $totp->verify($user->totp_secret, $data['code'], now()->timestamp);
         if ($step === null || $step <= (int) $user->totp_last_used_step) {
+            Log::channel('security')->warning('admin_mfa_verification_failed', [
+                'user_id' => $user->id,
+                'ip' => $request->ip(),
+                'reason' => $step === null ? 'invalid_code' : 'replayed_code',
+            ]);
             return back()->withErrors(['code' => 'کد نامعتبر یا قبلاً استفاده‌شده است.']);
         }
         $updated = DB::table('users')->where('id', $user->id)->where('totp_last_used_step', $user->totp_last_used_step)->update(['totp_last_used_step' => $step, 'updated_at' => now()]);
