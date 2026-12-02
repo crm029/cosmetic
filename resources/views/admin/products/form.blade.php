@@ -8,7 +8,7 @@
 <div class="form-hint">اگر محصول تنوع ندارد، قیمت و موجودی پایه را وارد کن. اگر تنوع دارد، قیمت و موجودی هر ردیف در بخش تنوع‌ها جداگانه ثبت می‌شود. خالی بودن قیمت یعنی «تماس بگیرید» و محصول رایگان محسوب نمی‌شود.</div>
 <label>قیمت فروش پایه (تومان)<input type="number" name="price" min="0" value="{{ old('price',$product->price) }}" placeholder="برای استعلام قیمت خالی بگذار"></label><label>قیمت قبل از تخفیف پایه<input type="number" name="compare_price" min="0" value="{{ old('compare_price',$product->compare_price) }}"></label><label>موجودی پایه (فقط محصول بدون تنوع)<input type="number" name="stock" min="0" value="{{ old('stock',$product->stock??0) }}"></label>
 <div class="variant-editor">
-<h3>تنوع‌ها (رنگ، حجم، وزن و ...)</h3><p class="form-hint">برای مثال: ۵۰ میلی‌لیتر، ۱۰۰ میلی‌لیتر یا رنگ مشکی. اگر محصول چند ویژگی دارد، در مشخصات هر ردیف بنویس؛ هر ترکیب باید یک ردیف مستقل داشته باشد.</p>
+<h3>تنوع‌ها (رنگ، حجم، وزن و ...)</h3><p class="form-hint">رنگ و حجم را در فیلدهای جدا وارد کن. مثلاً برای کرم با دو رنگ و دو حجم، چهار ردیف مستقل بساز: مشکی ۳۰ میلی‌لیتر، مشکی ۵۰ میلی‌لیتر، سفید ۳۰ میلی‌لیتر و سفید ۵۰ میلی‌لیتر. قیمت و موجودی هر ترکیب جدا ثبت می‌شود.</p>
 <input type="hidden" name="variants_present" value="1">
 <div id="variant-rows">
 @php
