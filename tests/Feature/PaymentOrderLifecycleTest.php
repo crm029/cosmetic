@@ -136,7 +136,7 @@ class PaymentOrderLifecycleTest extends TestCase
             ->assertSee('تأیید پرداخت')
             ->assertSee('آماده‌سازی و بسته‌بندی');
 
-        $tamperedUrl = str_replace($order->order_number, 'CS-OTHER-ORDER', $receiptUrl);
+        $tamperedUrl = $receiptUrl.'&tampered=1';
         $this->get($tamperedUrl)->assertForbidden();
     }
 
