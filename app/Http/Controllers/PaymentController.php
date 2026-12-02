@@ -9,6 +9,7 @@ use App\Services\OrderFulfillmentService;
 use App\Services\StockReservationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
 
 class PaymentController extends Controller
 {
@@ -19,6 +20,7 @@ class PaymentController extends Controller
             'resultStatus' => $status,
             'resultMessage' => $message,
             'referenceId' => $referenceId,
+            'receiptUrl' => $order ? URL::temporarySignedRoute('orders.receipt', now()->addDays(7), ['order' => $order->order_number]) : null,
             'seoTitle' => 'نتیجه پرداخت | طاها کازمتیک',
             'seoDescription' => 'مشاهده نتیجه پرداخت و وضعیت سفارش در طاها کازمتیک.',
             'noIndex' => true,
@@ -87,6 +89,7 @@ class PaymentController extends Controller
                     $changes = [
                         'payment_status' => 'paid',
                         'payment_ref_id' => (string) ($verifiedData['ref_id'] ?? ''),
+                        'paid_at' => $locked->paid_at ?? now(),
                     ];
 
                     if ($locked->status === 'cancelled') {
