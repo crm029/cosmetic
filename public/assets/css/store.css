@@ -620,3 +620,45 @@ body.storefront .variant-swatch-dot{width:24px;height:24px;border-radius:50%;bac
 body.storefront .variant-choice-swatch[style*="#ffffff"] .variant-swatch-dot,body.storefront .variant-choice-swatch[style*="#e8ecec"] .variant-swatch-dot{border:1px solid #aaa}
 body.storefront .variant-choice-text{font-size:12px}
 @media(max-width:700px){body.storefront .variant-option-group legend{font-size:13px}body.storefront .variant-choice{min-height:44px;padding:9px 13px;font-size:13px}}
+
+
+/* TAHA COSMETIC — unified clean Persian typography */
+:root{--font-body:"Vazirmatn",Tahoma,sans-serif}
+body.storefront,body.admin-shell,
+body.storefront *,body.admin-shell *{
+ font-family:var(--font-body)!important;
+}
+body.storefront h1,body.storefront h2,body.storefront h3,
+body.storefront h4,body.storefront h5,body.storefront h6,
+body.admin-shell h1,body.admin-shell h2,body.admin-shell h3,
+body.admin-shell h4,body.admin-shell h5,body.admin-shell h6{
+ font-family:var(--font-body)!important;
+ font-style:normal!important;
+ letter-spacing:normal;
+}
+body.storefront .taha-brand b,
+body.storefront .taha-brand-mark,
+body.storefront .taha-brand small,
+body.storefront .taha-hero-copy h1 em,
+body.storefront .taha-editorial-copy h2 em,
+body.storefront .taha-featured-copy h2 em,
+body.storefront .taha-about h2 em{
+ font-family:var(--font-body)!important;
+ font-style:normal!important;
+ letter-spacing:normal;
+}
+body.storefront .taha-brand b{font-size:16px;font-weight:700;letter-spacing:.04em}
+body.storefront .taha-brand small{font-size:10px;font-weight:500;letter-spacing:.08em}
+body.storefront .taha-hero-copy h1,
+body.storefront .page-intro h1{font-weight:600;line-height:1.55}
+body.storefront .taha-section-head h2,
+body.storefront .taha-editorial-copy h2,
+body.storefront .taha-featured-copy h2,
+body.storefront .taha-about h2{font-weight:600;line-height:1.6}
+body.storefront .taha-nav a,body.storefront .taha-actions a{font-weight:500}
+body.storefront button,body.storefront input,body.storefront select,body.storefront textarea,
+body.admin-shell button,body.admin-shell input,body.admin-shell select,body.admin-shell textarea{
+ font-family:var(--font-body)!important;
+}
+body.admin-shell .admin-sidebar-brand b,
+body.admin-shell .admin-sidebar-brand small{font-family:var(--font-body)!important}
