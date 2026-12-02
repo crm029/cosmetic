@@ -81,7 +81,7 @@ class AdminController extends Controller {
    if($galleryFiles){$data['gallery']=[];foreach($galleryFiles as $file){$stored=$file->store('products/gallery','public');$data['gallery'][]=$stored;$newFiles[]=$stored;}}
    if($request->hasFile('image')){$data['image']=$request->file('image')->store('products','public');$newFiles[]=$data['image'];}
    if($request->hasFile('model_3d')){$data['model_3d']=$request->file('model_3d')->store('models','public');$newFiles[]=$data['model_3d'];}
-   if(empty($data['slug']))$data['slug']=$this->uniqueProductSlug($data['name']);
+   if(empty($data['slug']))$data['slug']=$this->uniqueProductSlug($data['name'],null,(string)($data['brand']??''),(string)($data['sku']??''));
    $data=$this->applyProductSeoDefaults($data);
    DB::transaction(function()use($data,$variantRows,$hasVariants){
     $product=Product::create($data);
@@ -393,11 +393,12 @@ class AdminController extends Controller {
   return back()->with('success','کد تخفیف ساخته شد.');
  }
  public function toggleCoupon(\App\Models\Coupon $coupon) { $coupon->update(['is_active'=>!$coupon->is_active]);return back()->with('success','وضعیت کد تخفیف تغییر کرد.'); }
- private function uniqueProductSlug(string $name,?Product $product=null): string {
+ private function uniqueProductSlug(string $name,?Product $product=null,string $brand='',string $sku=''): string {
   $base=Str::slug($name);
+  if($base==='')$base=trim(Str::slug($brand).'-'.Str::slug($sku),'-');
   if($base==='')$base='product';
-  $slug=$base;
-  while(Product::where('slug',$slug)->when($product,fn($q)=>$q->where('id','!=',$product->id))->exists())$slug=$base.'-'.Str::lower(Str::random(5));
+  $slug=$base;$suffix=2;
+  while(Product::where('slug',$slug)->when($product,fn($q)=>$q->where('id','!=',$product->id))->exists())$slug=$base.'-'.$suffix++;
   return $slug;
  }
  private function applyProductSeoDefaults(array $data): array {
