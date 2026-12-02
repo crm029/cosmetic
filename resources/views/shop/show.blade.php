@@ -18,7 +18,7 @@
             </div>
         @else
             @if($product->image)
-                <img src="{{ asset('storage/'.$product->image) }}" alt="{{ $product->name }}">
+                <img src="{{ asset('storage/'.$product->image) }}" alt="{{ $product->image_alt ?: $product->name }}">
             @else
                 <div class="product-placeholder detail-placeholder" data-3d-placeholder="true"><span></span></div>
             @endif
