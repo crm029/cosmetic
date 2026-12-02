@@ -37,7 +37,7 @@ class CartController extends Controller {
   $variant=null;if(!empty($data['variant_id']))$variant=ProductVariant::where('product_id',$product->id)->where('is_active',true)->findOrFail($data['variant_id']);
   if($product->variants()->exists()&&!$variant)return back()->withErrors(['cart'=>'لطفاً ابتدا نوع یا حجم محصول را انتخاب کنید.']);
   $price=$variant?$variant->price:$product->price;if($price===null)return back()->withErrors(['cart'=>'برای استعلام قیمت این محصول با فروشگاه تماس بگیرید.']);
-  $quantity=(int)($data['quantity']??1);$cart=$request->session()->get('cart',[]);$key=$this->key($product->id,$variant?->id);if(!$variant&&isset($cart[$product->id])){$cart[$key]=(int)$cart[$product->id];unset($cart[$product->id]);}$new=(int)($cart[$key]??0)+$quantity;
+  $quantity=(int)($data['quantity']??1);$cart=$request->session()->get('cart',[]);$key=$this->key($product->id,$variant?->id);$new=(int)($cart[$key]??0)+$quantity;
   if($new>20)return back()->withErrors(['cart'=>'حداکثر تعداد هر تنوع در سبد خرید ۲۰ عدد است.']);
   if($new>$this->available($product,$variant))return back()->withErrors(['cart'=>'تعداد انتخاب‌شده بیشتر از موجودی آزاد این تنوع است.']);
   $cart[$key]=$new;$request->session()->put('cart',$cart);return redirect()->route('cart.index')->with('success','محصول به سبد خرید اضافه شد.');
