@@ -26,6 +26,10 @@ class ZarinpalService
 
     private function baseUrl(?Order $order = null): string
     {
+        if (app()->environment('testing') && filled(config('services.zarinpal.base_url'))) {
+            return rtrim((string) config('services.zarinpal.base_url'), ' /');
+        }
+
         return $this->environment($order) === 'production'
             ? 'https://payment.zarinpal.com/pg/v4/payment'
             : 'https://sandbox.zarinpal.com/pg/v4/payment';
@@ -83,9 +87,11 @@ class ZarinpalService
             throw new RuntimeException('برای این سفارش لینک پرداخت فعالی ثبت نشده است.');
         }
 
-        $startPay = $this->environment($order) === 'production'
-            ? 'https://www.zarinpal.com/pg/StartPay'
-            : 'https://sandbox.zarinpal.com/pg/StartPay';
+        $startPay = app()->environment('testing') && filled(config('services.zarinpal.startpay_url'))
+            ? rtrim((string) config('services.zarinpal.startpay_url'), '/')
+            : ($this->environment($order) === 'production'
+                ? 'https://www.zarinpal.com/pg/StartPay'
+                : 'https://sandbox.zarinpal.com/pg/StartPay');
 
         return $startPay.'/'.$order->payment_authority;
     }
