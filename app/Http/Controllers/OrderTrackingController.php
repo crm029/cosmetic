@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use App\Models\Order;
+use App\Models\IntegrationSetting;
 use App\Services\ZarinpalService;
 use App\Services\StockReservationService;
 use Illuminate\Http\RedirectResponse;
@@ -17,6 +18,7 @@ class OrderTrackingController extends Controller {
   return view('orders.track',compact('order'));
  }
  public function retryPayment(Request $request,Order $order,ZarinpalService $gateway,StockReservationService $reservations): RedirectResponse {
+  if(!IntegrationSetting::current()->zarinpal_enabled)return back()->withErrors(['payment'=>'درگاه پرداخت آنلاین در حال حاضر غیرفعال است.']);
   $data=$request->validate(['order_number'=>['required','string','max:40'],'mobile'=>['required','regex:/^09[0-9]{9}$/']]);
   abort_unless($request->user() && !$request->user()->is_admin && hash_equals((string)$request->user()->mobile, $data['mobile']), 404);
   if(!hash_equals($order->order_number,strtoupper(trim($data['order_number'])))||!hash_equals($order->mobile,$data['mobile']))abort(404);
