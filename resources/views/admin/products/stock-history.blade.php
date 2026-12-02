@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('content')
 <section class="admin-wrap">
-<div class="admin-top"><div><span class="eyebrow">INVENTORY AUDIT</span><h1>تاریخچه موجودی</h1><p>{{ $product->name }} — موجودی فعلی: {{ number_format($product->stock) }}</p></div><a class="text-link" href="{{ route('admin.products.edit',$product) }}">ویرایش محصول ←</a></div>
+<div class="admin-top"><div><span class="eyebrow">INVENTORY AUDIT</span><h1>تاریخچه موجودی</h1><p>{{ $product->name }} — موجودی فعلی: {{ number_format($product->variants->isNotEmpty() ? $product->variants->sum('stock') : $product->stock) }}</p></div><a class="text-link" href="{{ route('admin.products.edit',$product) }}">ویرایش محصول ←</a></div>
 <div class="admin-panel"><div class="admin-table">
 <div class="admin-row stock-history-head"><span>زمان</span><span>نوع تغییر / تنوع</span><span>تغییر</span><span>قبل / بعد</span><span>ثبت‌کننده / سفارش</span><span>توضیحات</span></div>
 @forelse($movements as $movement)
