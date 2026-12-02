@@ -45,14 +45,14 @@ class AdminController extends Controller {
  public function products(Request $request): View {
   $filters=$request->validate(['q'=>['nullable','string','max:100'],'category_id'=>['nullable','integer','exists:categories,id'],'visibility'=>['nullable','in:active,inactive'],'stock_status'=>['nullable','in:low,out']]);
   $reservedQuery=DB::table('stock_reservations')->selectRaw('COALESCE(SUM(quantity), 0)')->whereColumn('product_id','products.id')->whereNull('product_variant_id')->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now());
-  $availableExpression="products.stock - (SELECT COALESCE(SUM(quantity), 0) FROM stock_reservations WHERE stock_reservations.product_id = products.id AND stock_reservations.released_at IS NULL AND stock_reservations.consumed_at IS NULL AND stock_reservations.expires_at > ?)";
+  $availableExpression="products.stock - (SELECT COALESCE(SUM(quantity), 0) FROM stock_reservations WHERE stock_reservations.product_id = products.id AND stock_reservations.product_variant_id IS NULL AND stock_reservations.released_at IS NULL AND stock_reservations.consumed_at IS NULL AND stock_reservations.expires_at > ?)";
   $products=Product::with(['category','variants'])->select('products.*')->selectSub($reservedQuery,'reserved_stock')
    ->when(!empty($filters['q']),function($q)use($filters){$term='%'.$filters['q'].'%';$q->where(function($s)use($term){$s->where('name','like',$term)->orWhere('sku','like',$term)->orWhere('slug','like',$term);});})
    ->when(!empty($filters['category_id']),fn($q)=>$q->where('category_id',$filters['category_id']))
    ->when(($filters['visibility']??null)==='active',fn($q)=>$q->where('is_active',true))
    ->when(($filters['visibility']??null)==='inactive',fn($q)=>$q->where('is_active',false))
-   ->when(($filters['stock_status']??null)==='low',function($q)use($availableExpression){$q->whereRaw("($availableExpression) BETWEEN 1 AND 5",[now()]);})
-   ->when(($filters['stock_status']??null)==='out',function($q)use($availableExpression){$q->whereRaw("($availableExpression) <= 0",[now()]);})
+   ->when(($filters['stock_status']??null)==='low',function($q)use($availableExpression){$q->where(function($stock)use($availableExpression){$stock->whereRaw("($availableExpression) BETWEEN 1 AND 5",[now()])->orWhereHas('variants',fn($v)=>$v->where('is_active',true)->whereRaw('product_variants.stock - (SELECT COALESCE(SUM(quantity),0) FROM stock_reservations WHERE stock_reservations.product_variant_id = product_variants.id AND stock_reservations.released_at IS NULL AND stock_reservations.consumed_at IS NULL AND stock_reservations.expires_at > ?) BETWEEN 1 AND 5',[now()]));});})
+   ->when(($filters['stock_status']??null)==='out',function($q)use($availableExpression){$q->where(function($stock)use($availableExpression){$stock->whereRaw("($availableExpression) <= 0",[now()])->orWhereHas('variants',fn($v)=>$v->where('is_active',true)->whereRaw('product_variants.stock - (SELECT COALESCE(SUM(quantity),0) FROM stock_reservations WHERE stock_reservations.product_variant_id = product_variants.id AND stock_reservations.released_at IS NULL AND stock_reservations.consumed_at IS NULL AND stock_reservations.expires_at > ?) <= 0',[now()]));});})
    ->latest()->paginate(20)->withQueryString();
   return view('admin.products.index',['products'=>$products,'categories'=>Category::orderBy('name')->get()]);
  }
