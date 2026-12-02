@@ -30,7 +30,6 @@ class HomePageTest extends TestCase
             'zarinpal_merchant_id' => 'test-merchant',
             'zarinpal_environment' => 'production',
         ]);
-        Http::fake(['*' => Http::response(['data' => ['code' => -9]], 503)]);
     }
 
     public function test_order_paid_sms_is_claimed_and_sent_only_once(): void
@@ -173,6 +172,7 @@ class HomePageTest extends TestCase
 
     public function test_checkout_uses_server_price_and_does_not_deduct_stock_before_payment(): void
     {
+        Http::fake(['*' => Http::response(['data' => ['code' => -9]], 503)]);
         $product = Product::create(['name' => 'محصول تست', 'slug' => 'checkout-product', 'price' => 120000, 'stock' => 5, 'is_active' => true]);
         $this->withSession(['cart' => [$product->id => 2]])->post('/checkout', [
             'customer_name' => 'مشتری آزمایشی',
