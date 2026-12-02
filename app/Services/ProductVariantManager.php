@@ -19,6 +19,12 @@ class ProductVariantManager {
     $parts=explode(':',$pair,2);
     if(count($parts)===2&&trim($parts[0])!=='')$attributes[trim($parts[0])]=trim($parts[1]);
    }
+   $measurementValue=($row['measurement_value']??'')===''?null:(float)$row['measurement_value'];
+   $measurementUnit=trim((string)($row['measurement_unit']??''));
+   if($measurementValue!==null&&$measurementUnit!==''){
+    $attributes['مقدار']=rtrim(rtrim(number_format($measurementValue,3,'.',''),'0'),'.');
+    $attributes['واحد']=['ml'=>'میلی‌لیتر','g'=>'گرم','mg'=>'میلی‌گرم'][$measurementUnit];
+   }
    $sku=trim((string)($row['sku']??''))?:null;
    if($sku&&ProductVariant::where('sku',$sku)->when($id,fn($q)=>$q->where('id','!=',$id))->exists())throw ValidationException::withMessages(["variants.$index.sku"=>'این کد SKU قبلاً برای تنوع دیگری ثبت شده است.']);
    $payload=[
