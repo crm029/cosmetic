@@ -189,7 +189,7 @@ class StockReservationTest extends TestCase
         $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'processing']);
         $this->assertNotNull($order->fresh()->stock_deducted_at);
         $this->assertTrue(DB::table('stock_reservations')->where('order_id', $order->id)->whereNotNull('released_at')->exists());
-        $this->assertFalse(DB::table('stock_reservations')->where('order_id', $order->id)->whereNotNull('consumed_at')->exists());
+        $this->assertTrue(DB::table('stock_reservations')->where('order_id', $order->id)->whereNotNull('consumed_at')->exists());
         $this->assertDatabaseCount('stock_movements', 1);
     }
 
