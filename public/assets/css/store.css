@@ -280,3 +280,55 @@ body.storefront .page-intro p,body.storefront .shop-sidebar a{color:var(--taha-m
 body.storefront .product-card,body.storefront .category-card,body.storefront .checkout-card,body.storefront .tracking-card{background:var(--taha-surface);color:var(--taha-text)}
 body.storefront .product-card h3,body.storefront .category-card h3{color:var(--taha-text)}
 body.storefront .product-meta,body.storefront .product-card>p{color:var(--taha-muted)}
+
+
+/* Admin control center: responsive sidebar, actionable cards and priority metrics */
+body.admin-shell{background:#f2eee8;color:#29251f}
+.admin-layout{display:grid;grid-template-columns:258px minmax(0,1fr);direction:rtl;min-height:calc(100vh - 150px);align-items:stretch}
+.admin-sidebar{position:sticky;top:0;align-self:start;min-height:calc(100vh - 150px);padding:27px 17px 20px;background:#29251f;color:#f7f2e9;display:flex;flex-direction:column;gap:7px;z-index:20}
+.admin-sidebar-brand{display:flex;align-items:center;gap:11px;padding:4px 8px 25px;border-bottom:1px solid #ffffff20;margin-bottom:12px;direction:ltr}
+.admin-sidebar-mark{width:39px;height:39px;border:1px solid #b99a70;border-radius:50%;display:grid;place-items:center;color:#e8d7bd;font:italic 24px Georgia}
+.admin-sidebar-brand b{display:block;color:#e8d7bd;font:700 12px Georgia;letter-spacing:1px}
+.admin-sidebar-brand small{display:block;color:#b9aa98;font:8px Georgia;letter-spacing:2px;margin-top:5px}
+.admin-sidebar-label{font-size:10px;color:#b99a70;padding:9px 10px 5px}
+.admin-side-link{display:flex;align-items:center;gap:11px;min-height:43px;padding:9px 12px;border-radius:9px;color:#e5ddd2;font-size:12px;transition:background .2s,color .2s}
+.admin-side-link>span{width:20px;text-align:center;color:#c9a878;font-size:17px}
+.admin-side-link i{font-style:normal;margin-right:auto;background:#a94b4b;color:white;border-radius:20px;min-width:22px;text-align:center;padding:2px 6px;font-size:10px}
+.admin-side-link:hover,.admin-side-link.active{background:#ffffff14;color:#e8d7bd}
+.admin-side-link.active{box-shadow:inset -3px 0 #b99a70}
+.admin-sidebar-bottom{margin-top:auto;padding-top:20px;border-top:1px solid #ffffff20;display:grid;gap:14px}
+.admin-sidebar-bottom a,.admin-sidebar-bottom button{font:11px "Vazirmatn";color:#d8c8b3;background:none;border:0;text-align:right;cursor:pointer;padding:7px 10px}
+.admin-main-content{min-width:0}
+.admin-main-content .admin-wrap{max-width:none;padding:42px clamp(18px,3vw,48px)}
+.admin-dashboard-subtitle{margin:0;color:#877d70;font-size:12px}
+.admin-view-store,.admin-panel-heading>a{font-size:11px;color:#94764d}
+.admin-priority-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin:25px 0}
+.admin-priority-card{min-height:148px;padding:21px 23px;border-radius:13px;display:flex;flex-direction:column;justify-content:center;gap:8px;box-shadow:0 10px 28px #34291b0d;transition:transform .2s,box-shadow .2s}
+.admin-priority-card:hover,.admin-dashboard-stats>a:hover{transform:translateY(-3px);box-shadow:0 15px 32px #34291b18}
+.admin-priority-card span{font-size:12px}
+.admin-priority-card strong{font:700 clamp(32px,3vw,43px) Georgia,serif}
+.admin-priority-card small{font-size:10px;opacity:.8}
+.admin-priority-card.shipment{background:#263f35;color:#fff4df}
+.admin-priority-card.attention{background:#8c4c3f;color:white}
+.admin-priority-card.messages{background:#e8ddcb;color:#45382c}
+.admin-dashboard-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:17px 0 25px}
+.admin-dashboard-stats>a{border:1px solid #e6ddd1;border-radius:11px;background:#fffdfa;padding:19px;min-height:98px;transition:transform .2s,box-shadow .2s}
+.admin-dashboard-stats span{color:#817568}
+.admin-dashboard-stats b{font:700 25px Georgia,serif;color:#98764a;overflow-wrap:anywhere}
+.admin-panel{border:1px solid #e9e1d7;border-radius:13px;box-shadow:0 8px 25px #34291b08}
+.admin-panel-heading{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:22px}
+.admin-panel-heading h2{margin:6px 0 0;font-size:19px;font-weight:600;color:#342c24}
+.admin-chart{height:225px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;align-items:end;border-bottom:1px solid #e7ded2;padding:10px 8px 0}
+.admin-chart-column{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:7px;min-width:0}
+.admin-chart-column>strong{font-size:10px;color:#8e7048;white-space:nowrap}
+.admin-chart-track{height:165px;width:min(34px,70%);display:flex;align-items:flex-end;background:#f2eee8;border-radius:8px 8px 3px 3px;overflow:hidden}
+.admin-chart-track span{display:block;width:100%;min-height:3px;border-radius:8px 8px 0 0;background:linear-gradient(180deg,#d6bd91,#947348)}
+.admin-chart-column small{font-size:10px;color:#887d70;padding-bottom:8px}
+.admin-chart-note{font-size:10px;color:#918678;margin:13px 0 0}
+.admin-dashboard-order-row{grid-template-columns:1.05fr 1fr 1fr .9fr 1fr;min-width:760px}
+.admin-dashboard-order-row:not(.admin-head){color:#51483e}
+.admin-dashboard-order-row:not(.admin-head):hover{background:#f7f1e8}
+.admin-empty{font-size:12px;color:#887d70;padding:18px}
+@media(max-width:1050px){.admin-layout{grid-template-columns:220px minmax(0,1fr)}.admin-dashboard-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-priority-grid{grid-template-columns:1fr}}
+@media(max-width:700px){.admin-layout{grid-template-columns:1fr}.admin-sidebar{position:relative;min-height:0;padding:13px;display:flex;flex-direction:row;align-items:center;gap:7px;overflow-x:auto}.admin-sidebar-brand{display:none}.admin-sidebar-label,.admin-sidebar-bottom{display:none}.admin-side-link{white-space:nowrap;min-height:38px;padding:8px 11px;font-size:10px}.admin-side-link>span{width:auto}.admin-main-content .admin-wrap{padding:27px 14px}.admin-top{align-items:flex-start}.admin-priority-grid{gap:10px}.admin-priority-card{min-height:120px;padding:16px}.admin-dashboard-stats{gap:9px}.admin-dashboard-stats>a{padding:14px;min-height:88px}.admin-dashboard-stats b{font-size:21px}.admin-panel{padding:17px}.admin-panel-heading{align-items:flex-start}.admin-panel-heading h2{font-size:16px}.admin-chart{gap:5px;height:200px;padding-inline:0}.admin-chart-track{height:140px;width:65%}.admin-chart-column>strong{font-size:8px}.admin-chart-column small{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.admin-priority-card,.admin-dashboard-stats>a,.admin-side-link{transition:none}}
