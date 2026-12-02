@@ -11,7 +11,7 @@
         @if($product->model_3d)
             <div class="product-3d-viewer" role="region" aria-label="نمایش سه‌بعدی محصول؛ برای چرخاندن لمس یا ماوس را حرکت دهید" data-model-url="{{ asset('storage/'.$product->model_3d) }}">
                 @if($product->image)
-                    <img class="product-3d-fallback" src="{{ asset('storage/'.$product->image) }}" alt="{{ $product->name }}">
+                    <img class="product-3d-fallback" src="{{ asset('storage/'.$product->image) }}" alt="{{ $product->image_alt ?: $product->name }}">
                 @else
                     <div class="product-3d-fallback product-placeholder detail-placeholder"><span></span></div>
                 @endif
@@ -27,7 +27,7 @@
         @if($product->gallery)
             <div class="product-gallery">
                 @foreach($product->gallery as $image)
-                    <img src="{{ asset('storage/'.$image) }}" alt="{{ $product->name }} - تصویر {{ $loop->iteration }}" loading="lazy">
+                    <img src="{{ asset('storage/'.$image) }}" alt="{{ ($product->image_alt ?: $product->name) }} - تصویر {{ $loop->iteration }}" loading="lazy">
                 @endforeach
             </div>
         @endif
