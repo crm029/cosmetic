@@ -30,6 +30,7 @@ class HomePageTest extends TestCase
             'zarinpal_merchant_id' => 'test-merchant',
             'zarinpal_environment' => 'production',
         ]);
+        Http::fake(['*' => Http::response(['data' => ['code' => -9]], 503)]);
     }
 
     public function test_order_paid_sms_is_claimed_and_sent_only_once(): void
