@@ -26,7 +26,7 @@ class CustomerAccountAndReviewTest extends TestCase {
  }
  public function test_customer_can_receive_sms_otp_and_existing_orders_are_linked_after_verification(): void {
   $oldOrder=Order::create(['order_number'=>'CS-OLD-OTP-01','customer_name'=>'مشتری قبلی','mobile'=>'09123456782','shipping_address'=>'تهران، نشانی آزمایشی معتبر','subtotal'=>100000,'shipping_amount'=>0,'total'=>100000]);
-  IntegrationSetting::create(['sms_enabled'=>true,'sms_endpoint'=>'https://www.0098vip.com/sendsmslink.aspx','sms_username'=>'test','sms_password'=>'secret','sms_sender'=>'1000','sms_domain'=>'0098']);
+  IntegrationSetting::current()->update(['sms_enabled'=>true,'sms_endpoint'=>'https://www.0098vip.com/sendsmslink.aspx','sms_username'=>'test','sms_password'=>'secret','sms_sender'=>'1000','sms_domain'=>'0098']);
   Http::fake(function($request){preg_match('/(\d{6})/',$request->data()['TEXT']??'',$matches);self::$otp=$matches[1]??'';return Http::response('0',200);});
   $this->post(route('customer.send-code'),['mobile'=>'09123456782'])->assertRedirect()->assertSessionHas('customer_otp_mobile','09123456782');
   $this->assertNotEmpty(self::$otp);
