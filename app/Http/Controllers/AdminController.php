@@ -65,7 +65,8 @@ class AdminController extends Controller {
    if($galleryFiles){$data['gallery']=[];foreach($galleryFiles as $file){$stored=$file->store('products/gallery','public');$data['gallery'][]=$stored;$newFiles[]=$stored;}}
    if($request->hasFile('image')){$data['image']=$request->file('image')->store('products','public');$newFiles[]=$data['image'];}
    if($request->hasFile('model_3d')){$data['model_3d']=$request->file('model_3d')->store('models','public');$newFiles[]=$data['model_3d'];}
-   if(empty($data['slug']))$data['slug']='product-'.Str::lower(Str::random(10));
+   if(empty($data['slug']))$data['slug']=$this->uniqueProductSlug($data['name']);
+    $data=$this->applyProductSeoDefaults($data);
    DB::transaction(function()use($data){
     $product=Product::create($data);
     if($product->stock>0)StockMovement::create(['product_id'=>$product->id,'admin_user_id'=>auth()->id(),'type'=>'initial','quantity'=>$product->stock,'previous_stock'=>0,'new_stock'=>$product->stock,'note'=>'موجودی اولیه هنگام ثبت محصول']);
@@ -106,6 +107,7 @@ class AdminController extends Controller {
     $data['model_3d']=null;if($product->model_3d)$obsoleteFiles[]=$product->model_3d;
    }
    if(empty($data['slug']))$data['slug']=$product->slug;
+    $data=$this->applyProductSeoDefaults($data);
    $requestedStock=(int)$data['stock'];unset($data['stock']);
    DB::transaction(function()use($product,$data,$requestedStock){
     $locked=Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
@@ -380,9 +382,33 @@ class AdminController extends Controller {
   return back()->with('success','کد تخفیف ساخته شد.');
  }
  public function toggleCoupon(\App\Models\Coupon $coupon) { $coupon->update(['is_active'=>!$coupon->is_active]);return back()->with('success','وضعیت کد تخفیف تغییر کرد.'); }
+ private function uniqueProductSlug(string $name,?Product $product=null): string {
+  $base=Str::slug($name);
+  if($base==='')$base='product';
+  $slug=$base;
+  while(Product::where('slug',$slug)->when($product,fn($q)=>$q->where('id','!=',$product->id))->exists())$slug=$base.'-'.Str::lower(Str::random(5));
+  return $slug;
+ }
+ private function applyProductSeoDefaults(array $data): array {
+  $brand=trim((string)($data['brand']??''));
+  $name=trim((string)($data['name']??''));
+  $storeName=StoreSetting::current()->store_name;
+  if(empty($data['seo_title'])){
+   $title=trim(($brand?$brand.' ':'').$name);
+   $data['seo_title']=Str::limit($title.' | خرید آنلاین از '.$storeName,185,'');
+  }
+  if(empty($data['seo_description'])){
+   $source=trim(strip_tags((string)($data['short_description']??'')));
+   if($source==='')$source=trim(strip_tags((string)($data['description']??'')));
+   if($source==='')$source='خرید '.$name.($brand?' از برند '.$brand:'').' از فروشگاه '.$storeName.'.';
+   else $source=($brand?$brand.'؛ ':'').$source;
+   $data['seo_description']=Str::limit(Str::squish($source),290,'…');
+  }
+  return $data;
+ }
  private function validatedProduct(Request $request,?Product $product=null): array {
   return $request->validate([
-   'category_id'=>['nullable','exists:categories,id'],'name'=>['required','string','max:190'],
+   'category_id'=>['nullable','exists:categories,id'],'name'=>['required','string','max:190'],'brand'=>['nullable','string','max:120'],
    'slug'=>['nullable','string','max:190','regex:/^[a-z0-9-]+$/',Rule::unique('products','slug')->ignore($product?->id)],
    'sku'=>['nullable','string','max:100',Rule::unique('products','sku')->ignore($product?->id)],
    'short_description'=>['nullable','string','max:500'],'description'=>['nullable','string'],
