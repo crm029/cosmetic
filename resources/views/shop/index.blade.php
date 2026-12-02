@@ -149,7 +149,7 @@ document.addEventListener('DOMContentLoaded',function(){
     input.addEventListener('input',function(){
         const query=input.value.trim();
         clearTimeout(timer);
-        if(query.length<2){close();return;}
+        if(query.length<1){close();return;}
         timer=setTimeout(async()=>{
             if(controller)controller.abort();
             controller=new AbortController();
@@ -175,7 +175,7 @@ document.addEventListener('DOMContentLoaded',function(){
                 }
                 panel.hidden=false;
             }catch(error){if(error.name!=='AbortError')close();}
-        },260);
+        },100);
     });
     input.addEventListener('keydown',event=>{if(event.key==='Escape')close();});
     document.addEventListener('click',event=>{if(!panel.contains(event.target)&&event.target!==input)close();});
