@@ -3,6 +3,7 @@ namespace Tests\Feature;
 
 use App\Models\Category;
 use App\Models\ContactMessage;
+use App\Models\DeliveryOption;
 use App\Models\Order;
 use App\Models\IntegrationSetting;
 use App\Models\OrderItem;
@@ -174,10 +175,11 @@ class HomePageTest extends TestCase
     {
         Http::fake(['*' => Http::response(['data' => ['code' => -9]], 503)]);
         $product = Product::create(['name' => 'محصول تست', 'slug' => 'checkout-product', 'price' => 120000, 'stock' => 5, 'is_active' => true]);
+        $pickup = DeliveryOption::where('type', 'pickup')->where('is_active', true)->firstOrFail();
         $this->withSession(['cart' => [$product->id => 2]])->post('/checkout', [
             'customer_name' => 'مشتری آزمایشی',
             'mobile' => '09123456789',
-            'shipping_address' => 'تهران، خیابان نمونه، پلاک ۱',
+            'delivery_option_id' => $pickup->id,
         ])->assertRedirect('/checkout')->assertSessionHasErrors('checkout');
 
         $this->assertDatabaseHas('orders', ['total' => 240000, 'payment_status' => 'unpaid']);
@@ -207,11 +209,12 @@ class HomePageTest extends TestCase
     {
         $product = Product::create(['name' => 'محصول بیش از حد', 'slug' => 'checkout-max-quantity', 'price' => 10000, 'stock' => 40, 'is_active' => true]);
 
+        $pickup = DeliveryOption::where('type', 'pickup')->where('is_active', true)->firstOrFail();
         $this->withSession(['cart' => [$product->id => 21]])
             ->post(route('checkout.store'), [
                 'customer_name' => 'مشتری آزمایشی',
                 'mobile' => '09123456789',
-                'shipping_address' => 'تهران، خیابان نمونه، پلاک ۱',
+                'delivery_option_id' => $pickup->id,
             ])
             ->assertRedirect(route('cart.index'))
             ->assertSessionHasErrors('cart');
@@ -486,7 +489,6 @@ class HomePageTest extends TestCase
         $this->actingAsAdmin($admin)->put('/admin/settings', [
             'store_name' => 'فروشگاه زیبایی تست',
             'tagline' => 'مراقبت با انتخاب آگاهانه',
-            'shipping_fee_toman' => 12000,
             'free_shipping_threshold_toman' => 300000,
             'support_mobile' => '09123456789',
             'support_email' => 'support@example.test',
@@ -499,7 +501,7 @@ class HomePageTest extends TestCase
         $this->assertDatabaseHas('store_settings', [
             'id' => 1,
             'store_name' => 'فروشگاه زیبایی تست',
-            'shipping_fee_toman' => 12000,
+            'shipping_fee_toman' => StoreSetting::current()->shipping_fee_toman,
             'free_shipping_threshold_toman' => 300000,
         ]);
         $this->assertNotEmpty(StoreSetting::current()->logo_path);
@@ -514,7 +516,8 @@ class HomePageTest extends TestCase
 
     public function test_checkout_uses_admin_configured_shipping_fee(): void
     {
-        StoreSetting::current()->update(['shipping_fee_toman' => 12000, 'free_shipping_threshold_toman' => 300000]);
+        StoreSetting::current()->update(['free_shipping_threshold_toman' => 300000]);
+        DeliveryOption::where('type', 'shipping')->where('is_active', true)->firstOrFail()->update(['price_toman' => 12000]);
         $product = Product::create(['name' => 'محصول با ارسال', 'slug' => 'shipping-product', 'price' => 100000, 'stock' => 4, 'is_active' => true]);
 
         $this->withSession(['cart' => [$product->id => 1]])->get('/checkout')
@@ -961,9 +964,11 @@ class HomePageTest extends TestCase
 
         $product = Product::create(['name' => 'محصول خطای درگاه', 'slug' => 'gateway-outage-product', 'price' => 125000, 'stock' => 4, 'is_active' => true]);
 
+        $shipping = DeliveryOption::where('type', 'shipping')->where('is_active', true)->firstOrFail();
         $response = $this->withSession(['cart' => [$product->id => 1]])->post('/checkout', [
             'customer_name' => 'مشتری درگاه',
             'mobile' => '09123456789',
+            'delivery_option_id' => $shipping->id,
             'shipping_address' => 'تهران، خیابان نمونه، پلاک ۱',
         ])->assertRedirect('/checkout');
 
