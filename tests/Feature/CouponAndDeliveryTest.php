@@ -38,6 +38,25 @@ class CouponAndDeliveryTest extends TestCase {
   $this->withSession(['cart'=>[1=>1]])->from(route('checkout.index'))->post(route('coupon.apply'),['code'=>'EXPIRED10'])->assertSessionHasErrors('coupon');
   $this->withSession(['cart'=>[1=>1]])->from(route('checkout.index'))->post(route('coupon.apply'),['code'=>'LIMITED10'])->assertSessionHasErrors('coupon');
  }
+ public function test_coupon_uses_selected_variant_price_for_minimum_order_and_discount(): void {
+  $product=$this->product();
+  $variant=\App\Models\ProductVariant::create([
+   'product_id'=>$product->id,'name'=>'حجم بزرگ','price'=>250000,'stock'=>4,'is_active'=>true,
+  ]);
+  Coupon::create(['code'=>'VARIANT10','type'=>'percent','value'=>10,'minimum_order_toman'=>200000,'is_active'=>true]);
+
+  $cart=[$product->id.':'.$variant->id=>1];
+  $this->withSession(['cart'=>$cart])
+   ->from(route('checkout.index'))
+   ->post(route('coupon.apply'),['code'=>'variant10'])
+   ->assertRedirect(route('checkout.index'))
+   ->assertSessionHas('coupon_code','VARIANT10');
+
+  $this->withSession(['cart'=>$cart,'coupon_code'=>'VARIANT10'])
+   ->get(route('checkout.index'))
+   ->assertOk()
+   ->assertSee('25,000');
+ }
  public function test_admin_can_create_and_disable_coupon(): void {
   $admin=User::create(['name'=>'مدیر کوپن','mobile'=>'09123456780','password'=>'a-secure-test-password','is_admin'=>true]);
   $this->actingAsAdmin($admin)->post(route('admin.coupons.store'),[
