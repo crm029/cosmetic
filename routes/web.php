@@ -39,6 +39,7 @@ Route::get('/order/{order:order_number}/receipt',[OrderReceiptController::class,
 Route::get('/order/track',[OrderTrackingController::class,'index'])->name('orders.track');
 Route::post('/order/track',[OrderTrackingController::class,'lookup'])->middleware(['customer','throttle:order-track'])->name('orders.track.lookup');
 Route::post('/order/{order}/pay',[OrderTrackingController::class,'retryPayment'])->middleware(['customer','throttle:order-payment-retry'])->name('orders.pay.retry');
+Route::post('/order/{order:order_number}/retry-payment',[OrderTrackingController::class,'retryPaymentWithSignedLink'])->middleware(['signed','throttle:10,1'])->name('orders.guest-retry');
 Route::get('/login',fn()=>redirect()->route('admin.login'))->name('login');
 Route::get('/account/login',[CustomerAuthController::class,'show'])->name('customer.login');
 Route::post('/account/send-code',[CustomerAuthController::class,'sendCode'])->middleware('throttle:customer-otp-send')->name('customer.send-code');
