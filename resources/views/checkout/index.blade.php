@@ -14,6 +14,10 @@
 <form method="POST" action="{{ route('coupon.apply') }}" class="checkout-form">@csrf<label>کد تخفیف<input name="code" maxlength="40" value="{{ $coupon?->code }}" placeholder="کد تخفیف"></label><button class="button button-outline" type="submit">اعمال کد تخفیف</button></form>
 @if($coupon)<form method="POST" action="{{ route('coupon.remove') }}">@csrf @method('DELETE')<button class="text-link" type="submit">حذف کد تخفیف {{ $coupon->code }}</button></form>@endif
 </div>
-<aside class="checkout-summary"><h3>خلاصه سفارش</h3>@foreach($products as $product)<p>{{ $product->name }} × {{ $cart[$product->id] }} <b>{{ number_format($product->price*$cart[$product->id]) }} تومان</b></p>@endforeach<hr><p>جمع محصولات <b>{{ number_format($subtotal) }} تومان</b></p><p>هزینه ارسال <b>{{ $shipping ? number_format($shipping).' تومان' : 'رایگان' }}</b></p>@if($discount>0)<p>تخفیف ({{ $coupon->code }}) <b>− {{ number_format($discount) }} تومان</b></p>@endif<strong>مبلغ قابل پرداخت <b>{{ number_format($total) }} تومان</b></strong></aside>
+<aside class="checkout-summary"><h3>خلاصه سفارش</h3>
+@foreach($lines as $line)<p>{{ $line['product']->name }}@if($line['variant']) — {{ $line['variant']->name }}@endif × {{ $line['quantity'] }} <b>{{ number_format($line['line_total']) }} تومان</b></p>@endforeach
+<hr><p>جمع محصولات <b>{{ number_format($subtotal) }} تومان</b></p><p>هزینه ارسال <b>{{ $shipping ? number_format($shipping).' تومان' : 'رایگان' }}</b></p>
+@if($discount>0)<p>تخفیف ({{ $coupon->code }}) <b>− {{ number_format($discount) }} تومان</b></p>@endif
+<strong>مبلغ قابل پرداخت <b>{{ number_format($total) }} تومان</b></strong></aside>
 </section>
 @endsection
