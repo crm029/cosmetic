@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 class CartController extends Controller {
- private function key(int $productId,?int $variantId): string { return $productId.':'.($variantId??0); }
+ private function key(int $productId,?int $variantId): string { return $variantId ? $productId.':'.$variantId : (string)$productId; }
  private function parseKey(string|int $key): array { $parts=explode(':',(string)$key,2); return [(int)$parts[0],isset($parts[1])?(int)$parts[1]:0]; }
  private function available(Product $product,?ProductVariant $variant): int {
   $query=DB::table('stock_reservations')->where('product_id',$product->id)->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now());
