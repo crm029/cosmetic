@@ -55,7 +55,7 @@ class PaymentOrderLifecycleTest extends TestCase
 
     public function test_successful_gateway_callback_confirms_payment_and_deducts_stock_only_once(): void
     {
-        IntegrationSetting::create([
+        IntegrationSetting::current()->update([
             'zarinpal_enabled' => false,
             'zarinpal_merchant_id' => '00000000-0000-0000-0000-000000000000',
             'zarinpal_environment' => 'sandbox',
