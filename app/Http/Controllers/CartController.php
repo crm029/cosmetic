@@ -52,7 +52,7 @@ class CartController extends Controller {
   $cart[$key]=$new;$request->session()->put('cart',$cart);
   if(($data['intent']??'add')==='buy_now')return redirect()->route('cart.index')->with('success','محصول به سبد خرید اضافه شد.');
   if($request->expectsJson())return response()->json(['message'=>'محصول به سبد خرید اضافه شد.','cart_count'=>array_sum($cart)]);
-  return back()->with('success','محصول به سبد خرید اضافه شد.');
+  return redirect()->route('cart.index')->with('success','محصول به سبد خرید اضافه شد.');
  }
  public function update(Request $request,Product $product): RedirectResponse {
   $data=$request->validate(['quantity'=>['required','integer','min:1','max:20'],'variant_id'=>['nullable','integer','exists:product_variants,id']]);
