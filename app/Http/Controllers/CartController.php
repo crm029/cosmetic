@@ -15,8 +15,9 @@ class CartController extends Controller {
   return max(0,(int)($variant?$variant->stock:$product->stock)-(int)$query->sum('quantity'));
  }
  public function index(Request $request): View {
-  $cart=$request->session()->get('cart',[]);$lines=[];$total=0;
-  foreach($cart as $key=>$quantity){[$productId,$variantId]=$this->parseKey($key);$product=Product::with('variants')->find($productId);if(!$product||!$product->is_active)continue;$variant=$variantId?$product->variants->firstWhere('id',$variantId):null;if($variantId&&(!$variant||!$variant->is_active))continue;$price=$variant?$variant->price:$product->price;if($price===null)continue;$qty=(int)$quantity;$line=$price*$qty;$total+=$line;$lines[]=['product'=>$product,'variant'=>$variant,'quantity'=>$qty,'unit_price'=>$price,'line_total'=>$line,'available_stock'=>$this->available($product,$variant),'cart_key'=>$key];}
+  $cart=$request->session()->get('cart',[]);$normalized=[];$lines=[];$total=0;
+  foreach($cart as $key=>$quantity){[$productId,$variantId]=$this->parseKey($key);$normalized[$this->key($productId,$variantId)]=(int)$quantity;$product=Product::with('variants')->find($productId);if(!$product||!$product->is_active)continue;$variant=$variantId?$product->variants->firstWhere('id',$variantId):null;if($variantId&&(!$variant||!$variant->is_active))continue;$price=$variant?$variant->price:$product->price;if($price===null)continue;$qty=(int)$quantity;$line=$price*$qty;$total+=$line;$lines[]=['product'=>$product,'variant'=>$variant,'quantity'=>$qty,'unit_price'=>$price,'line_total'=>$line,'available_stock'=>$this->available($product,$variant),'cart_key'=>$key];}
+  if($normalized!==$cart)$request->session()->put('cart',$normalized);
   return view('cart.index',compact('lines','total'));
  }
  public function add(Request $request,Product $product): RedirectResponse {
@@ -25,7 +26,7 @@ class CartController extends Controller {
   $variant=null;if(!empty($data['variant_id']))$variant=ProductVariant::where('product_id',$product->id)->where('is_active',true)->findOrFail($data['variant_id']);
   if($product->variants()->exists()&&!$variant)return back()->withErrors(['cart'=>'لطفاً ابتدا نوع یا حجم محصول را انتخاب کنید.']);
   $price=$variant?$variant->price:$product->price;if($price===null)return back()->withErrors(['cart'=>'برای استعلام قیمت این محصول با فروشگاه تماس بگیرید.']);
-  $quantity=(int)($data['quantity']??1);$cart=$request->session()->get('cart',[]);$key=$this->key($product->id,$variant?->id);$new=(int)($cart[$key]??0)+$quantity;
+  $quantity=(int)($data['quantity']??1);$cart=$request->session()->get('cart',[]);$key=$this->key($product->id,$variant?->id);if(!$variant&&isset($cart[$product->id])){$cart[$key]=(int)$cart[$product->id];unset($cart[$product->id]);}$new=(int)($cart[$key]??0)+$quantity;
   if($new>20)return back()->withErrors(['cart'=>'حداکثر تعداد هر تنوع در سبد خرید ۲۰ عدد است.']);
   if($new>$this->available($product,$variant))return back()->withErrors(['cart'=>'تعداد انتخاب‌شده بیشتر از موجودی آزاد این تنوع است.']);
   $cart[$key]=$new;$request->session()->put('cart',$cart);return redirect()->route('cart.index')->with('success','محصول به سبد خرید اضافه شد.');
@@ -40,6 +41,6 @@ class CartController extends Controller {
   $cart[$key]=$data['quantity'];$request->session()->put('cart',$cart);return back()->with('success','سبد خرید به‌روزرسانی شد.');
  }
  public function remove(Request $request,Product $product): RedirectResponse {
-  $data=$request->validate(['variant_id'=>['nullable','integer']]);$key=$this->key($product->id,!empty($data['variant_id'])?(int)$data['variant_id']:null);$cart=$request->session()->get('cart',[]);unset($cart[$key]);$request->session()->put('cart',$cart);return back()->with('success','محصول از سبد حذف شد.');
+  $data=$request->validate(['variant_id'=>['nullable','integer']]);$variantId=!empty($data['variant_id'])?(int)$data['variant_id']:null;$key=$this->key($product->id,$variantId);$cart=$request->session()->get('cart',[]);if(!$variantId)unset($cart[$product->id]);unset($cart[$key]);$request->session()->put('cart',$cart);return back()->with('success','محصول از سبد حذف شد.');
  }
 }
