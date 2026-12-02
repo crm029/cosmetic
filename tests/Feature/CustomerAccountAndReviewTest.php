@@ -37,7 +37,6 @@ class CustomerAccountAndReviewTest extends TestCase {
   $this->assertDatabaseHas('phone_verifications',['mobile'=>'09123456782']);
  }
  public function test_customer_otp_is_rate_limited_and_invalid_codes_consume_attempts(): void {
-  config(['services.0098sms'=>['base_url'=>'https://sms.example.test/send','username'=>'test','password'=>'secret','sender'=>'1000','domain'=>'0098']]);
   IntegrationSetting::create(['sms_enabled'=>true,'sms_endpoint'=>'https://www.0098vip.com/sendsmslink.aspx','sms_username'=>'test','sms_password'=>'secret','sms_sender'=>'1000','sms_domain'=>'0098']);
   Http::fake(fn()=>Http::response('0',200));
   $this->post(route('customer.send-code'),['mobile'=>'09123456783'])->assertRedirect();
