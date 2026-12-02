@@ -11,6 +11,7 @@ class ProductController extends Controller {
   $filters=$request->validate([
    'q'=>['nullable','string','max:100'],
    'category'=>['nullable','string','max:150'],
+   'brand'=>['nullable','string','max:150'],
    'min_price'=>['nullable','integer','min:0'],
    'max_price'=>['nullable','integer','min:0',function($attribute,$value,$fail)use($request){if($request->filled('min_price')&&(int)$value<(int)$request->input('min_price'))$fail('حداکثر قیمت باید بزرگ‌تر یا مساوی حداقل قیمت باشد.');}],
    'sort'=>['nullable','in:latest,price_asc,price_desc'],
@@ -18,7 +19,8 @@ class ProductController extends Controller {
   ]);
   $products=Product::with(['category','variants'])->where('is_active',true)
    ->when(!empty($filters['category']),fn($q)=>$q->whereHas('category',fn($c)=>$c->where('slug',$filters['category'])))
-   ->when(!empty($filters['q']),function($q)use($filters){$term='%'.$filters['q'].'%';$q->where(function($search)use($term){$search->where('name','like',$term)->orWhere('short_description','like',$term)->orWhere('sku','like',$term);});})
+   ->when(!empty($filters['brand']),fn($q)=>$q->where('brand',$filters['brand']))
+   ->when(!empty($filters['q']),function($q)use($filters){$term='%'.$filters['q'].'%';$q->where(function($search)use($term){$search->where('name','like',$term)->orWhere('brand','like',$term)->orWhere('short_description','like',$term)->orWhere('sku','like',$term);});})
    ->when(isset($filters['min_price']),fn($q)=>$q->where(function($s)use($filters){$s->where('price','>=',$filters['min_price'])->orWhereHas('variants',fn($v)=>$v->where('is_active',true)->where('price','>=',$filters['min_price']));}))
    ->when(isset($filters['max_price']),fn($q)=>$q->where(function($s)use($filters){$s->where('price','<=',$filters['max_price'])->orWhereHas('variants',fn($v)=>$v->where('is_active',true)->where('price','<=',$filters['max_price']));}))
    ->when(!empty($filters['in_stock']),fn($q)=>$q->where(function($stock){$stock->whereRaw('products.stock > (SELECT COALESCE(SUM(stock_reservations.quantity),0) FROM stock_reservations WHERE stock_reservations.product_id = products.id AND stock_reservations.product_variant_id IS NULL AND stock_reservations.released_at IS NULL AND stock_reservations.consumed_at IS NULL AND stock_reservations.expires_at > ?)',[now()])->orWhereHas('variants',fn($v)=>$v->where('is_active',true)->whereRaw('product_variants.stock > (SELECT COALESCE(SUM(stock_reservations.quantity),0) FROM stock_reservations WHERE stock_reservations.product_variant_id = product_variants.id AND stock_reservations.released_at IS NULL AND stock_reservations.consumed_at IS NULL AND stock_reservations.expires_at > ?)',[now()]));}))
@@ -26,7 +28,22 @@ class ProductController extends Controller {
    ->when(($filters['sort']??'latest')==='price_desc',fn($q)=>$q->orderByRaw('COALESCE(price,(SELECT MIN(price) FROM product_variants WHERE product_variants.product_id=products.id AND product_variants.is_active=1)) DESC'))
    ->when(($filters['sort']??'latest')==='latest',fn($q)=>$q->latest())
    ->paginate(12)->withQueryString();
-  return view('shop.index',['products'=>$products,'categories'=>Category::where('is_active',true)->orderBy('sort_order')->get(),'seoTitle'=>'فروشگاه محصولات زیبایی | '.StoreSetting::current()->store_name,'seoDescription'=>'محصولات مراقبت پوست، مو و زیبایی را بررسی کنید.']);
+  return view('shop.index',['products'=>$products,'categories'=>Category::where('is_active',true)->orderBy('sort_order')->get(),'brands'=>Product::where('is_active',true)->whereNotNull('brand')->where('brand','!=','')->distinct()->orderBy('brand')->pluck('brand'),'seoTitle'=>'فروشگاه محصولات زیبایی | '.StoreSetting::current()->store_name,'seoDescription'=>'محصولات مراقبت پوست، مو و زیبایی را بررسی کنید.']);
+ }
+ public function suggestions(Request $request) {
+  $data=$request->validate(['q'=>['required','string','min:2','max:100']]);
+  $term='%'.$data['q'].'%';
+  $products=Product::with('category')->where('is_active',true)->where(function($query)use($term){
+   $query->where('name','like',$term)->orWhere('brand','like',$term)->orWhere('sku','like',$term)->orWhere('short_description','like',$term);
+  })->latest()->take(7)->get();
+  return response()->json(['results'=>$products->map(fn($product)=>[
+   'name'=>$product->name,
+   'brand'=>$product->brand,
+   'category'=>$product->category?->name,
+   'price'=>$product->price,
+   'url'=>route('products.show',$product),
+   'image'=>$product->image?asset('storage/'.$product->image):null,
+  ])]);
  }
  public function category(Category $category): View {
   abort_unless($category->is_active,404);
