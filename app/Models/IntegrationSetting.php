@@ -59,7 +59,7 @@ class IntegrationSetting extends Model
 
     public function zarinpalReady(): bool
     {
-        return preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', (string) $this->zarinpal_merchant_id) === 1
+        return preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', (string) $this->zarinpal_merchant_id) === 1
             && in_array($this->zarinpal_environment, ['sandbox', 'production'], true);
     }
 }
