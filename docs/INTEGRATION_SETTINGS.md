@@ -1,6 +1,6 @@
 # Integration settings
 
-SMS and Zarinpal credentials are stored in the `integration_settings` database table. Do not add provider credentials to source control or frontend configuration.
+SMS and Zarinpal credentials are stored in the `integration_settings` database table. The table-creation migration imports any existing legacy provider settings from server configuration and encrypts the secrets during the migration. Do not add provider credentials to source control or frontend configuration.
 
 ## Roles
 
