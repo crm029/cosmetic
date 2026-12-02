@@ -48,13 +48,13 @@ class IntegrationSetting extends Model
         return filled($this->sms_sender)
             && filled($this->sms_username)
             && filled($this->sms_password)
-            && $this->sms_domain === '0098'
+            && filled($this->sms_domain)
             && ($parts['scheme'] ?? null) === 'https'
             && in_array($host, [
                 'www.0098vip.com', '0098vip.com', 'www.0098sms.com', '0098sms.com',
             ], true)
             && $path === '/sendsmslink.aspx'
-            && !isset($parts['user'], $parts['pass']);
+            && !isset($parts['user'], $parts['pass'], $parts['port'], $parts['query'], $parts['fragment']);
     }
 
     public function zarinpalReady(): bool
