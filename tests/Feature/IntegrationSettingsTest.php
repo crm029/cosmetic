@@ -43,7 +43,7 @@ class IntegrationSettingsTest extends TestCase
     public function test_only_super_admin_can_save_provider_credentials_and_secrets_are_encrypted(): void
     {
         $super = $this->admin(true);
-        $merchant = '00000000-0000-0000-0000-000000000000';
+        $merchant = '550e8400-e29b-41d4-a716-446655440000';
 
         $this->actingAsAdmin($super)->put(route('admin.integrations.credentials'), [
             'sms_endpoint' => 'https://www.0098vip.com/sendsmslink.aspx',
