@@ -25,6 +25,14 @@
         </div>
     @endif
 
+    <section class="checkout-coupon-outside">
+        <div class="checkout-coupon-heading"><span class="checkout-card-number">+</span><div><h2>کد تخفیف</h2><p>اگر کد تخفیف دارید، اینجا وارد کنید.</p></div></div>
+        <div class="checkout-coupon-row">
+            <form method="POST" action="{{ route('coupon.apply') }}">@csrf<input name="code" maxlength="40" value="{{ $coupon?->code }}" placeholder="کد تخفیف را وارد کنید"><button type="submit">اعمال کد</button></form>
+            @if($coupon)<form method="POST" action="{{ route('coupon.remove') }}">@csrf @method('DELETE')<button class="checkout-coupon-remove" type="submit">حذف کد {{ $coupon->code }}</button></form>@endif
+        </div>
+    </section>
+
     <form class="checkout-modern-layout" method="POST" action="{{ route('checkout.store') }}" id="checkout-form">
         @csrf
         <div class="checkout-main-column">
@@ -69,19 +77,7 @@
                 <label class="checkout-field checkout-notes-field"><span>توضیحات سفارش <small>اختیاری</small></span><textarea name="notes" rows="2" maxlength="1000" placeholder="اگر نکته‌ای درباره سفارش دارید بنویسید.">{{ old('notes') }}</textarea></label>
             </section>
 
-            <section class="checkout-card checkout-coupon-card">
-                <div class="checkout-card-heading"><span class="checkout-card-number">04</span><div><h2>کد تخفیف</h2><p>اگر کد تخفیف دارید، اینجا وارد کنید.</p></div></div>
-                <div class="checkout-coupon-row">
-                    <form method="POST" action="{{ route('coupon.apply') }}" id="checkout-coupon-form">
-                        @csrf
-                        <input name="code" maxlength="40" value="{{ $coupon?->code }}" placeholder="کد تخفیف را وارد کنید">
-                        <button type="submit">اعمال کد</button>
-                    </form>
-                    @if($coupon)
-                        <form method="POST" action="{{ route('coupon.remove') }}">@csrf @method('DELETE')<button class="checkout-coupon-remove" type="submit">حذف کد {{ $coupon->code }}</button></form>
-                    @endif
-                </div>
-            </section>
+
         </div>
 
         <aside class="checkout-summary-card">
