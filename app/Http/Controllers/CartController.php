@@ -1,39 +1,45 @@
 <?php
 namespace App\Http\Controllers;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 class CartController extends Controller {
+ private function key(int $productId,?int $variantId): string { return $productId.':'.($variantId??0); }
+ private function parseKey(string|int $key): array { $parts=explode(':',(string)$key,2); return [(int)$parts[0],isset($parts[1])?(int)$parts[1]:0]; }
+ private function available(Product $product,?ProductVariant $variant): int {
+  $query=DB::table('stock_reservations')->where('product_id',$product->id)->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now());
+  if($variant)$query->where('product_variant_id',$variant->id); else $query->whereNull('product_variant_id');
+  return max(0,(int)($variant?$variant->stock:$product->stock)-(int)$query->sum('quantity'));
+ }
  public function index(Request $request): View {
-  $cart=$request->session()->get('cart',[]);$ids=array_keys($cart);
-  $products=Product::whereIn('id',$ids)->get()->keyBy('id');
-  $lines=[];$total=0;
-  foreach($cart as $id=>$quantity){$p=$products->get($id);if(!$p||!$p->is_active)continue;$line=$p->price*(int)$quantity;$total+=$line;$lines[]=['product'=>$p,'quantity'=>(int)$quantity,'line_total'=>$line];}
+  $cart=$request->session()->get('cart',[]);$lines=[];$total=0;
+  foreach($cart as $key=>$quantity){[$productId,$variantId]=$this->parseKey($key);$product=Product::with('variants')->find($productId);if(!$product||!$product->is_active)continue;$variant=$variantId?$product->variants->firstWhere('id',$variantId):null;if($variantId&&(!$variant||!$variant->is_active))continue;$price=$variant?$variant->price:$product->price;if($price===null)continue;$qty=(int)$quantity;$line=$price*$qty;$total+=$line;$lines[]=['product'=>$product,'variant'=>$variant,'quantity'=>$qty,'unit_price'=>$price,'line_total'=>$line,'available_stock'=>$this->available($product,$variant),'cart_key'=>$key];}
   return view('cart.index',compact('lines','total'));
  }
- public function add(Request $request, Product $product): RedirectResponse {
+ public function add(Request $request,Product $product): RedirectResponse {
   abort_unless($product->is_active,404);
-  $data=$request->validate(['quantity'=>['nullable','integer','min:1','max:20']]);
-  $quantity=(int)($data['quantity']??1);$cart=$request->session()->get('cart',[]);
-  $new=(int)($cart[$product->id]??0)+$quantity;
-  $reserved=(int)DB::table('stock_reservations')->where('product_id',$product->id)->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now())->sum('quantity');
-  if($new>20)return back()->withErrors(['cart'=>'حداکثر تعداد هر محصول در سبد خرید ۲۰ عدد است.']);
-  if($new>$product->stock-$reserved)return back()->withErrors(['cart'=>'تعداد انتخاب‌شده بیشتر از موجودی آزاد محصول است.']);
-  $cart[$product->id]=$new;$request->session()->put('cart',$cart);
-  return redirect()->route('cart.index')->with('success','محصول به سبد خرید اضافه شد.');
+  $data=$request->validate(['quantity'=>['nullable','integer','min:1','max:20'],'variant_id'=>['nullable','integer','exists:product_variants,id']]);
+  $variant=null;if(!empty($data['variant_id']))$variant=ProductVariant::where('product_id',$product->id)->where('is_active',true)->findOrFail($data['variant_id']);
+  if($product->variants()->exists()&&!$variant)return back()->withErrors(['cart'=>'لطفاً ابتدا نوع یا حجم محصول را انتخاب کنید.']);
+  $price=$variant?$variant->price:$product->price;if($price===null)return back()->withErrors(['cart'=>'برای استعلام قیمت این محصول با فروشگاه تماس بگیرید.']);
+  $quantity=(int)($data['quantity']??1);$cart=$request->session()->get('cart',[]);$key=$this->key($product->id,$variant?->id);$new=(int)($cart[$key]??0)+$quantity;
+  if($new>20)return back()->withErrors(['cart'=>'حداکثر تعداد هر تنوع در سبد خرید ۲۰ عدد است.']);
+  if($new>$this->available($product,$variant))return back()->withErrors(['cart'=>'تعداد انتخاب‌شده بیشتر از موجودی آزاد این تنوع است.']);
+  $cart[$key]=$new;$request->session()->put('cart',$cart);return redirect()->route('cart.index')->with('success','محصول به سبد خرید اضافه شد.');
  }
- public function update(Request $request, Product $product): RedirectResponse {
-  $data=$request->validate(['quantity'=>['required','integer','min:1','max:20']]);
-  if(!$product->is_active){$cart=$request->session()->get('cart',[]);unset($cart[$product->id]);$request->session()->put('cart',$cart);return back()->withErrors(['cart'=>'این محصول دیگر برای فروش فعال نیست و از سبد خرید حذف شد.']);}
-  $reserved=(int)DB::table('stock_reservations')->where('product_id',$product->id)->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now())->sum('quantity');
-  if($data['quantity']>$product->stock-$reserved)return back()->withErrors(['cart'=>'موجودی آزاد کافی نیست؛ بخشی از موجودی برای سفارش‌های دیگر رزرو شده است.']);
-  $cart=$request->session()->get('cart',[]);$cart[$product->id]=$data['quantity'];$request->session()->put('cart',$cart);
-  return back()->with('success','سبد خرید به‌روزرسانی شد.');
+ public function update(Request $request,Product $product): RedirectResponse {
+  $data=$request->validate(['quantity'=>['required','integer','min:1','max:20'],'variant_id'=>['nullable','integer','exists:product_variants,id']]);
+  $variant=null;if(!empty($data['variant_id']))$variant=ProductVariant::where('product_id',$product->id)->findOrFail($data['variant_id']);
+  $key=$this->key($product->id,$variant?->id);$cart=$request->session()->get('cart',[]);
+  if(!$product->is_active||($variant&&!$variant->is_active)){unset($cart[$key]);$request->session()->put('cart',$cart);return back()->withErrors(['cart'=>'این تنوع دیگر برای فروش فعال نیست.']);}
+  if(($variant?$variant->price:$product->price)===null)return back()->withErrors(['cart'=>'این محصول فعلاً فقط با استعلام قیمت عرضه می‌شود.']);
+  if($data['quantity']>$this->available($product,$variant))return back()->withErrors(['cart'=>'موجودی آزاد این تنوع کافی نیست.']);
+  $cart[$key]=$data['quantity'];$request->session()->put('cart',$cart);return back()->with('success','سبد خرید به‌روزرسانی شد.');
  }
- public function remove(Request $request, Product $product): RedirectResponse {
-  $cart=$request->session()->get('cart',[]);unset($cart[$product->id]);$request->session()->put('cart',$cart);
-  return back()->with('success','محصول از سبد حذف شد.');
+ public function remove(Request $request,Product $product): RedirectResponse {
+  $data=$request->validate(['variant_id'=>['nullable','integer']]);$key=$this->key($product->id,!empty($data['variant_id'])?(int)$data['variant_id']:null);$cart=$request->session()->get('cart',[]);unset($cart[$key]);$request->session()->put('cart',$cart);return back()->with('success','محصول از سبد حذف شد.');
  }
 }
