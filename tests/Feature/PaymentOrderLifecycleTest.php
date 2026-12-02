@@ -121,7 +121,8 @@ class PaymentOrderLifecycleTest extends TestCase
         ]))->assertOk()
             ->assertViewIs('payment.result')
             ->assertSee('پرداخت با موفقیت انجام شد')
-            ->assertSee('۵ ثانیه دیگر');
+            ->assertSee('payment-redirect-countdown', false)
+            ->assertSee('5000', false);
 
         $this->assertNotNull($order->fresh()->paid_at);
         $receiptUrl = $response->viewData('receiptUrl');
