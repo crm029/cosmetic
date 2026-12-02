@@ -417,3 +417,190 @@ body.admin-shell{background:#f2eee8;color:#29251f}
 .cart-feedback{margin:8px 0 0;padding:10px 13px;border-radius:8px;background:#e6eee5;color:#365b3d;font-size:11px;line-height:1.9}
 .cart-feedback[hidden]{display:none}
 @media(max-width:620px){.purchase-actions{display:grid;grid-template-columns:1fr}.purchase-actions .button{width:100%;min-width:0}}
+
+
+/* =========================================================
+   TAHA COSMETIC — unified typography, contrast and controls
+   Global refinement for storefront + customer account + admin
+   ========================================================= */
+:root{
+ --font-body:"Vazirmatn",Tahoma,sans-serif;
+ --font-size-base:15px;
+ --font-size-small:13px;
+ --font-size-xs:12px;
+ --font-size-label:13px;
+ --font-size-control:14px;
+ --font-size-body-mobile:14px;
+ --font-size-small-mobile:12px;
+ --focus-ring:0 0 0 3px color-mix(in srgb,var(--taha-accent,#b99a70) 24%,transparent);
+}
+html{font-size:16px}
+body,button,input,select,textarea{font-family:var(--font-body)}
+body.storefront{
+ background:var(--taha-bg,#29251f);
+ color:var(--taha-text,#f7f2e9);
+ font-size:var(--font-size-base);
+ line-height:1.9;
+}
+body.storefront main{color:var(--taha-text)}
+body.storefront p,
+body.storefront li,
+body.storefront dd,
+body.storefront dt{line-height:2;color:var(--taha-muted)}
+body.storefront h1,body.storefront h2,body.storefront h3,
+body.storefront h4,body.storefront h5,body.storefront h6{color:var(--taha-text);line-height:1.65}
+body.storefront a{transition:color .18s ease,border-color .18s ease,background-color .18s ease}
+body.storefront a:hover{color:var(--taha-accent2)}
+body.storefront small,body.storefront .muted,body.storefront .text-muted{color:var(--taha-muted)}
+body.storefront label{color:var(--taha-text)}
+body.storefront input,body.storefront select,body.storefront textarea{
+ color:var(--taha-text);background:var(--taha-surface);
+ border:1px solid var(--taha-line);border-radius:10px;
+ font-size:var(--font-size-control);line-height:1.8;
+}
+body.storefront input::placeholder,body.storefront textarea::placeholder{color:var(--taha-muted);opacity:.88}
+body.storefront input:focus,body.storefront select:focus,body.storefront textarea:focus,
+body.admin-shell input:focus,body.admin-shell select:focus,body.admin-shell textarea:focus{
+ outline:0;border-color:var(--taha-accent,#b99a70);box-shadow:var(--focus-ring)
+}
+body.storefront button{font-family:var(--font-body)}
+body.storefront .eyebrow{font-size:12px;letter-spacing:.08em;color:var(--taha-accent2)}
+body.storefront .taha-announcement{font-size:12px;line-height:1.8}
+body.storefront .taha-nav a,body.storefront .taha-actions a{font-size:14px}
+body.storefront .taha-search input{font-size:14px}
+body.storefront .taha-hero-copy>p,body.storefront .taha-editorial-copy p,
+body.storefront .taha-featured-copy>p,body.storefront .taha-about p{font-size:15px;line-height:2.2}
+body.storefront .taha-hero-note,body.storefront .taha-values{font-size:12px}
+body.storefront .taha-section-head>p{font-size:14px}
+body.storefront .taha-category-meta h3,body.storefront .taha-product-card h3{font-size:15px;line-height:1.8}
+body.storefront .taha-category-meta small,body.storefront .taha-product-meta{font-size:12px}
+body.storefront .taha-product-card .product-price-line strong{font-size:15px}
+body.storefront .taha-footer-main h3{font-size:16px}
+body.storefront .taha-footer-main a,body.storefront .taha-footer-main p{font-size:14px;line-height:2}
+body.storefront .taha-footer-bottom{font-size:12px}
+body.storefront .page-intro p{font-size:15px;line-height:2.2}
+body.storefront .shop-sidebar h3{font-size:15px}
+body.storefront .shop-sidebar a,body.storefront .search-form input,
+body.storefront .search-form button{font-size:14px}
+body.storefront .product-card h3,body.storefront .category-card h3{font-size:15px;line-height:1.8}
+body.storefront .product-meta,body.storefront .product-card>p{font-size:12px}
+body.storefront .detail-copy h1{font-size:clamp(27px,3vw,38px);line-height:1.7}
+body.storefront .detail-copy>p{font-size:15px;line-height:2.2}
+body.storefront .detail-description{font-size:15px;line-height:2.3;color:var(--taha-muted)}
+body.storefront .detail-price{font-size:24px;color:var(--taha-accent2)}
+body.storefront .stock-note{font-size:13px!important;color:var(--taha-muted)}
+body.storefront .product-brand{color:var(--taha-accent2)}
+body.storefront .product-detail-price del{color:var(--taha-muted)}
+body.storefront .product-tag{color:#29251f}
+body.storefront .button{font-size:14px;line-height:1.8;border-radius:10px}
+body.storefront .button-dark{background:var(--taha-accent);color:#211a15}
+body.storefront .button-dark:hover{background:var(--taha-accent2);color:#211a15}
+body.storefront .button-outline{border:1px solid var(--taha-accent);color:var(--taha-text);background:transparent}
+body.storefront .button-outline:hover{background:var(--taha-surface2);color:var(--taha-accent2)}
+body.storefront .global-notice,body.storefront .notice-success,body.storefront .notice-error,
+body.storefront .cart-feedback{font-size:14px;line-height:2;border-radius:10px}
+body.storefront .cart-page,body.storefront .checkout-layout{color:var(--taha-text)}
+body.storefront .cart-line-info h3{font-size:15px}
+body.storefront .cart-line-info strong,body.storefront .cart-line>b,
+body.storefront .cart-summary{font-size:14px}
+body.storefront .checkout-form label,body.storefront .add-cart-form label{font-size:14px;color:var(--taha-text)}
+body.storefront .checkout-form input,body.storefront .checkout-form textarea{background:var(--taha-surface);color:var(--taha-text);font-size:14px}
+body.storefront .checkout-summary{background:var(--taha-surface);color:var(--taha-text);border:1px solid var(--taha-line);border-radius:14px}
+body.storefront .checkout-summary h3{font-size:17px}
+body.storefront .checkout-summary p,body.storefront .checkout-summary small{font-size:13px;color:var(--taha-muted)}
+body.storefront .checkout-summary p b,body.storefront .checkout-summary>strong{color:var(--taha-text)}
+body.storefront .variant-select-label{font-size:14px;font-weight:600;color:var(--taha-text);gap:10px;margin:22px 0}
+body.storefront #product-variant-select{
+ min-height:58px;width:100%;padding:12px 16px;
+ color:var(--taha-text);background-color:var(--taha-surface2);
+ border:1px solid color-mix(in srgb,var(--taha-accent) 48%,var(--taha-line));
+ border-radius:13px;font-size:14px;font-weight:500;cursor:pointer;
+ box-shadow:0 8px 22px #00000012;
+}
+body.storefront #product-variant-select:hover{border-color:var(--taha-accent)}
+body.storefront #product-variant-select option{background:var(--taha-surface);color:var(--taha-text)}
+body.storefront .product-purchase-form>label{font-size:14px;color:var(--taha-text)}
+body.storefront .product-purchase-form input[type=number]{background:var(--taha-surface);color:var(--taha-text);font-size:14px;border-radius:10px}
+body.storefront .purchase-actions .button{min-height:50px}
+body.storefront .product-gallery img{border:1px solid var(--taha-line);border-radius:10px}
+body.storefront .taha-product-card,body.storefront .product-card,
+body.storefront .category-card{color:var(--taha-text)}
+body.storefront .product-card .product-price-line,
+body.storefront .product-price-line strong{color:var(--taha-accent2)}
+body.storefront .pagination-wrap a,body.storefront .pagination-wrap span{font-size:14px}
+body.storefront .admin-login{color:var(--ink)}
+
+/* Admin area: consistent readable light workspace with deep neutral navigation */
+body.admin-shell{background:#f4f0e9;color:#302a23;font-size:15px;line-height:1.9}
+body.admin-shell main,body.admin-shell .admin-main-content{color:#302a23}
+body.admin-shell .admin-main-content h1,body.admin-shell .admin-main-content h2,
+body.admin-shell .admin-main-content h3,body.admin-shell .admin-main-content h4{color:#302a23;line-height:1.7}
+body.admin-shell .admin-main-content p{color:#6e6255;line-height:2}
+body.admin-shell .admin-main-content small{color:#766b5f}
+body.admin-shell .admin-sidebar{color:#f7f2e9}
+body.admin-shell .admin-sidebar a{color:#e8dfd3}
+body.admin-shell .admin-sidebar a:hover,body.admin-shell .admin-sidebar a.active{color:#f0d9b3}
+body.admin-shell .admin-sidebar-label{font-size:12px}
+body.admin-shell .admin-side-link{font-size:14px;min-height:46px}
+body.admin-shell .admin-side-link i{font-size:12px}
+body.admin-shell .admin-top h1{font-size:clamp(25px,2.4vw,34px)}
+body.admin-shell .admin-dashboard-subtitle{font-size:14px;color:#71675c}
+body.admin-shell .admin-view-store,body.admin-shell .admin-panel-heading>a{font-size:13px;color:#80613b}
+body.admin-shell .admin-priority-card span,body.admin-shell .admin-dashboard-stats span{font-size:14px;line-height:1.9}
+body.admin-shell .admin-priority-card small,body.admin-shell .admin-chart-note{font-size:12px}
+body.admin-shell .admin-panel-heading h2{font-size:20px}
+body.admin-shell .admin-chart-column>strong,body.admin-shell .admin-chart-column small{font-size:12px}
+body.admin-shell .admin-empty{font-size:14px}
+body.admin-shell .admin-table{color:#342d25}
+body.admin-shell .admin-row{font-size:13px;line-height:1.9;color:#51483e}
+body.admin-shell .admin-head{color:#80613b;font-weight:700}
+body.admin-shell .admin-actions a,body.admin-shell .admin-actions button{font-size:13px;color:#80613b}
+body.admin-shell .admin-form label,body.admin-shell .admin-login label{font-size:14px;color:#574d42}
+body.admin-shell .admin-form input,body.admin-shell .admin-form textarea,
+body.admin-shell .admin-form select,body.admin-shell .admin-login input{font-size:14px;color:#302a23;background:#fffdfa;border-radius:8px}
+body.admin-shell .admin-form h3{font-size:17px;color:#302a23}
+body.admin-shell .admin-logout{font-size:13px;color:#51483e;background:#fffdfa;border-radius:8px}
+body.admin-shell .admin-panel{background:#fffdfa;color:#302a23}
+body.admin-shell .admin-panel a{color:#80613b}
+body.admin-shell .admin-main-content button{font-family:var(--font-body);font-size:13px}
+body.admin-shell .admin-main-content input::placeholder,
+body.admin-shell .admin-main-content textarea::placeholder{color:#928679;opacity:1}
+body.admin-shell .admin-main-content input:disabled,
+body.admin-shell .admin-main-content select:disabled{color:#766b5f;opacity:.8}
+
+/* More comfortable touch targets and text scale on phones */
+@media(max-width:700px){
+ body.storefront{font-size:var(--font-size-body-mobile)}
+ body.storefront p,body.storefront li{font-size:14px}
+ body.storefront .taha-announcement{font-size:11px}
+ body.storefront .taha-nav a,body.storefront .taha-actions a{font-size:13px}
+ body.storefront .taha-hero-copy>p,body.storefront .taha-editorial-copy p,
+ body.storefront .taha-featured-copy>p,body.storefront .taha-about p,
+ body.storefront .page-intro p{font-size:14px;line-height:2.1}
+ body.storefront .taha-section-head h2{font-size:27px}
+ body.storefront .taha-category-meta h3,body.storefront .taha-product-card h3,
+ body.storefront .product-card h3,body.storefront .category-card h3{font-size:14px;line-height:1.8}
+ body.storefront .taha-product-meta,body.storefront .product-meta{font-size:11px}
+ body.storefront .taha-product-card .product-price-line strong,
+ body.storefront .product-card>strong{font-size:14px}
+ body.storefront .detail-copy h1{font-size:27px}
+ body.storefront .detail-copy>p,body.storefront .detail-description{font-size:14px}
+ body.storefront .detail-price{font-size:22px}
+ body.storefront .button{font-size:14px;min-height:46px}
+ body.storefront .variant-select-label,body.storefront .product-purchase-form>label,
+ body.storefront .checkout-form label,body.storefront .add-cart-form label{font-size:13px}
+ body.storefront #product-variant-select{min-height:54px;font-size:14px}
+ body.storefront .taha-footer-main a,body.storefront .taha-footer-main p{font-size:13px}
+ body.storefront .taha-footer-bottom{font-size:11px}
+ body.admin-shell{font-size:14px}
+ body.admin-shell .admin-side-link{font-size:12px;min-height:42px}
+ body.admin-shell .admin-top h1{font-size:23px}
+ body.admin-shell .admin-dashboard-subtitle{font-size:12px}
+ body.admin-shell .admin-priority-card span,body.admin-shell .admin-dashboard-stats span{font-size:12px}
+ body.admin-shell .admin-priority-card small{font-size:11px}
+ body.admin-shell .admin-panel-heading h2{font-size:16px}
+ body.admin-shell .admin-row{font-size:12px}
+ body.admin-shell .admin-form label,body.admin-shell .admin-login label{font-size:13px}
+ body.admin-shell .admin-form input,body.admin-shell .admin-form textarea,
+ body.admin-shell .admin-form select{font-size:14px;min-height:44px}
+}
