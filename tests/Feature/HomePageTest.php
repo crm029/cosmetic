@@ -970,11 +970,11 @@ class HomePageTest extends TestCase
             'mobile' => '09123456789',
             'delivery_option_id' => $shipping->id,
             'shipping_address' => 'تهران، خیابان نمونه، پلاک ۱',
-        ])->assertRedirect('/checkout');
+        ])->assertOk()->assertViewIs('payment.result');
 
         $order = Order::where('mobile', '09123456789')->latest()->firstOrFail();
-        $response->assertSessionHasErrors('checkout');
-        $this->get('/checkout')->assertOk()->assertSee($order->order_number);
+        $response->assertSee($order->order_number);
+        $this->assertNotEmpty($response->viewData('retryUrl'));
 
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,
