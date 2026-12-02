@@ -28,7 +28,7 @@ class HomePageTest extends TestCase
         IntegrationSetting::create([
             'zarinpal_enabled' => true,
             'zarinpal_merchant_id' => 'test-merchant',
-            'zarinpal_environment' => 'production',
+            'zarinpal_environment' => 'sandbox',
         ]);
     }
 
