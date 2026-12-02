@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use App\Models\Coupon;
+use App\Models\DeliveryOption;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 class CouponController extends Controller {
@@ -16,11 +17,13 @@ class CouponController extends Controller {
   $products=\App\Models\Product::whereIn('id',array_keys($cart))->where('is_active',true)->get();
   $subtotal=$products->sum(fn($p)=>(int)$p->price*(int)($cart[$p->id]??0));
   if($coupon->discountFor($subtotal)<=0)return back()->withErrors(['coupon'=>'شرایط حداقل خرید این کد تخفیف فراهم نیست.']);
-  $request->session()->put('coupon_code',$coupon->code);\n  $this->rememberDeliveryOption($request);
+  $request->session()->put('coupon_code',$coupon->code);
+  $this->rememberDeliveryOption($request);
   return back()->with('success','کد تخفیف با موفقیت اعمال شد.');
  }
  public function remove(Request $request): RedirectResponse {
-  $this->rememberDeliveryOption($request);\n  $request->session()->forget('coupon_code');
+  $this->rememberDeliveryOption($request);
+  $request->session()->forget('coupon_code');
   return back()->with('success','کد تخفیف از سبد خرید حذف شد.');
  }
 }
