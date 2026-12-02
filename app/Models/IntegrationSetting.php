@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class IntegrationSetting extends Model
 {
+    protected $hidden = ['sms_password', 'zarinpal_merchant_id'];
+
     protected $fillable = [
         'sms_enabled',
         'sms_endpoint',
