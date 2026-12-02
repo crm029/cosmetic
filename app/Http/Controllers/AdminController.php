@@ -430,7 +430,7 @@ class AdminController extends Controller {
    'variants_present'=>['nullable','boolean'],'variants'=>['nullable','array','max:100'],
    'variants.*.id'=>['nullable','integer','exists:product_variants,id'],
    'variants.*.name'=>['required','string','max:190'],'variants.*.attributes_text'=>['nullable','string','max:500'],
-   'variants.*.sku'=>['nullable','string','max:100'],'variants.*.price'=>['nullable','integer','min:0'],
+   'variants.*.measurement_value'=>['nullable','numeric','gt:0','max:1000000'],'variants.*.measurement_unit'=>['nullable','in:ml,g,mg'],'variants.*.sku'=>['nullable','string','max:100'],'variants.*.price'=>['nullable','integer','min:0'],
    'variants.*.compare_price'=>['nullable','integer','min:0'],'variants.*.stock'=>['required','integer','min:0'],
    'variants.*.is_active'=>['nullable','boolean'],'image'=>['nullable','image','mimes:jpg,jpeg,png,webp,avif','max:5120'],'gallery_images'=>['nullable','array','max:8'],'gallery_images.*'=>['image','mimes:jpg,jpeg,png,webp,avif','max:5120'],'remove_gallery'=>['nullable','array'],'remove_gallery.*'=>['integer','min:0'],'remove_image'=>['nullable','boolean'],'remove_model_3d'=>['nullable','boolean'],'model_3d'=>['nullable','file','max:20480',function($attribute,$file,$fail){
     $path=$file->getRealPath();$handle=$path?@fopen($path,'rb'):false;
@@ -461,6 +461,11 @@ class AdminController extends Controller {
    'is_active'=>['nullable','boolean'],'is_featured'=>['nullable','boolean'],
    'seo_title'=>['nullable','string','max:190'],'seo_description'=>['nullable','string','max:300'],'canonical_url'=>['nullable','url','max:500']
   ])+['is_active'=>$request->boolean('is_active'),'is_featured'=>$request->boolean('is_featured')];
+  foreach($validated['variants']??[] as $index=>$variant){
+   $hasValue=isset($variant['measurement_value'])&&$variant['measurement_value']!=='';
+   $hasUnit=!empty($variant['measurement_unit']);
+   if($hasValue!==$hasUnit)throw ValidationException::withMessages(["variants.$index.measurement_unit"=>'برای ثبت مقدار، واحد اندازه‌گیری را هم انتخاب کن؛ یا هر دو فیلد را خالی بگذار.']);
+  }
   if(empty($validated['variants'])&&!empty($validated['compare_price'])&&(!isset($validated['price'])||(int)$validated['compare_price']<=(int)$validated['price']))throw ValidationException::withMessages(['compare_price'=>'قیمت قبل از تخفیف باید از قیمت فروش بیشتر باشد.']);
   return $validated;
  }
