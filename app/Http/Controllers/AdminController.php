@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\StoreSetting;
 use App\Models\StockMovement;
 use App\Services\OrderFulfillmentService;
+use App\Services\ProductVariantManager;
 use App\Services\StockReservationService;
 use App\Services\SmsService;
 use Illuminate\Http\Request;
@@ -58,6 +59,9 @@ class AdminController extends Controller {
  public function createProduct(): View { return view('admin.products.form',['product'=>new Product(),'categories'=>Category::orderBy('name')->get()]); }
  public function storeProduct(Request $request) {
   $data=$this->validatedProduct($request);
+  $variantRows=$data['variants']??[];unset($data['variants'],$data['variants_present']);
+  $hasVariants=$request->boolean('variants_present')&&count($variantRows)>0;
+  if($hasVariants){$data['price']=null;$data['compare_price']=null;$data['stock']=0;}
   $galleryFiles=$request->file('gallery_images',[]);
   unset($data['gallery_images'],$data['remove_gallery'],$data['remove_image'],$data['remove_model_3d']);
   $newFiles=[];
@@ -66,12 +70,13 @@ class AdminController extends Controller {
    if($request->hasFile('image')){$data['image']=$request->file('image')->store('products','public');$newFiles[]=$data['image'];}
    if($request->hasFile('model_3d')){$data['model_3d']=$request->file('model_3d')->store('models','public');$newFiles[]=$data['model_3d'];}
    if(empty($data['slug']))$data['slug']=$this->uniqueProductSlug($data['name']);
-    $data=$this->applyProductSeoDefaults($data);
-   DB::transaction(function()use($data){
+   $data=$this->applyProductSeoDefaults($data);
+   DB::transaction(function()use($data,$variantRows,$hasVariants){
     $product=Product::create($data);
-    if($product->stock>0)StockMovement::create(['product_id'=>$product->id,'admin_user_id'=>auth()->id(),'type'=>'initial','quantity'=>$product->stock,'previous_stock'=>0,'new_stock'=>$product->stock,'note'=>'موجودی اولیه هنگام ثبت محصول']);
+    if($hasVariants)app(ProductVariantManager::class)->sync($product,$variantRows);
+    elseif($product->stock>0)StockMovement::create(['product_id'=>$product->id,'admin_user_id'=>auth()->id(),'type'=>'initial','quantity'=>$product->stock,'previous_stock'=>0,'new_stock'=>$product->stock,'note'=>'موجودی اولیه هنگام ثبت محصول']);
    });
-  } catch(\Throwable $e) {
+  } catch(\\Throwable $e) {
    foreach($newFiles as $file)Storage::disk('public')->delete($file);
    throw $e;
   }
@@ -80,47 +85,41 @@ class AdminController extends Controller {
  public function editProduct(Product $product): View { return view('admin.products.form',['product'=>$product,'categories'=>Category::orderBy('name')->get()]); }
  public function updateProduct(Request $request,Product $product) {
   $data=$this->validatedProduct($request,$product);
+  $variantRows=$data['variants']??[];unset($data['variants'],$data['variants_present']);
+  $hasVariants=$request->boolean('variants_present')&&count($variantRows)>0;
+  if($hasVariants){$data['price']=null;$data['compare_price']=null;$data['stock']=0;}
   $galleryFiles=$request->file('gallery_images',[]);
   unset($data['gallery_images'],$data['remove_gallery'],$data['remove_image'],$data['remove_model_3d']);
-  $gallery=$product->gallery??[];
-  $removedGallery=[];
-  foreach((array)$request->input('remove_gallery',[]) as $index){
-   if(isset($gallery[$index])){$removedGallery[]=$gallery[$index];unset($gallery[$index]);}
-  }
+  $gallery=$product->gallery??[];$removedGallery=[];
+  foreach((array)$request->input('remove_gallery',[]) as $index){if(isset($gallery[$index])){$removedGallery[]=$gallery[$index];unset($gallery[$index]);}}
   $gallery=array_values($gallery);
   if(count($gallery)+count($galleryFiles)>8)return back()->withErrors(['gallery_images'=>'هر محصول حداکثر ۸ تصویر گالری می‌تواند داشته باشد.'])->withInput();
-  $newFiles=[];
-  $obsoleteFiles=$removedGallery;
+  $newFiles=[];$obsoleteFiles=$removedGallery;
   try {
    foreach($galleryFiles as $file){$stored=$file->store('products/gallery','public');$gallery[]=$stored;$newFiles[]=$stored;}
    if($gallery!==($product->gallery??[]))$data['gallery']=$gallery;
-   if($request->hasFile('image')){
-    $data['image']=$request->file('image')->store('products','public');$newFiles[]=$data['image'];
-    if($product->image)$obsoleteFiles[]=$product->image;
-   } elseif($request->boolean('remove_image')){
-    $data['image']=null;if($product->image)$obsoleteFiles[]=$product->image;
-   }
-   if($request->hasFile('model_3d')){
-    $data['model_3d']=$request->file('model_3d')->store('models','public');$newFiles[]=$data['model_3d'];
-    if($product->model_3d)$obsoleteFiles[]=$product->model_3d;
-   } elseif($request->boolean('remove_model_3d')){
-    $data['model_3d']=null;if($product->model_3d)$obsoleteFiles[]=$product->model_3d;
-   }
+   if($request->hasFile('image')){$data['image']=$request->file('image')->store('products','public');$newFiles[]=$data['image'];if($product->image)$obsoleteFiles[]=$product->image;}
+   elseif($request->boolean('remove_image')){$data['image']=null;if($product->image)$obsoleteFiles[]=$product->image;}
+   if($request->hasFile('model_3d')){$data['model_3d']=$request->file('model_3d')->store('models','public');$newFiles[]=$data['model_3d'];if($product->model_3d)$obsoleteFiles[]=$product->model_3d;}
+   elseif($request->boolean('remove_model_3d')){$data['model_3d']=null;if($product->model_3d)$obsoleteFiles[]=$product->model_3d;}
    if(empty($data['slug']))$data['slug']=$product->slug;
-    $data=$this->applyProductSeoDefaults($data);
-   $requestedStock=(int)$data['stock'];unset($data['stock']);
-   DB::transaction(function()use($product,$data,$requestedStock){
+   $data=$this->applyProductSeoDefaults($data);
+   $requestedStock=(int)($data['stock']??0);unset($data['stock']);
+   DB::transaction(function()use($product,$data,$requestedStock,$variantRows,$hasVariants){
     $locked=Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
-    $previousStock=(int)$locked->stock;
-    $reserved=(int)DB::table('stock_reservations')->where('product_id',$locked->id)->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now())->sum('quantity');
-    if($requestedStock<$reserved)throw ValidationException::withMessages(['stock'=>'موجودی جدید نمی‌تواند از تعداد رزروشده برای سفارش‌های در انتظار کمتر باشد.']);
-    $locked->update($data);
-    if($requestedStock!==$previousStock){
-     $locked->stock=$requestedStock;$locked->save();
-     StockMovement::create(['product_id'=>$locked->id,'admin_user_id'=>auth()->id(),'type'=>'adjustment','quantity'=>$requestedStock-$previousStock,'previous_stock'=>$previousStock,'new_stock'=>$requestedStock,'note'=>'اصلاح موجودی از پنل مدیریت']);
+    if($hasVariants){
+     $locked->update($data);$locked->stock=0;$locked->save();
+     app(ProductVariantManager::class)->sync($locked,$variantRows);
+    } else {
+     if($locked->variants()->exists())app(ProductVariantManager::class)->sync($locked,[]);
+     $previousStock=(int)$locked->stock;
+     $reserved=(int)DB::table('stock_reservations')->where('product_id',$locked->id)->whereNull('product_variant_id')->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now())->sum('quantity');
+     if($requestedStock<$reserved)throw ValidationException::withMessages(['stock'=>'موجودی جدید نمی‌تواند از تعداد رزروشده برای سفارش‌های در انتظار کمتر باشد.']);
+     $locked->update($data);$locked->stock=$requestedStock;$locked->save();
+     if($requestedStock!==$previousStock)StockMovement::create(['product_id'=>$locked->id,'admin_user_id'=>auth()->id(),'type'=>'adjustment','quantity'=>$requestedStock-$previousStock,'previous_stock'=>$previousStock,'new_stock'=>$requestedStock,'note'=>'اصلاح موجودی از پنل مدیریت']);
     }
    });
-  } catch(\Throwable $e) {
+  } catch(\\Throwable $e) {
    foreach($newFiles as $file)Storage::disk('public')->delete($file);
    throw $e;
   }
@@ -412,8 +411,14 @@ class AdminController extends Controller {
    'slug'=>['nullable','string','max:190','regex:/^[a-z0-9-]+$/',Rule::unique('products','slug')->ignore($product?->id)],
    'sku'=>['nullable','string','max:100',Rule::unique('products','sku')->ignore($product?->id)],
    'short_description'=>['nullable','string','max:500'],'description'=>['nullable','string'],
-   'price'=>['required','integer','min:0'],'compare_price'=>['nullable','integer','min:0','gt:price'],
-   'stock'=>['required','integer','min:0'],'image'=>['nullable','image','mimes:jpg,jpeg,png,webp,avif','max:5120'],'gallery_images'=>['nullable','array','max:8'],'gallery_images.*'=>['image','mimes:jpg,jpeg,png,webp,avif','max:5120'],'remove_gallery'=>['nullable','array'],'remove_gallery.*'=>['integer','min:0'],'remove_image'=>['nullable','boolean'],'remove_model_3d'=>['nullable','boolean'],'model_3d'=>['nullable','file','max:20480',function($attribute,$file,$fail){
+   'price'=>['nullable','integer','min:0'],'compare_price'=>['nullable','integer','min:0'],
+   'stock'=>['nullable','integer','min:0'],
+   'variants_present'=>['nullable','boolean'],'variants'=>['nullable','array','max:100'],
+   'variants.*.id'=>['nullable','integer','exists:product_variants,id'],
+   'variants.*.name'=>['required','string','max:190'],'variants.*.attributes_text'=>['nullable','string','max:500'],
+   'variants.*.sku'=>['nullable','string','max:100'],'variants.*.price'=>['nullable','integer','min:0'],
+   'variants.*.compare_price'=>['nullable','integer','min:0'],'variants.*.stock'=>['required','integer','min:0'],
+   'variants.*.is_active'=>['nullable','boolean'],'image'=>['nullable','image','mimes:jpg,jpeg,png,webp,avif','max:5120'],'gallery_images'=>['nullable','array','max:8'],'gallery_images.*'=>['image','mimes:jpg,jpeg,png,webp,avif','max:5120'],'remove_gallery'=>['nullable','array'],'remove_gallery.*'=>['integer','min:0'],'remove_image'=>['nullable','boolean'],'remove_model_3d'=>['nullable','boolean'],'model_3d'=>['nullable','file','max:20480',function($attribute,$file,$fail){
     $path=$file->getRealPath();$handle=$path?@fopen($path,'rb'):false;
     if(!$handle){$fail('فایل مدل سه‌بعدی قابل خواندن نیست.');return;}
     $header=fread($handle,20);fclose($handle);
