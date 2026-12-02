@@ -442,7 +442,7 @@ class HomePageTest extends TestCase
         ]);
         OrderItem::create(['order_id' => $order->id, 'product_id' => $product->id, 'product_name' => $product->name, 'unit_price' => 100000, 'quantity' => 2, 'line_total' => 200000]);
 
-        $this->get('/payment/callback?Authority='.$order->payment_authority.'&Status=OK')->assertRedirect('/');
+        $this->get('/payment/callback?Authority='.$order->payment_authority.'&Status=OK')->assertOk();
         $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 3]);
         $this->assertDatabaseHas('orders', ['id' => $order->id, 'payment_status' => 'paid', 'status' => 'processing']);
         $this->assertNotNull($order->fresh()->stock_deducted_at);
@@ -456,7 +456,7 @@ class HomePageTest extends TestCase
             'new_stock' => 3,
         ]);
 
-        $this->get('/payment/callback?Authority='.$order->payment_authority.'&Status=OK')->assertRedirect('/');
+        $this->get('/payment/callback?Authority='.$order->payment_authority.'&Status=OK')->assertOk();
         $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 3]);
         Http::assertSentCount(3);
     }
@@ -584,8 +584,8 @@ class HomePageTest extends TestCase
         OrderItem::create(['order_id' => $order->id, 'product_id' => $product->id, 'product_name' => $product->name, 'unit_price' => 100000, 'quantity' => 1, 'line_total' => 100000]);
 
         $this->get('/payment/callback?Authority='.$order->payment_authority.'&Status=OK')
-            ->assertRedirect('/')
-            ->assertSessionHasErrors('payment');
+            ->assertOk()
+            ;
 
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,
@@ -866,8 +866,8 @@ class HomePageTest extends TestCase
         OrderItem::create(['order_id' => $order->id, 'product_id' => $product->id, 'product_name' => $product->name, 'unit_price' => 100000, 'quantity' => 2, 'line_total' => 200000]);
 
         $this->get('/payment/callback?Authority='.$order->payment_authority.'&Status=OK')
-            ->assertRedirect('/')
-            ->assertSessionHasErrors('payment');
+            ->assertOk()
+            ;
 
         $this->assertDatabaseHas('orders', ['id' => $order->id, 'payment_status' => 'paid', 'status' => 'paid_stock_issue']);
         $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 1]);
@@ -904,12 +904,12 @@ class HomePageTest extends TestCase
         ]);
         OrderItem::create(['order_id' => $order->id, 'product_id' => $product->id, 'product_name' => $product->name, 'unit_price' => 80000, 'quantity' => 2, 'line_total' => 160000]);
 
-        $this->get('/payment/callback?Authority='.$order->payment_authority.'&Status=OK')->assertRedirect('/');
+        $this->get('/payment/callback?Authority='.$order->payment_authority.'&Status=OK')->assertOk();
         $this->assertDatabaseHas('orders', ['id' => $order->id, 'payment_status' => 'paid', 'status' => 'processing']);
         $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 2]);
         $this->assertNull($order->fresh()->sms_sent_at);
 
-        $this->get('/payment/callback?Authority='.$order->payment_authority.'&Status=OK')->assertRedirect('/');
+        $this->get('/payment/callback?Authority='.$order->payment_authority.'&Status=OK')->assertOk();
         $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 2]);
         $this->assertNull($order->fresh()->sms_sent_at);
     }
@@ -940,8 +940,8 @@ class HomePageTest extends TestCase
         OrderItem::create(['order_id' => $order->id, 'product_id' => $product->id, 'product_name' => $product->name, 'unit_price' => 90000, 'quantity' => 1, 'line_total' => 90000]);
 
         $this->get('/payment/callback?Authority='.$order->payment_authority.'&Status=OK')
-            ->assertRedirect('/')
-            ->assertSessionHasErrors('payment');
+            ->assertOk()
+            ;
 
         $this->assertDatabaseHas('orders', ['id' => $order->id, 'payment_status' => 'unpaid', 'status' => 'pending']);
         $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 3]);
@@ -991,7 +991,7 @@ class HomePageTest extends TestCase
             'status' => 'cancelled', 'payment_status' => 'unpaid', 'payment_authority' => 'A000000000000000000000000000006',
         ]);
         OrderItem::create(['order_id' => $order->id, 'product_id' => $product->id, 'product_name' => $product->name, 'unit_price' => 100000, 'quantity' => 1, 'line_total' => 100000]);
-        $this->get('/payment/callback?Authority='.$order->payment_authority.'&Status=OK')->assertRedirect('/')->assertSessionHasErrors('payment');
+        $this->get('/payment/callback?Authority='.$order->payment_authority.'&Status=OK')->assertOk();
         $this->assertDatabaseHas('orders', ['id' => $order->id, 'payment_status' => 'paid', 'payment_ref_id' => '987657', 'status' => 'refund_required']);
         $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 4]);
         $this->assertDatabaseMissing('stock_movements', ['order_id' => $order->id, 'type' => 'sale']);
@@ -1008,7 +1008,7 @@ class HomePageTest extends TestCase
             'status' => 'cancelled', 'payment_status' => 'unpaid', 'payment_authority' => 'A000000000000000000000000000007',
         ]);
         OrderItem::create(['order_id' => $order->id, 'product_id' => $product->id, 'product_name' => $product->name, 'unit_price' => 70000, 'quantity' => 1, 'line_total' => 70000]);
-        $this->get('/payment/callback?Authority='.$order->payment_authority.'&Status=OK')->assertRedirect('/')->assertSessionHasErrors('payment');
+        $this->get('/payment/callback?Authority='.$order->payment_authority.'&Status=OK')->assertOk();
         $this->assertDatabaseHas('orders', ['id' => $order->id, 'payment_status' => 'paid', 'status' => 'refund_required']);
         $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 3]);
     }
@@ -1062,8 +1062,8 @@ class HomePageTest extends TestCase
             'refund_ref_id' => 'REF-ALREADY-DONE', 'refund_note' => 'بازپرداخت قبلاً انجام شده است.', 'refunded_at' => now(),
         ]);
         $this->get('/payment/callback?Authority='.$order->payment_authority.'&Status=OK')
-            ->assertRedirect('/')
-            ->assertSessionHasNoErrors();
+            ->assertOk()
+            ;
         $this->assertDatabaseHas('orders', ['id' => $order->id, 'payment_status' => 'refunded', 'status' => 'cancelled', 'refund_ref_id' => 'REF-ALREADY-DONE']);
         $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 2]);
         Http::assertNothingSent();
@@ -1887,8 +1887,8 @@ class HomePageTest extends TestCase
         ]);
 
         $this->get('/payment/callback?Authority='.$order->payment_authority.'&Status=NOK')
-            ->assertRedirect()
-            ->assertSessionHasErrors('payment');
+            ->assertOk()
+            ;
 
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,

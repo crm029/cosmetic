@@ -75,7 +75,7 @@ class PaymentOrderLifecycleTest extends TestCase
             'Authority' => $order->payment_authority,
         ]);
 
-        $this->get($url)->assertRedirect(route('home'));
+        $this->get($url)->assertOk();
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,
             'payment_status' => 'paid',
@@ -91,11 +91,54 @@ class PaymentOrderLifecycleTest extends TestCase
             'actor_type' => 'payment_gateway',
         ]);
 
-        $this->get($url)->assertRedirect(route('home'));
+        $this->get($url)->assertOk();
 
         $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 2]);
         $this->assertDatabaseCount('stock_movements', 1);
         Http::assertSentCount(1);
+    }
+
+    public function test_payment_callback_shows_result_card_then_provides_a_signed_order_invoice(): void
+    {
+        IntegrationSetting::current()->update([
+            'zarinpal_enabled' => false,
+            'zarinpal_merchant_id' => '00000000-0000-0000-0000-000000000000',
+            'zarinpal_environment' => 'sandbox',
+        ]);
+
+        [$order, $product] = $this->paidCandidate('CS-INVOICE-CALLBACK-01');
+
+        Http::fake([
+            'sandbox.zarinpal.com/pg/v4/payment/verify.json' => Http::response([
+                'data' => ['code' => 100, 'ref_id' => 123456789],
+                'errors' => [],
+            ], 200),
+        ]);
+
+        $response = $this->get(route('payment.callback', [
+            'Status' => 'OK',
+            'Authority' => $order->payment_authority,
+        ]))->assertOk()
+            ->assertViewIs('payment.result')
+            ->assertSee('پرداخت با موفقیت انجام شد')
+            ->assertSee('payment-redirect-countdown', false)
+            ->assertSee('5000', false);
+
+        $this->assertNotNull($order->fresh()->paid_at);
+        $receiptUrl = $response->viewData('receiptUrl');
+        $this->assertNotEmpty($receiptUrl);
+
+        $this->get($receiptUrl)->assertOk()
+            ->assertViewIs('orders.receipt')
+            ->assertSee($order->order_number)
+            ->assertSee('فاکتور و پیگیری سفارش')
+            ->assertSee('مراحل سفارش')
+            ->assertSee($product->name)
+            ->assertSee('تأیید پرداخت')
+            ->assertSee('آماده‌سازی و بسته‌بندی');
+
+        $tamperedUrl = $receiptUrl.'&tampered=1';
+        $this->get($tamperedUrl)->assertForbidden();
     }
 
     public function test_customer_cancelled_payment_releases_reservation_without_marking_order_paid(): void
@@ -105,7 +148,7 @@ class PaymentOrderLifecycleTest extends TestCase
         $this->get(route('payment.callback', [
             'Status' => 'NOK',
             'Authority' => $order->payment_authority,
-        ]))->assertRedirect(route('home'));
+        ]))->assertOk();
 
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,

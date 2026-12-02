@@ -11,6 +11,7 @@ use App\Http\Controllers\AdminAuthController;
 use App\Http\Controllers\AdminMfaController;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\OrderTrackingController;
+use App\Http\Controllers\OrderReceiptController;
 use App\Http\Controllers\ContactController;
 use App\Models\StoreSetting;
 use Illuminate\Support\Facades\Route;
@@ -34,6 +35,7 @@ Route::get('/terms',fn()=>view('pages.terms',['seoTitle'=>'قوانین خرید
 Route::get('/faq',fn()=>view('pages.faq',['seoTitle'=>'پرسش‌های متداول | '.StoreSetting::current()->store_name,'seoDescription'=>'پاسخ پرسش‌های رایج درباره خرید، پرداخت و پیگیری سفارش.']))->name('faq');
 Route::get('/contact',[ContactController::class,'index'])->name('contact.index');
 Route::post('/contact',[ContactController::class,'store'])->middleware('throttle:5,1')->name('contact.store');
+Route::get('/order/{order:order_number}/receipt',[OrderReceiptController::class,'show'])->middleware('signed')->name('orders.receipt');
 Route::get('/order/track',[OrderTrackingController::class,'index'])->name('orders.track');
 Route::post('/order/track',[OrderTrackingController::class,'lookup'])->middleware(['customer','throttle:order-track'])->name('orders.track.lookup');
 Route::post('/order/{order}/pay',[OrderTrackingController::class,'retryPayment'])->middleware(['customer','throttle:order-payment-retry'])->name('orders.pay.retry');

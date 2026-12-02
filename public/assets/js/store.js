@@ -73,8 +73,12 @@ function mountProductModel(container){
 const hero=document.querySelector('.hero-art');if(hero&&!reduced)mountHero3D(hero);
 const productViewer=document.querySelector('.product-3d-viewer');if(productViewer)mountProductModel(productViewer);
 const productStage=document.querySelector('[data-3d-placeholder="true"]');if(productStage&&!productViewer&&!reduced)mountHero3D(productStage);
+
 if(window.gsap&&!reduced){
- window.gsap.from('.hero-copy > *',{y:22,opacity:0,duration:.8,stagger:.12,ease:'power2.out'});
+ const heroCopy=document.querySelector('.hero-copy');
+ if(heroCopy&&heroCopy.children.length){
+  window.gsap.from([...heroCopy.children],{y:22,opacity:0,duration:.8,stagger:.12,ease:'power2.out'});
+ }
  window.gsap.utils.toArray('.category-card,.product-card').forEach(card=>{
   card.addEventListener('mouseenter',()=>window.gsap.to(card,{y:-5,duration:.25}));
   card.addEventListener('mouseleave',()=>window.gsap.to(card,{y:0,duration:.25}));
