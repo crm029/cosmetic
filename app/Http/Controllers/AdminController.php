@@ -183,9 +183,9 @@ class AdminController extends Controller {
   if($image)Storage::disk('public')->delete($image);
   return back()->with('success','دسته‌بندی حذف شد.');
  }
- public function settings(): View { return view('admin.settings', ['settings'=>StoreSetting::current(),'integrationSettings'=>IntegrationSetting::current()]); }
+ public function settings(): View { return view('admin.settings', ['settings'=>StoreSetting::current(),'integrationSettings'=>IntegrationSetting::current(),'deliveryOptions'=>DeliveryOption::orderBy('sort_order')->orderBy('id')->get()]); }
  public function updateSettings(Request $request) {
-  $data=$request->validate(['store_name'=>['required','string','max:150'],'tagline'=>['nullable','string','max:255'],'shipping_fee_toman'=>['required','integer','min:0','max:100000000'],'free_shipping_threshold_toman'=>['required','integer','min:0','max:100000000'],'support_mobile'=>['nullable','regex:/^09[0-9]{9}$/'],'support_email'=>['nullable','email','max:190'],'address'=>['nullable','string','max:1500'],'ink_color'=>['required','regex:/^#[0-9A-Fa-f]{6}$/'],'accent_color'=>['required','regex:/^#[0-9A-Fa-f]{6}$/'],'logo'=>['nullable','image','mimes:jpg,jpeg,png,webp,avif','max:2048'],'remove_logo'=>['nullable','boolean']]);
+  $data=$request->validate(['store_name'=>['required','string','max:150'],'tagline'=>['nullable','string','max:255'],'free_shipping_threshold_toman'=>['required','integer','min:0','max:100000000'],'support_mobile'=>['nullable','regex:/^09[0-9]{9}$/'],'support_email'=>['nullable','email','max:190'],'address'=>['nullable','string','max:1500'],'ink_color'=>['required','regex:/^#[0-9A-Fa-f]{6}$/'],'accent_color'=>['required','regex:/^#[0-9A-Fa-f]{6}$/'],'logo'=>['nullable','image','mimes:jpg,jpeg,png,webp,avif','max:2048'],'remove_logo'=>['nullable','boolean']]);
   $settings=StoreSetting::current();$oldLogo=$settings->logo_path;$newLogo=null;
   $removeLogo=$request->boolean('remove_logo')&&!$request->hasFile('logo');
   unset($data['logo'],$data['remove_logo']);
