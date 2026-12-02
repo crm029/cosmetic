@@ -39,16 +39,76 @@
         @if($product->brand)<p class="product-brand">برند: {{ $product->brand }}</p>@endif
         <p>{{ $product->short_description }}</p>
         @if($variants->isNotEmpty())
-            <label class="variant-select-label">انتخاب نوع / حجم / رنگ
-                <select name="variant_id" id="product-variant-select" form="variant-cart-form">
-                    <option value="">ابتدا تنوع موردنظر را انتخاب کنید</option>
-                    @foreach($variants as $variant)
-                        <option value="{{ $variant->id }}" data-price="{{ $variant->price ?? '' }}" data-compare="{{ $variant->compare_price ?? '' }}" data-stock="{{ $variant->available_stock }}" @selected(old('variant_id')==$variant->id)>
-                            {{ $variant->name }}@if($variant->attributes) — {{ collect($variant->attributes)->except(['مقدار','واحد'])->map(fn($value,$key)=>$key.': '.$value)->when(isset($variant->attributes['مقدار'],$variant->attributes['واحد']),fn($items)=>$items->push('اندازه: '.$variant->attributes['مقدار'].' '.$variant->attributes['واحد']))->implode('، ') }}@endif
-                        </option>
-                    @endforeach
-                </select>
-            </label>
+            @php
+                $variantGroups = [];
+                $variantPickerData = [];
+                foreach ($variants as $variant) {
+                    $attributes = collect($variant->attributes ?? []);
+                    if ($attributes->has('مقدار') && $attributes->has('واحد')) {
+                        $attributes->put('اندازه', trim($attributes->get('مقدار').' '.$attributes->get('واحد')));
+                        $attributes->forget(['مقدار', 'واحد']);
+                    }
+                    if ($attributes->isEmpty()) {
+                        $attributes->put('نوع', $variant->name);
+                    }
+                    $normalized = [];
+                    foreach ($attributes as $key => $value) {
+                        if (is_scalar($value) && trim((string) $value) !== '') {
+                            $normalized[(string) $key] = trim((string) $value);
+                            $variantGroups[(string) $key][trim((string) $value)] = true;
+                        }
+                    }
+                    $variantPickerData[] = [
+                        'id' => $variant->id,
+                        'attributes' => $normalized,
+                        'price' => $variant->price,
+                        'compare' => $variant->compare_price,
+                        'stock' => (int) $variant->available_stock,
+                        'name' => $variant->name,
+                    ];
+                }
+                $variantGroups = collect($variantGroups)->map(fn ($values) => array_keys($values))->all();
+                $colorMap = [
+                    'مشکی' => '#202020', 'سیاه' => '#202020', 'سفید' => '#ffffff',
+                    'قرمز' => '#c62828', 'زرشکی' => '#800020', 'صورتی' => '#e88ca8',
+                    'گلبهی' => '#e9a18d', 'نارنجی' => '#ed8b23', 'زرد' => '#f2cf45',
+                    'طلایی' => '#c9a84c', 'نقره‌ای' => '#c0c0c0', 'نقره ای' => '#c0c0c0',
+                    'قهوه‌ای' => '#795548', 'قهوه ای' => '#795548', 'بژ' => '#d8c3a5',
+                    'کرم' => '#eadcc8', 'بنفش' => '#8054a1', 'یاسی' => '#b9a0d1',
+                    'آبی' => '#2876b9', 'سرمه‌ای' => '#172b4d', 'سرمه ای' => '#172b4d',
+                    'سبز' => '#43845b', 'زیتونی' => '#777744', 'شفاف' => '#e8ecec',
+                ];
+            @endphp
+            <div class="variant-picker" id="product-variant-picker"
+                 data-variants='@json($variantPickerData, JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP|JSON_HEX_TAG)'>
+                @foreach($variantGroups as $groupName => $values)
+                    <fieldset class="variant-option-group" data-variant-group="{{ $groupName }}">
+                        <legend>{{ $groupName }}:</legend>
+                        <div class="variant-option-list">
+                            @foreach($values as $value)
+                                @php
+                                    $isColor = mb_stripos($groupName, 'رنگ') !== false;
+                                    $swatchColor = $isColor ? ($colorMap[$value] ?? null) : null;
+                                @endphp
+                                <button type="button"
+                                        class="variant-choice {{ $swatchColor ? 'variant-choice-swatch' : '' }}"
+                                        data-variant-value="{{ $value }}"
+                                        @if($swatchColor) style="--variant-swatch: {{ $swatchColor }}" @endif
+                                        aria-pressed="false"
+                                        title="{{ $value }}">
+                                    @if($swatchColor)
+                                        <span class="variant-swatch-dot" aria-hidden="true"></span>
+                                        <span class="variant-choice-text">{{ $value }}</span>
+                                    @else
+                                        {{ $value }}
+                                    @endif
+                                </button>
+                            @endforeach
+                        </div>
+                    </fieldset>
+                @endforeach
+            </div>
+            <input type="hidden" name="variant_id" id="product-variant-id" form="variant-cart-form" value="">
         @endif
         <div class="product-detail-price" id="product-detail-price">
             @if(!$variants->isNotEmpty())
@@ -86,7 +146,8 @@
         <p class="cart-feedback" id="product-cart-feedback" role="status" aria-live="polite" hidden></p>
         <script nonce="{{ request()->attributes->get('csp_nonce') }}">
         document.addEventListener('DOMContentLoaded',function(){
-            const select=document.getElementById('product-variant-select');
+            const picker=document.getElementById('product-variant-picker');
+            const variantInput=document.getElementById('product-variant-id');
             const form=document.getElementById('variant-cart-form');
             const addButton=document.getElementById('product-add-button');
             const buyButton=document.getElementById('product-buy-button');
@@ -95,32 +156,67 @@
             const contactLink=document.getElementById('product-contact-link');
             const priceBox=document.getElementById('product-detail-price');
             const stockNote=document.getElementById('product-stock-note');
+            const variants=picker?JSON.parse(picker.dataset.variants||'[]'):[];
+            const groups=picker?[...picker.querySelectorAll('[data-variant-group]')]:[];
+            const selections={};
 
-            function refresh(){
-                if(!select)return;
-                const option=select.options[select.selectedIndex];
-                const chosen=!!option.value;
-                const price=option.dataset.price;
-                const stock=parseInt(option.dataset.stock||'0',10);
-                const compare=option.dataset.compare;
-                const canBuy=chosen&&price!==''&&stock>0;
-                priceBox.innerHTML=!chosen?'<strong class="detail-price">انتخاب تنوع</strong>':(price===''?'<strong class="detail-price">تماس بگیرید</strong>':(compare&&Number(compare)>Number(price)?'<del>'+Number(compare).toLocaleString('fa-IR')+' تومان</del> <strong class="detail-price">'+Number(price).toLocaleString('fa-IR')+' تومان</strong>':'<strong class="detail-price">'+Number(price).toLocaleString('fa-IR')+' تومان</strong>'));
-                stockNote.textContent=!chosen?'برای مشاهده قیمت و موجودی، تنوع را انتخاب کنید.':(stock>0?'موجودی: '+stock.toLocaleString('fa-IR')+' عدد':'این تنوع ناموجود است.');
-                quantity.max=String(Math.max(1,Math.min(20,stock)));
-                if(Number(quantity.value)>Number(quantity.max))quantity.value=quantity.max;
-                addButton.disabled=!canBuy;
-                buyButton.disabled=!canBuy;
-                if(contactLink)contactLink.hidden=!(chosen&&price==='');
+            function matches(variant,exceptGroup=null){
+                return groups.every(group=>{
+                    const key=group.dataset.variantGroup;
+                    return key===exceptGroup||!selections[key]||variant.attributes[key]===selections[key];
+                });
             }
-            if(select){select.addEventListener('change',refresh);refresh();}
+            function refresh(){
+                if(!picker)return;
+                groups.forEach(group=>{
+                    const key=group.dataset.variantGroup;
+                    group.querySelectorAll('.variant-choice').forEach(button=>{
+                        const value=button.dataset.variantValue;
+                        const possible=variants.some(variant=>variant.stock>0&&variant.attributes[key]===value&&matches(variant,key));
+                        button.disabled=!possible;
+                        button.classList.toggle('is-selected',selections[key]===value);
+                        button.setAttribute('aria-pressed',selections[key]===value?'true':'false');
+                    });
+                });
+                const complete=groups.every(group=>!!selections[group.dataset.variantGroup]);
+                const selected=complete?variants.find(variant=>matches(variant)):null;
+                if(variantInput)variantInput.value=selected?selected.id:'';
+                const chosen=!!selected;
+                const price=selected?selected.price:null;
+                const stock=selected?Number(selected.stock||0):0;
+                const compare=selected?selected.compare:null;
+                const canBuy=chosen&&price!==null&&stock>0;
+                priceBox.innerHTML=!chosen?'<strong class="detail-price">انتخاب گزینه‌ها</strong>':(price===null?'<strong class="detail-price">تماس بگیرید</strong>':(compare&&Number(compare)>Number(price)?'<del>'+Number(compare).toLocaleString('fa-IR')+' تومان</del> <strong class="detail-price">'+Number(price).toLocaleString('fa-IR')+' تومان</strong>':'<strong class="detail-price">'+Number(price).toLocaleString('fa-IR')+' تومان</strong>'));
+                stockNote.textContent=!chosen?'ابتدا گزینه‌های موردنظر را انتخاب کنید.':(stock>0?'موجودی: '+stock.toLocaleString('fa-IR')+' عدد':'این ترکیب ناموجود است.');
+                if(quantity){quantity.max=String(Math.max(1,Math.min(20,stock)));if(Number(quantity.value)>Number(quantity.max))quantity.value=quantity.max;}
+                if(addButton)addButton.disabled=!canBuy;
+                if(buyButton)buyButton.disabled=!canBuy;
+                if(contactLink)contactLink.hidden=!(chosen&&price===null);
+            }
+            if(picker){
+                groups.forEach(group=>group.querySelectorAll('.variant-choice').forEach(button=>{
+                    button.addEventListener('click',function(){
+                        const key=group.dataset.variantGroup;
+                        const value=button.dataset.variantValue;
+                        if(selections[key]===value)delete selections[key];else selections[key]=value;
+                        // Keep only selections that still have at least one matching variant.
+                        groups.forEach(other=>{
+                            const otherKey=other.dataset.variantGroup;
+                            if(selections[otherKey]&&!variants.some(variant=>variant.attributes[otherKey]===selections[otherKey]&&matches(variant)))delete selections[otherKey];
+                        });
+                        refresh();
+                    });
+                }));
+                refresh();
+            }
 
             if(form&&addButton){
                 form.addEventListener('submit',async function(event){
                     if(event.submitter&&event.submitter.value==='buy_now')return;
                     event.preventDefault();
+                    if(!variantInput||!variantInput.value){feedback.hidden=false;feedback.textContent='لطفاً ابتدا گزینه‌های محصول را انتخاب کنید.';return;}
                     const data=new FormData(form);data.set('intent','add');
-                    addButton.disabled=true;
-                    if(buyButton)buyButton.disabled=true;
+                    addButton.disabled=true;if(buyButton)buyButton.disabled=true;
                     feedback.hidden=false;feedback.textContent='در حال افزودن محصول به سبد خرید…';
                     try{
                         const response=await fetch(form.action,{method:'POST',headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'},body:data,credentials:'same-origin'});
@@ -130,7 +226,7 @@
                         const cartCount=document.querySelector('.taha-cart span');
                         if(cartCount)cartCount.textContent=Number(result.cart_count).toLocaleString('fa-IR');
                     }catch(error){feedback.textContent=error.message||'خطا در ارتباط با فروشگاه. دوباره تلاش کن.';}
-                    finally{if(select)refresh();else addButton.disabled=false;if(buyButton&&!select)buyButton.disabled=false;}
+                    finally{refresh();}
                 });
             }
         });
