@@ -1,6 +1,10 @@
 <?php
 namespace Tests\Feature;
 use App\Models\Coupon;
+use App\Models\DeliveryOption;
+use App\Models\IntegrationSetting;
+use App\Models\Order;
+use App\Services\ZarinpalService;
 use App\Models\Product;
 use App\Models\StoreSetting;
 use App\Models\User;
@@ -20,7 +24,8 @@ class CouponAndDeliveryTest extends TestCase {
    ->post(route('coupon.apply'),['code'=>'welcome20'])
    ->assertRedirect(route('checkout.index'))
    ->assertSessionHas('coupon_code','WELCOME20');
-  $pickup=DeliveryOption::where('type','pickup')->firstOrFail();\n  $this->get(route('checkout.index',['delivery_option_id'=>$pickup->id]))
+  $pickup=DeliveryOption::where('type','pickup')->firstOrFail();
+  $this->get(route('checkout.index',['delivery_option_id'=>$pickup->id]))
    ->assertOk()->assertSee('تحویل حضوری از فروشگاه')
    ->assertSee('WELCOME20')->assertSee('30,000')
    ->assertSee('تهران، خیابان تست');
