@@ -12,15 +12,17 @@
 <input type="hidden" name="variants_present" value="1">
 <div id="variant-rows">
 @php
-$variantRows = old('variants', $product->exists ? $product->variants->map(fn($v) => ['id'=>$v->id,'name'=>$v->name,'attributes_text'=>collect($v->attributes ?? [])->except(['مقدار','واحد'])->map(fn($value,$key)=>$key.': '.$value)->implode('، '),'measurement_value'=>$v->attributes['مقدار']??'','measurement_unit'=>$v->attributes['واحد']??'','sku'=>$v->sku,'price'=>$v->price,'compare_price'=>$v->compare_price,'stock'=>$v->stock,'is_active'=>$v->is_active])->all() : []);
+$variantRows = old('variants', $product->exists ? $product->variants->map(fn($v) => ['id'=>$v->id,'name'=>$v->name,'color'=>$v->attributes['رنگ']??'','attributes_text'=>collect($v->attributes ?? [])->except(['رنگ','مقدار','واحد'])->map(fn($value,$key)=>$key.': '.$value)->implode('، '),'measurement_value'=>$v->attributes['مقدار']??'','measurement_unit'=>$v->attributes['واحد']??'','sku'=>$v->sku,'price'=>$v->price,'compare_price'=>$v->compare_price,'stock'=>$v->stock,'is_active'=>$v->is_active])->all() : []);
 @endphp
 @foreach($variantRows as $i=>$variant)
 <div class="variant-row">
 <input type="hidden" name="variants[{{ $i }}][id]" value="{{ $variant['id'] ?? '' }}">
 <label>عنوان تنوع<input name="variants[{{ $i }}][name]" value="{{ $variant['name'] ?? '' }}" required placeholder="مثلاً ۱۰۰ میلی‌لیتر"></label>
-<label>ویژگی‌ها<input name="variants[{{ $i }}][attributes_text]" value="{{ $variant['attributes_text'] ?? '' }}" placeholder="رنگ: مشکی، نوع پوست: خشک"></label>
-<label>مقدار (اختیاری)<input type="number" min="0.001" step="0.001" name="variants[{{ $i }}][measurement_value]" value="{{ $variant['measurement_value'] ?? '' }}" placeholder="مثلاً ۱۰۰"></label>
-<label>واحد اندازه‌گیری<select name="variants[{{ $i }}][measurement_unit]"><option value="">بدون واحد</option><option value="ml" @selected(($variant['measurement_unit'] ?? '')==='ml')>میلی‌لیتر</option><option value="g" @selected(($variant['measurement_unit'] ?? '')==='g')>گرم</option><option value="mg" @selected(($variant['measurement_unit'] ?? '')==='mg')>میلی‌گرم</option></select></label>
+<label>رنگ محصول<input data-variant-color value="{{ $variant['color'] ?? '' }}" placeholder="مثلاً مشکی، نچرال، رزگلد"></label>
+<label>حجم / مقدار<input type="number" min="0.001" step="0.001" name="variants[{{ $i }}][measurement_value]" value="{{ $variant['measurement_value'] ?? '' }}" placeholder="مثلاً ۱۰۰"></label>
+<label>واحد حجم / مقدار<select name="variants[{{ $i }}][measurement_unit]"><option value="">بدون واحد</option><option value="ml" @selected(($variant['measurement_unit'] ?? '')==='ml')>میلی‌لیتر</option><option value="g" @selected(($variant['measurement_unit'] ?? '')==='g')>گرم</option><option value="mg" @selected(($variant['measurement_unit'] ?? '')==='mg')>میلی‌گرم</option></select></label>
+<label>سایر ویژگی‌ها (اختیاری)<input data-variant-extra value="{{ $variant['attributes_text'] ?? '' }}" placeholder="مثلاً نوع پوست: خشک"></label>
+<input type="hidden" data-variant-attributes name="variants[{{ $i }}][attributes_text]" value="">
 <label>SKU<input name="variants[{{ $i }}][sku]" value="{{ $variant['sku'] ?? '' }}"></label>
 <label>قیمت فروش<input type="number" min="0" name="variants[{{ $i }}][price]" value="{{ $variant['price'] ?? '' }}" placeholder="خالی = تماس بگیرید"></label>
 <label>قیمت قبل از تخفیف<input type="number" min="0" name="variants[{{ $i }}][compare_price]" value="{{ $variant['compare_price'] ?? '' }}"></label>
@@ -34,9 +36,11 @@ $variantRows = old('variants', $product->exists ? $product->variants->map(fn($v)
 <template id="variant-template"><div class="variant-row">
 <input type="hidden" name="variants[__INDEX__][id]" value="">
 <label>عنوان تنوع<input name="variants[__INDEX__][name]" required placeholder="مثلاً ۱۰۰ میلی‌لیتر"></label>
-<label>ویژگی‌ها<input name="variants[__INDEX__][attributes_text]" placeholder="رنگ: مشکی، نوع پوست: خشک"></label>
-<label>مقدار (اختیاری)<input type="number" min="0.001" step="0.001" name="variants[__INDEX__][measurement_value]" placeholder="مثلاً ۱۰۰"></label>
-<label>واحد اندازه‌گیری<select name="variants[__INDEX__][measurement_unit]"><option value="">بدون واحد</option><option value="ml">میلی‌لیتر</option><option value="g">گرم</option><option value="mg">میلی‌گرم</option></select></label>
+<label>رنگ محصول<input data-variant-color placeholder="مثلاً مشکی، نچرال، رزگلد"></label>
+<label>حجم / مقدار<input type="number" min="0.001" step="0.001" name="variants[__INDEX__][measurement_value]" placeholder="مثلاً ۱۰۰"></label>
+<label>واحد حجم / مقدار<select name="variants[__INDEX__][measurement_unit]"><option value="">بدون واحد</option><option value="ml">میلی‌لیتر</option><option value="g">گرم</option><option value="mg">میلی‌گرم</option></select></label>
+<label>سایر ویژگی‌ها (اختیاری)<input data-variant-extra placeholder="مثلاً نوع پوست: خشک"></label>
+<input type="hidden" data-variant-attributes name="variants[__INDEX__][attributes_text]" value="">
 <label>SKU<input name="variants[__INDEX__][sku]"></label>
 <label>قیمت فروش<input type="number" min="0" name="variants[__INDEX__][price]" placeholder="خالی = تماس بگیرید"></label>
 <label>قیمت قبل از تخفیف<input type="number" min="0" name="variants[__INDEX__][compare_price]"></label>
@@ -52,6 +56,15 @@ document.addEventListener('DOMContentLoaded',function(){
  let nextIndex={{ count($variantRows) }};
  add.addEventListener('click',function(){const html=tpl.innerHTML.replaceAll('__INDEX__',String(nextIndex++));wrap.insertAdjacentHTML('beforeend',html);});
  wrap.addEventListener('click',function(event){if(event.target.closest('.remove-variant'))event.target.closest('.variant-row').remove();});
+ const form=wrap.closest('form');
+ if(form)form.addEventListener('submit',function(){
+   wrap.querySelectorAll('.variant-row').forEach(function(row){
+     const color=row.querySelector('[data-variant-color]')?.value.trim()||'';
+     const extra=row.querySelector('[data-variant-extra]')?.value.trim()||'';
+     const hidden=row.querySelector('[data-variant-attributes]');
+     if(hidden)hidden.value=[color?'رنگ: '+color:'',extra].filter(Boolean).join('، ');
+   });
+ });
 });
 </script>
 <label>توضیح کوتاه<textarea name="short_description" rows="2">{{ old('short_description',$product->short_description) }}</textarea></label><label>توضیحات کامل<textarea name="description" rows="5">{{ old('description',$product->description) }}</textarea></label>
