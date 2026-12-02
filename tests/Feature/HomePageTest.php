@@ -982,6 +982,12 @@ class HomePageTest extends TestCase
             'payment_authority' => null,
         ]);
         $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 4]);
+        $this->assertFalse(\Illuminate\Support\Facades\DB::table('stock_reservations')
+            ->where('order_id', $order->id)
+            ->whereNull('released_at')
+            ->whereNull('consumed_at')
+            ->where('expires_at', '>', now())
+            ->exists());
     }
 
 
