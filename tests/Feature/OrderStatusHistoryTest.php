@@ -45,7 +45,7 @@ class OrderStatusHistoryTest extends TestCase
         $order = $this->order('CS-HISTORY-ADMIN-01');
 
         $this->actingAsAdmin($admin)->patch(route('admin.orders.update', $order), [
-            'status' => 'shipped',
+            'status' => 'handed_to_shipping',
             'shipping_carrier' => 'پست',
             'tracking_code' => 'HISTORY-TRACK-01',
         ])->assertSessionHasNoErrors();
