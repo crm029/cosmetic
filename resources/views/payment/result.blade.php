@@ -58,7 +58,7 @@
             @endif
         </div>
 
-        @if($receiptUrl)
+        @if($receiptUrl && in_array($resultStatus, ['success', 'warning', 'refunded'], true))
             <div class="payment-result-redirect" role="status" aria-live="polite">
                 <span class="payment-result-spinner" aria-hidden="true"></span>
                 <span>در حال انتقال به فاکتور سفارش تا <strong id="payment-redirect-countdown">۵</strong> ثانیه دیگر</span>
