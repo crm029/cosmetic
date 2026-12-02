@@ -36,6 +36,7 @@
     <div class="detail-copy">
         <span class="eyebrow">{{ $product->category?->name ?? 'THE BEAUTY EDIT' }}</span>
         <h1>{{ $product->name }}</h1>
+        @if($product->brand)<p class="product-brand">برند: {{ $product->brand }}</p>@endif
         <p>{{ $product->short_description }}</p>
         <div class="product-detail-price">
             @if($product->compare_price && $product->compare_price > $product->price)
