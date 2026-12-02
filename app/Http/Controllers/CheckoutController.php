@@ -14,7 +14,9 @@ use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\URL;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 use RuntimeException;
 class CheckoutController extends Controller {
  private function parseCartKey(string|int $key): array { $parts=explode(':',(string)$key,2);return [(int)$parts[0],isset($parts[1])?(int)$parts[1]:0]; }
@@ -22,6 +24,22 @@ class CheckoutController extends Controller {
   $query=DB::table('stock_reservations')->where('product_id',$productId)->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now());
   $variantId?$query->where('product_variant_id',$variantId):$query->whereNull('product_variant_id');
   return (int)$query->sum('quantity');
+ }
+ private function paymentFailure(Order $order,string $message): Response {
+  $order=$order->fresh();
+  return response()->view('payment.result',[
+   'order'=>$order,
+   'resultStatus'=>'error',
+   'resultMessage'=>$message,
+   'referenceId'=>null,
+   'receiptUrl'=>URL::temporarySignedRoute('orders.receipt',now()->addDay(),['order'=>$order->order_number]),
+   'retryUrl'=>URL::temporarySignedRoute('orders.guest-retry',now()->addDay(),['order'=>$order->order_number]),
+   'seoTitle'=>'نتیجه پرداخت | طاها کازمتیک',
+   'seoDescription'=>'مشاهده نتیجه پرداخت و تلاش مجدد برای سفارش در طاها کازمتیک.',
+   'noIndex'=>true,
+   'canonicalUrl'=>route('checkout.index'),
+   'socialImage'=>null,
+  ]);
  }
  public function index(Request $request): View|RedirectResponse {
   $cart=$request->session()->get('cart',[]);if(empty($cart))return redirect()->route('cart.index');
@@ -53,7 +71,7 @@ class CheckoutController extends Controller {
   $discount=$coupon&&$coupon->isAvailable()?$coupon->discountFor($subtotal):0;$total=max(0,$subtotal+$shipping-$discount);
   return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','settings','deliveryOptions','selectedDeliveryOption'));
  }
- public function store(Request $request,ZarinpalService $gateway,StockReservationService $reservations): RedirectResponse {
+ public function store(Request $request,ZarinpalService $gateway,StockReservationService $reservations): Response {
   $data=$request->validate(['customer_name'=>['required','string','max:120'],'mobile'=>['required','regex:/^09[0-9]{9}$/'],'email'=>['nullable','email','max:190'],'delivery_option_id'=>['required','integer','exists:delivery_options,id'],'notes'=>['nullable','string','max:1000']]);
   $deliveryOption=DeliveryOption::whereKey($data['delivery_option_id'])->where('is_active',true)->first();
   if(!$deliveryOption)return redirect()->route('checkout.index')->withErrors(['delivery_option_id'=>'روش دریافت انتخاب‌شده دیگر فعال نیست؛ لطفاً روش دیگری انتخاب کنید.'])->withInput();
@@ -102,14 +120,14 @@ class CheckoutController extends Controller {
    return redirect()->away($paymentUrl);
   } catch(RuntimeException $e){
    if($order&&!$order->fresh()->payment_authority)DB::transaction(fn()=>$reservations->releaseForOrder($order->fresh()));
-   $suffix=$order?' شماره سفارش: '.$order->order_number:'';
-   return redirect()->route('checkout.index')->withErrors(['checkout'=>$e->getMessage().$suffix]);
+   if($order)return $this->paymentFailure($order,$e->getMessage());
+   return redirect()->route('checkout.index')->withErrors(['checkout'=>$e->getMessage()]);
   }
   catch(\Throwable $e){
    report($e);
    if($order&&!$order->fresh()->payment_authority)DB::transaction(fn()=>$reservations->releaseForOrder($order->fresh()));
-   $suffix=$order?' شماره سفارش شما '.$order->order_number.' است؛ برای پرداخت مجدد از صفحه پیگیری سفارش استفاده کنید.':'';
-   return redirect()->route('checkout.index')->withErrors(['checkout'=>'ارتباط با درگاه یا ثبت سفارش با خطا روبه‌رو شد. لطفاً دوباره تلاش کنید.'.$suffix]);
+   if($order)return $this->paymentFailure($order,'ارتباط با درگاه یا ساخت لینک پرداخت ناموفق بود. می‌توانید از همین صفحه دوباره تلاش کنید.');
+   return redirect()->route('checkout.index')->withErrors(['checkout'=>'ارتباط با درگاه یا ثبت سفارش با خطا روبه‌رو شد. لطفاً دوباره تلاش کنید.']);
   }
  }
 }
