@@ -11,12 +11,12 @@
             @endif
         </div>
 
-        <span class="eyebrow">PAYMENT RESULT</span>
+        <span class="eyebrow">TAHA COSMETIC · PAYMENT</span>
 
         <h1>
-            @if($resultStatus === 'success') پرداخت موفق
+            @if($resultStatus === 'success') پرداخت با موفقیت انجام شد
             @elseif($resultStatus === 'cancelled') پرداخت لغو شد
-            @elseif($resultStatus === 'refunded') سفارش بازپرداخت شده
+            @elseif($resultStatus === 'refunded') بازپرداخت سفارش ثبت شده
             @elseif($resultStatus === 'warning') پرداخت نیازمند پیگیری
             @else نتیجه پرداخت
             @endif
@@ -35,11 +35,34 @@
         @endif
 
         <div class="payment-result-actions">
-            <a class="button button-dark" href="{{ route('shop') }}">بازگشت به فروشگاه <span>←</span></a>
-            <a class="payment-result-secondary" href="{{ route('orders.track') }}">پیگیری سفارش</a>
+            @if($receiptUrl)
+                <a class="button button-dark" href="{{ $receiptUrl }}">مشاهده فاکتور و جزئیات سفارش <span>←</span></a>
+            @else
+                <a class="button button-dark" href="{{ route('shop') }}">بازگشت به فروشگاه <span>←</span></a>
+            @endif
         </div>
 
-        <small class="payment-result-support">در صورت وجود مغایرت در وضعیت پرداخت، شماره سفارش را برای پشتیبانی نگه دارید.</small>
+        @if($receiptUrl)
+            <div class="payment-result-redirect" role="status" aria-live="polite">
+                <span class="payment-result-spinner" aria-hidden="true"></span>
+                <span>در حال انتقال به فاکتور سفارش تا <strong id="payment-redirect-countdown">۵</strong> ثانیه دیگر</span>
+            </div>
+            <script nonce="{{ request()->attributes->get('csp_nonce') }}">
+                (() => {
+                    const target = @json($receiptUrl);
+                    let remaining = 5;
+                    const counter = document.getElementById('payment-redirect-countdown');
+                    const timer = window.setInterval(() => {
+                        remaining -= 1;
+                        if (counter) counter.textContent = new Intl.NumberFormat('fa-IR').format(Math.max(remaining, 0));
+                        if (remaining <= 0) window.clearInterval(timer);
+                    }, 1000);
+                    window.setTimeout(() => window.location.replace(target), 5000);
+                })();
+            </script>
+        @endif
+
+        <small class="payment-result-support">در صورت وجود مغایرت در وضعیت پرداخت، شماره سفارش را برای پیگیری نزد خود نگه دارید.</small>
     </div>
 </section>
 @endsection
