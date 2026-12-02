@@ -43,7 +43,7 @@ class CheckoutController extends Controller {
   if($removedUnavailable)return redirect()->route('cart.index')->withErrors(['cart'=>'محصول یا تنوع ناموجود از سبد خرید حذف شد. لطفاً سبد را بررسی کنید.']);
   if(empty($validCart))return redirect()->route('cart.index')->withErrors(['cart'=>'سبد خرید خالی است یا محصولات آن دیگر در دسترس نیستند.']);
   $settings=StoreSetting::current();$fee=$settings->shipping_fee_toman;$threshold=$settings->free_shipping_threshold_toman;
-  $shippingMethod=$request->query('shipping_method','post')==='pickup'?'pickup':'post';
+  $requestedShippingMethod=$request->query('shipping_method',$request->session()->getOldInput('shipping_method','post'));$shippingMethod=$requestedShippingMethod==='pickup'?'pickup':'post';
   $shipping=$shippingMethod==='pickup'?0:(($threshold>0&&$subtotal>=$threshold)?0:$fee);
   $coupon=\App\Models\Coupon::where('code',$request->session()->get('coupon_code'))->first();
   $discount=$coupon&&$coupon->isAvailable()?$coupon->discountFor($subtotal):0;$total=max(0,$subtotal+$shipping-$discount);
