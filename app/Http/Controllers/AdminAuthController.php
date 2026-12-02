@@ -8,8 +8,16 @@ class AdminAuthController extends Controller {
  public function login(Request $request) {
   $data=$request->validate(['mobile'=>['required','regex:/^09[0-9]{9}$/'],'password'=>['required','string','max:200'],'remember'=>['sometimes','boolean']]);
   if(!Auth::attempt(['mobile'=>$data['mobile'],'password'=>$data['password'],'is_admin'=>true],$request->boolean('remember'))){
+   Log::channel('security')->warning('admin_login_failed',[
+    'ip'=>$request->ip(),
+    'mobile_suffix'=>substr($data['mobile'],-3),
+   ]);
    return back()->withErrors(['mobile'=>'اطلاعات ورود صحیح نیست.'])->onlyInput('mobile');
   }
+  Log::channel('security')->info('admin_login_succeeded',[
+   'user_id'=>Auth::id(),
+   'ip'=>$request->ip(),
+  ]);
   $request->session()->regenerate();$request->session()->forget('admin_mfa_verified');
   return redirect()->route(Auth::user()->totp_enabled_at?'admin.mfa.verify':'admin.mfa.setup');
  }
