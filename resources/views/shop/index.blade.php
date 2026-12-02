@@ -100,28 +100,8 @@
             <div class="active-filter-note">فیلترهای انتخاب‌شده روی نتایج اعمال شده‌اند. <a href="{{ route('shop') }}">نمایش همه محصولات</a></div>
         @endif
 
-        <div class="product-grid">
-            @forelse($products as $product)
-                <a class="product-card" href="{{ route('products.show',$product) }}">
-                    <div class="product-image">
-                        @if($product->image)
-                            <img src="{{ asset('storage/'.$product->image) }}" alt="{{ $product->image_alt ?: $product->name }}" loading="lazy">
-                        @else
-                            <div class="product-placeholder"><span></span></div>
-                        @endif
-                    </div>
-                    <div class="product-meta"><span>{{ $product->brand ?: ($product->category?->name ?? 'زیبایی') }}</span><span>{{ $product->category?->name }}</span></div>
-                    <h3>{{ $product->name }}</h3>
-                    @include('components.product-price',['product'=>$product])
-                </a>
-            @empty
-                <div class="catalog-empty">
-                    <span>✧</span>
-                    <h3>محصولی با این مشخصات پیدا نشد</h3>
-                    <p>فیلترها را تغییر بده یا همه محصولات را ببین.</p>
-                    <a href="{{ route('shop') }}">نمایش همه محصولات</a>
-                </div>
-            @endforelse
+        <div class="product-grid" id="catalog-product-grid">
+            @include('shop.partials.product-grid',['products'=>$products])
         </div>
         <div class="pagination-wrap">{{ $products->links() }}</div>
     </div>
@@ -144,21 +124,33 @@ document.addEventListener('DOMContentLoaded',function(){
     const panel=document.getElementById('catalog-search-suggestions');
     if(!input||!panel)return;
     let timer=null,controller=null,lastQuery='';
+    const originalGrid=document.getElementById('catalog-product-grid').innerHTML;
+    const originalCount=document.querySelector('.catalog-results-meta>span').textContent;
+    const grid=document.getElementById('catalog-product-grid');
+    const countLabel=document.querySelector('.catalog-results-meta>span');
+    const pagination=document.querySelector('.pagination-wrap');
     const close=()=>{panel.hidden=true;panel.replaceChildren();};
     const money=value=>Number(value).toLocaleString('fa-IR')+' تومان';
     input.addEventListener('input',function(){
         const query=input.value.trim();
         clearTimeout(timer);
-        if(query.length<1){close();return;}
+        if(controller)controller.abort();
+        if(query.length===0){
+            close();grid.innerHTML=originalGrid;countLabel.textContent=originalCount;
+            if(pagination)pagination.hidden=false;
+            return;
+        }
+        if(pagination)pagination.hidden=true;
         timer=setTimeout(async()=>{
-            if(controller)controller.abort();
             controller=new AbortController();
             lastQuery=query;
             try{
                 const response=await fetch(input.dataset.liveSearch+'?q='+encodeURIComponent(query),{headers:{'Accept':'application/json'},signal:controller.signal});
-                if(!response.ok)throw new Error('search failed');
+                if(!response.ok)throw new Error('جست‌وجو انجام نشد.');
                 const payload=await response.json();
                 if(input.value.trim()!==lastQuery)return;
+                grid.innerHTML=payload.html;
+                countLabel.textContent=Number(payload.count).toLocaleString('fa-IR')+' محصول';
                 panel.replaceChildren();
                 if(!payload.results.length){
                     const empty=document.createElement('div');empty.className='catalog-suggestion-empty';empty.textContent='محصولی با این عبارت پیدا نشد.';panel.append(empty);
@@ -174,7 +166,7 @@ document.addEventListener('DOMContentLoaded',function(){
                     });
                 }
                 panel.hidden=false;
-            }catch(error){if(error.name!=='AbortError')close();}
+            }catch(error){if(error.name!=='AbortError'){close();}}
         },100);
     });
     input.addEventListener('keydown',event=>{if(event.key==='Escape')close();});
