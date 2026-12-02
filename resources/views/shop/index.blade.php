@@ -14,7 +14,6 @@
     <aside class="shop-sidebar">
         <form class="shop-filter-form" method="GET" action="{{ route('shop') }}" id="shop-filter-form">
             @if(request('q'))<input type="hidden" name="q" value="{{ request('q') }}">@endif
-            @if(request('sort'))<input type="hidden" name="sort" value="{{ request('sort') }}">@endif
 
             <div class="filter-heading">
                 <div><span class="eyebrow">REFINE YOUR ROUTINE</span><h2>فیلتر محصولات</h2></div>
@@ -138,7 +137,7 @@
 </style>
 @endpush
 
-@push('scripts')
+@push('head')
 <script nonce="{{ request()->attributes->get('csp_nonce') }}">
 document.addEventListener('DOMContentLoaded',function(){
     const input=document.querySelector('[data-live-search]');
