@@ -60,48 +60,79 @@
         </div>
         <p class="stock-note" id="product-stock-note">{{ $variants->isNotEmpty() ? 'برای مشاهده قیمت و موجودی، تنوع را انتخاب کنید.' : ($availableStock > 0 ? 'موجود در فروشگاه' : 'در حال حاضر ناموجود یا رزروشده') }}</p>
         @if($variants->isNotEmpty())
-            <form method="POST" action="{{ route('cart.add',$product) }}" class="add-cart-form" id="variant-cart-form">
+            <form method="POST" action="{{ route('cart.add',$product) }}" class="add-cart-form product-purchase-form" id="variant-cart-form">
                 @csrf
                 <label>تعداد<input type="number" name="quantity" id="product-quantity" min="1" max="20" value="1"></label>
-                <button class="button button-dark" type="submit" id="product-add-button" disabled>ابتدا تنوع را انتخاب کنید</button>
+                <div class="purchase-actions">
+                    <button class="button button-dark" type="submit" name="intent" value="add" id="product-add-button" disabled>افزودن به سبد خرید</button>
+                    <button class="button button-outline" type="submit" name="intent" value="buy_now" id="product-buy-button" disabled>خرید آنلاین ←</button>
+                </div>
             </form>
             <a class="button button-outline" id="product-contact-link" href="{{ route('contact.index') }}" hidden>استعلام قیمت و خرید</a>
         @elseif($product->price !== null && $availableStock > 0)
-            <form method="POST" action="{{ route('cart.add',$product) }}" class="add-cart-form" id="variant-cart-form">
+            <form method="POST" action="{{ route('cart.add',$product) }}" class="add-cart-form product-purchase-form" id="variant-cart-form">
                 @csrf
                 <label>تعداد<input type="number" name="quantity" min="1" max="{{ min(20,$availableStock) }}" value="1"></label>
-                <button class="button button-dark" type="submit">افزودن به سبد خرید <span>←</span></button>
+                <div class="purchase-actions">
+                    <button class="button button-dark" type="submit" name="intent" value="add" id="product-add-button">افزودن به سبد خرید</button>
+                    <button class="button button-outline" type="submit" name="intent" value="buy_now" id="product-buy-button">خرید آنلاین ←</button>
+                </div>
             </form>
         @elseif($product->price !== null)
             <button class="button button-dark" type="button" disabled>ناموجود</button>
         @else
             <a class="button button-dark" href="{{ route('contact.index') }}">استعلام قیمت و خرید</a>
         @endif
+        <p class="cart-feedback" id="product-cart-feedback" role="status" aria-live="polite" hidden></p>
         <script nonce="{{ request()->attributes->get('csp_nonce') }}">
         document.addEventListener('DOMContentLoaded',function(){
             const select=document.getElementById('product-variant-select');
-            if(!select)return;
+            const form=document.getElementById('variant-cart-form');
+            const addButton=document.getElementById('product-add-button');
+            const buyButton=document.getElementById('product-buy-button');
+            const quantity=document.getElementById('product-quantity');
+            const feedback=document.getElementById('product-cart-feedback');
+            const contactLink=document.getElementById('product-contact-link');
             const priceBox=document.getElementById('product-detail-price');
             const stockNote=document.getElementById('product-stock-note');
-            const button=document.getElementById('product-add-button');
-            const quantity=document.getElementById('product-quantity');
-            const form=document.getElementById('variant-cart-form');
-            const contactLink=document.getElementById('product-contact-link');
+
             function refresh(){
+                if(!select)return;
                 const option=select.options[select.selectedIndex];
                 const chosen=!!option.value;
                 const price=option.dataset.price;
                 const stock=parseInt(option.dataset.stock||'0',10);
                 const compare=option.dataset.compare;
+                const canBuy=chosen&&price!==''&&stock>0;
                 priceBox.innerHTML=!chosen?'<strong class="detail-price">انتخاب تنوع</strong>':(price===''?'<strong class="detail-price">تماس بگیرید</strong>':(compare&&Number(compare)>Number(price)?'<del>'+Number(compare).toLocaleString('fa-IR')+' تومان</del> <strong class="detail-price">'+Number(price).toLocaleString('fa-IR')+' تومان</strong>':'<strong class="detail-price">'+Number(price).toLocaleString('fa-IR')+' تومان</strong>'));
                 stockNote.textContent=!chosen?'برای مشاهده قیمت و موجودی، تنوع را انتخاب کنید.':(stock>0?'موجودی: '+stock.toLocaleString('fa-IR')+' عدد':'این تنوع ناموجود است.');
                 quantity.max=String(Math.max(1,Math.min(20,stock)));
                 if(Number(quantity.value)>Number(quantity.max))quantity.value=quantity.max;
-                button.disabled=!chosen||price===''||stock<1;
+                addButton.disabled=!canBuy;
+                buyButton.disabled=!canBuy;
                 if(contactLink)contactLink.hidden=!(chosen&&price==='');
-                button.textContent=!chosen?'ابتدا تنوع را انتخاب کنید':(price===''?'استعلام قیمت':(stock<1?'ناموجود':'خرید آنلاین ←'));
             }
-            select.addEventListener('change',refresh);refresh();
+            if(select){select.addEventListener('change',refresh);refresh();}
+
+            if(form&&addButton){
+                form.addEventListener('submit',async function(event){
+                    if(event.submitter&&event.submitter.value==='buy_now')return;
+                    event.preventDefault();
+                    const data=new FormData(form);data.set('intent','add');
+                    addButton.disabled=true;
+                    if(buyButton)buyButton.disabled=true;
+                    feedback.hidden=false;feedback.textContent='در حال افزودن محصول به سبد خرید…';
+                    try{
+                        const response=await fetch(form.action,{method:'POST',headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'},body:data,credentials:'same-origin'});
+                        const result=await response.json();
+                        if(!response.ok)throw new Error(result.message||'افزودن محصول انجام نشد.');
+                        feedback.textContent=result.message;
+                        const cartCount=document.querySelector('.taha-cart span');
+                        if(cartCount)cartCount.textContent=Number(result.cart_count).toLocaleString('fa-IR');
+                    }catch(error){feedback.textContent=error.message||'خطا در ارتباط با فروشگاه. دوباره تلاش کن.';}
+                    finally{if(select)refresh();else addButton.disabled=false;if(buyButton&&!select)buyButton.disabled=false;}
+                });
+            }
         });
         </script>
         <div class="detail-description">{!! nl2br(e($product->description)) !!}</div>
