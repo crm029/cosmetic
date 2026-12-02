@@ -674,16 +674,11 @@ html[data-theme="soft-neutral"] .taha-primary,
 html[data-theme="soft-neutral"] .button-dark,
 html[data-theme="blush-lilac"] .taha-cart,
 html[data-theme="blush-lilac"] .taha-primary,
-html[data-theme="blush-lilac"] .button-dark,
-html[data-theme="pomegranate"] .taha-cart,
-html[data-theme="pomegranate"] .taha-primary,
-html[data-theme="pomegranate"] .button-dark{color:#49333A!important}
+html[data-theme="blush-lilac"] .button-dark{color:#49333A!important}
 html[data-theme="soft-neutral"] .taha-primary:hover,
 html[data-theme="soft-neutral"] .button-dark:hover,
 html[data-theme="blush-lilac"] .taha-primary:hover,
-html[data-theme="blush-lilac"] .button-dark:hover,
-html[data-theme="pomegranate"] .taha-primary:hover,
-html[data-theme="pomegranate"] .button-dark:hover{color:#49333A!important}
+html[data-theme="blush-lilac"] .button-dark:hover{color:#49333A!important}
 html[data-theme="soft-neutral"] .taha-brand-mark,
 html[data-theme="blush-lilac"] .taha-brand-mark{color:var(--taha-accent2)}
 html[data-theme="pomegranate"] .taha-brand-mark{color:var(--taha-accent2)}
@@ -698,7 +693,7 @@ body.storefront .taha-palettes button{position:relative;z-index:3;display:inline
 body.storefront .taha-palettes button:focus-visible{outline:2px solid var(--taha-accent2);outline-offset:4px}
 
 
-/* Persian Pomegranate theme: warm cream surfaces with visible pomegranate UI accents.
+/* Persian Pomegranate theme: warm cream base, deep pomegranate controls and gold details.
    Product photography is intentionally left untouched. */
 html[data-theme="pomegranate"] body.storefront .taha-header{
  border-bottom:2px solid color-mix(in srgb,var(--taha-accent) 55%,transparent);
@@ -724,11 +719,23 @@ html[data-theme="pomegranate"] body.storefront .taha-footer-brand>a,
 html[data-theme="pomegranate"] body.storefront .taha-footer-brand>a span{
  color:var(--taha-accent2);
 }
+html[data-theme="pomegranate"] body.storefront .taha-cart,
+html[data-theme="pomegranate"] body.storefront .taha-primary,
+html[data-theme="pomegranate"] body.storefront .button-dark,
 html[data-theme="pomegranate"] body.storefront .taha-product-tag,
 html[data-theme="pomegranate"] body.storefront .taha-stock-tag{
- background:var(--taha-accent);
+ background:var(--taha-accent)!important;
+ color:#fff!important;
+}
+html[data-theme="pomegranate"] body.storefront .taha-cart:hover,
+html[data-theme="pomegranate"] body.storefront .taha-primary:hover,
+html[data-theme="pomegranate"] body.storefront .button-dark:hover{
+ background:#5D1B2E!important;
  color:#fff!important;
 }
 html[data-theme="pomegranate"] body.storefront .text-link{
  border-color:var(--taha-accent);
+}
+html[data-theme="pomegranate"] body.storefront .taha-cart span{
+ color:#fff!important;
 }
