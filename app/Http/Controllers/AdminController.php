@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Product;
 use App\Models\StoreSetting;
+use App\Models\IntegrationSetting;
 use App\Models\StockMovement;
 use App\Services\OrderFulfillmentService;
 use App\Services\ProductVariantManager;
@@ -181,7 +182,7 @@ class AdminController extends Controller {
   if($image)Storage::disk('public')->delete($image);
   return back()->with('success','دسته‌بندی حذف شد.');
  }
- public function settings(): View { return view('admin.settings', ['settings'=>StoreSetting::current()]); }
+ public function settings(): View { return view('admin.settings', ['settings'=>StoreSetting::current(),'integrationSettings'=>IntegrationSetting::current()]); }
  public function updateSettings(Request $request) {
   $data=$request->validate(['store_name'=>['required','string','max:150'],'tagline'=>['nullable','string','max:255'],'shipping_fee_toman'=>['required','integer','min:0','max:100000000'],'free_shipping_threshold_toman'=>['required','integer','min:0','max:100000000'],'support_mobile'=>['nullable','regex:/^09[0-9]{9}$/'],'support_email'=>['nullable','email','max:190'],'address'=>['nullable','string','max:1500'],'ink_color'=>['required','regex:/^#[0-9A-Fa-f]{6}$/'],'accent_color'=>['required','regex:/^#[0-9A-Fa-f]{6}$/'],'logo'=>['nullable','image','mimes:jpg,jpeg,png,webp,avif','max:2048'],'remove_logo'=>['nullable','boolean']]);
   $settings=StoreSetting::current();$oldLogo=$settings->logo_path;$newLogo=null;
@@ -197,6 +198,39 @@ class AdminController extends Controller {
   }
   if(($newLogo||$removeLogo)&&$oldLogo&&$oldLogo!==$newLogo)Storage::disk('public')->delete($oldLogo);
   return back()->with('success','تنظیمات فروشگاه ذخیره شد.');
+ }
+ public function updateIntegrationCredentials(Request $request) {
+  $data=$request->validate([
+   'sms_endpoint'=>['required','url','max:255','regex:/^https:\/\/(www\.)?(0098vip\.com|0098sms\.com)\/sendsmslink\.aspx$/i'],
+   'sms_sender'=>['required','string','max:50'],
+   'sms_username'=>['required','string','max:190'],
+   'sms_password'=>['nullable','string','max:500'],
+   'sms_domain'=>['required','in:0098'],
+   'zarinpal_merchant_id'=>['nullable','uuid'],
+   'zarinpal_environment'=>['required','in:sandbox,production'],
+  ]);
+  $settings=IntegrationSetting::current();
+  $settings->sms_endpoint=$data['sms_endpoint'];
+  $settings->sms_sender=$data['sms_sender'];
+  $settings->sms_username=$data['sms_username'];
+  $settings->sms_domain=$data['sms_domain'];
+  if(filled($data['sms_password']??null))$settings->sms_password=$data['sms_password'];
+  if(filled($data['zarinpal_merchant_id']??null))$settings->zarinpal_merchant_id=$data['zarinpal_merchant_id'];
+  $settings->zarinpal_environment=$data['zarinpal_environment'];
+  $settings->save();
+  return back()->with('success','اطلاعات محرمانه سرویس‌ها با رمزنگاری در دیتابیس ذخیره شد.');
+ }
+ public function updateIntegrationToggles(Request $request) {
+  $data=$request->validate(['sms_enabled'=>['required','boolean'],'zarinpal_enabled'=>['required','boolean']]);
+  $settings=IntegrationSetting::current();
+  if($request->boolean('sms_enabled')&&!$settings->smsReady()) {
+   return back()->withErrors(['sms'=>'برای فعال‌سازی پیامک، آدرس، شماره فرستنده، نام کاربری و رمز معتبر را ابتدا در بخش سوپرادمین ثبت کنید.']);
+  }
+  if($request->boolean('zarinpal_enabled')&&!$settings->zarinpalReady()) {
+   return back()->withErrors(['zarinpal'=>'برای فعال‌سازی زرین‌پال، مرچنت‌آیدی معتبر را ابتدا سوپرادمین ثبت کند.']);
+  }
+  $settings->update($data);
+  return back()->with('success','وضعیت فعال‌سازی سرویس‌ها ذخیره شد.');
  }
  public function messages(Request $request): View {
   $filters=$request->validate(['q'=>['nullable','string','max:120'],'status'=>['nullable','in:all,unread,read']]);
