@@ -20,7 +20,7 @@ class PaymentController extends Controller
             'resultStatus' => $status,
             'resultMessage' => $message,
             'referenceId' => $referenceId,
-            'receiptUrl' => $order ? URL::temporarySignedRoute('orders.receipt', now()->addDays(7), ['order' => $order->order_number]) : null,
+            'receiptUrl' => $order ? URL::temporarySignedRoute('orders.receipt', now()->addDay(), ['order' => $order->order_number]) : null,
             'seoTitle' => 'نتیجه پرداخت | طاها کازمتیک',
             'seoDescription' => 'مشاهده نتیجه پرداخت و وضعیت سفارش در طاها کازمتیک.',
             'noIndex' => true,
