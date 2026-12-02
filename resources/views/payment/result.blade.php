@@ -34,6 +34,22 @@
             </div>
         @endif
 
+        @if($errors->has('payment'))
+            <div class="notice-error" role="alert">{{ $errors->first('payment') }}</div>
+        @endif
+
+        @if($retryUrl)
+            <form class="payment-result-retry" method="POST" action="{{ $retryUrl }}">
+                @csrf
+                <label class="checkout-field">
+                    <span>برای پرداخت مجدد، شماره موبایل سفارش را وارد کنید</span>
+                    <input name="mobile" inputmode="numeric" autocomplete="tel" pattern="09[0-9]{9}" maxlength="11" required placeholder="09xxxxxxxxx">
+                </label>
+                <button class="button button-dark" type="submit">تلاش مجدد برای پرداخت</button>
+                <small>این لینک امن تا ۲۴ ساعت معتبر است و فقط با شماره موبایل ثبت‌شده در سفارش قابل استفاده خواهد بود.</small>
+            </form>
+        @endif
+
         <div class="payment-result-actions">
             @if($receiptUrl)
                 <a class="button button-dark" href="{{ $receiptUrl }}">مشاهده فاکتور و جزئیات سفارش <span>←</span></a>
