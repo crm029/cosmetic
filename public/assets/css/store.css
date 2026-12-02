@@ -611,7 +611,7 @@ body.storefront .variant-picker{display:grid;gap:18px;margin:22px 0}
 body.storefront .variant-option-group{border:0;padding:0;margin:0;min-width:0}
 body.storefront .variant-option-group legend{font-size:14px;font-weight:700;color:var(--taha-text);margin-bottom:10px}
 body.storefront .variant-option-list{display:flex;flex-wrap:wrap;gap:9px}
-body.storefront .variant-choice{min-height:42px;padding:9px 15px;border:1px solid var(--taha-line);border-radius:11px;background:var(--taha-surface);color:var(--taha-text);font:500 13px/1.5 inherit;cursor:pointer;transition:border-color .18s,background .18s,opacity .18s;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+body.storefront .variant-choice{min-height:42px;padding:9px 15px;border:1px solid var(--taha-line);border-radius:11px;background:var(--taha-surface);color:var(--taha-text);font-family:inherit;font-size:13px;font-weight:500;line-height:1.5;cursor:pointer;transition:border-color .18s,background .18s,opacity .18s;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 body.storefront .variant-choice:hover:not(:disabled){border-color:var(--taha-accent)}
 body.storefront .variant-choice.is-selected{border-color:var(--taha-accent);background:color-mix(in srgb,var(--taha-accent) 16%,var(--taha-surface));box-shadow:0 0 0 1px var(--taha-accent) inset}
 body.storefront .variant-choice:disabled{opacity:.38;cursor:not-allowed;text-decoration:line-through;text-decoration-thickness:1px;filter:grayscale(1)}
