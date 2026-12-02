@@ -48,7 +48,7 @@ class CheckoutController extends Controller {
   if($deliveryOptions->isEmpty())return redirect()->route('cart.index')->withErrors(['checkout'=>'در حال حاضر روش دریافت فعالی برای سفارش‌ها تعریف نشده است.']);
   $requestedOptionId=$request->query('delivery_option_id',$request->session()->getOldInput('delivery_option_id'));
   $selectedDeliveryOption=$deliveryOptions->firstWhere('id',(int)$requestedOptionId) ?? $deliveryOptions->first();
-  $shipping=$selectedDeliveryOption->type==='pickup'?0:((($settings->free_shipping_threshold_toman>0&&$subtotal>=$settings->free_shipping_threshold_toman)?0:(int)$selectedDeliveryOption->price_toman));
+  $shipping=($selectedDeliveryOption->type==='shipping'&&$settings->free_shipping_threshold_toman>0&&$subtotal>=$settings->free_shipping_threshold_toman)?0:(int)$selectedDeliveryOption->price_toman;
   $coupon=\App\Models\Coupon::where('code',$request->session()->get('coupon_code'))->first();
   $discount=$coupon&&$coupon->isAvailable()?$coupon->discountFor($subtotal):0;$total=max(0,$subtotal+$shipping-$discount);
   return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','settings','deliveryOptions','selectedDeliveryOption'));
@@ -88,7 +88,7 @@ class CheckoutController extends Controller {
     $settings=StoreSetting::current();
     $lockedDeliveryOption=DeliveryOption::whereKey($deliveryOption->id)->where('is_active',true)->lockForUpdate()->first();
     if(!$lockedDeliveryOption)throw new RuntimeException('روش دریافت انتخاب‌شده دیگر در دسترس نیست؛ لطفاً دوباره انتخاب کنید.');
-    $shipping=$lockedDeliveryOption->type==='pickup'?0:((($settings->free_shipping_threshold_toman>0&&$subtotal>=$settings->free_shipping_threshold_toman)?0:(int)$lockedDeliveryOption->price_toman));
+    $shipping=($lockedDeliveryOption->type==='shipping'&&$settings->free_shipping_threshold_toman>0&&$subtotal>=$settings->free_shipping_threshold_toman)?0:(int)$lockedDeliveryOption->price_toman;
     $coupon=null;$discount=0;
     if($couponCode){$coupon=\App\Models\Coupon::where('code',$couponCode)->lockForUpdate()->first();if(!$coupon||!$coupon->isAvailable())throw new RuntimeException('کد تخفیف دیگر معتبر نیست؛ لطفاً آن را دوباره بررسی کنید.');$discount=$coupon->discountFor($subtotal);if($discount<1)throw new RuntimeException('حداقل مبلغ خرید برای استفاده از کد تخفیف فراهم نیست.');$coupon->increment('used_count');}
     $total=max(0,$subtotal+$shipping-$discount);
