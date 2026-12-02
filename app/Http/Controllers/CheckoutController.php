@@ -44,7 +44,7 @@ class CheckoutController extends Controller {
   $settings=StoreSetting::current();$fee=$settings->shipping_fee_toman;$threshold=$settings->free_shipping_threshold_toman;
   $shippingMethod=$request->query('shipping_method','post')==='pickup'?'pickup':'post';
   $shipping=$shippingMethod==='pickup'?0:(($threshold>0&&$subtotal>=$threshold)?0:$fee);
-  $coupon=\\App\\Models\\Coupon::where('code',$request->session()->get('coupon_code'))->first();
+  $coupon=\App\Models\Coupon::where('code',$request->session()->get('coupon_code'))->first();
   $discount=$coupon&&$coupon->isAvailable()?$coupon->discountFor($subtotal):0;$total=max(0,$subtotal+$shipping-$discount);
   return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','shippingMethod','settings'));
  }
