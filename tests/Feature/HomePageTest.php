@@ -458,7 +458,7 @@ class HomePageTest extends TestCase
 
         $this->get('/payment/callback?Authority='.$order->payment_authority.'&Status=OK')->assertRedirect('/');
         $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 3]);
-        Http::assertSentCount(2);
+        Http::assertSentCount(3);
     }
 
     public function test_catalog_filters_products_by_price_and_stock(): void
