@@ -123,7 +123,7 @@
             <div class="receipt-info-list">
                 <div class="receipt-info-row"><span>نام مشتری</span><strong>{{ $order->customer_name }}</strong></div>
                 <div class="receipt-info-row"><span>شماره موبایل</span><strong dir="ltr">{{ $order->mobile }}</strong></div>
-                <div class="receipt-info-row"><span>روش دریافت</span><strong>{{ $isPickup ? 'تحویل حضوری' : 'ارسال با پست / پیک' }}</strong></div>
+                <div class="receipt-info-row"><span>روش دریافت</span><strong>{{ $order->delivery_option_name ?: ($isPickup ? 'تحویل حضوری' : 'ارسال با پست / پیک') }}</strong></div>
                 @if(!$isPickup)
                     <div class="receipt-info-row"><span>نشانی تحویل</span><strong>{{ $order->shipping_address }}</strong></div>
                 @endif
