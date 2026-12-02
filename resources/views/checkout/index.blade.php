@@ -28,12 +28,12 @@
     <section class="checkout-coupon-outside">
         <div class="checkout-coupon-heading"><span class="checkout-card-number">+</span><div><h2>کد تخفیف</h2><p>اگر کد تخفیف دارید، اینجا وارد کنید.</p></div></div>
         <div class="checkout-coupon-row">
-            <form method="POST" action="{{ route('coupon.apply') }}">@csrf<input type="hidden" name="delivery_option_id" class="coupon-delivery-option" value="{{ $selectedDeliveryOption->id }}"><input name="code" maxlength="40" value="{{ $coupon?->code }}" placeholder="کد تخفیف را وارد کنید"><button type="submit">اعمال کد</button></form>
-            @if($coupon)<form method="POST" action="{{ route('coupon.remove') }}">@csrf @method('DELETE')<input type="hidden" name="delivery_option_id" class="coupon-delivery-option" value="{{ $selectedDeliveryOption->id }}"><button class="checkout-coupon-remove" type="submit">حذف کد {{ $coupon->code }}</button></form>@endif
+            <form method="POST" action="{{ route('coupon.apply', [], false) }}">@csrf<input type="hidden" name="delivery_option_id" class="coupon-delivery-option" value="{{ $selectedDeliveryOption->id }}"><input name="code" maxlength="40" value="{{ $coupon?->code }}" placeholder="کد تخفیف را وارد کنید"><button type="submit">اعمال کد</button></form>
+            @if($coupon)<form method="POST" action="{{ route('coupon.remove', [], false) }}">@csrf @method('DELETE')<input type="hidden" name="delivery_option_id" class="coupon-delivery-option" value="{{ $selectedDeliveryOption->id }}"><button class="checkout-coupon-remove" type="submit">حذف کد {{ $coupon->code }}</button></form>@endif
         </div>
     </section>
 
-    <form class="checkout-modern-layout" method="POST" action="{{ route('checkout.store') }}" id="checkout-form">
+    <form class="checkout-modern-layout" method="POST" action="{{ route('checkout.store', [], false) }}" id="checkout-form">
         @csrf
         <div class="checkout-main-column">
             <section class="checkout-card">
