@@ -56,8 +56,9 @@ class ZarinpalService
         }
 
         $environment = $this->environment();
+        $merchantId = $this->merchantId();
         $response = Http::acceptJson()->asJson()->timeout(20)->post($this->baseUrl().'/request.json', [
-            'merchant_id' => $this->merchantId(),
+            'merchant_id' => $merchantId,
             'amount' => $order->total * 10,
             'description' => 'پرداخت سفارش '.$order->order_number,
             'callback_url' => route('payment.callback'),
@@ -76,6 +77,7 @@ class ZarinpalService
         $order->update([
             'payment_authority' => $authority,
             'payment_gateway_environment' => $environment,
+            'payment_gateway_merchant_id' => $merchantId,
         ]);
 
         return $this->startPayUrl($order->fresh());
@@ -107,7 +109,9 @@ class ZarinpalService
         }
 
         $response = Http::acceptJson()->asJson()->timeout(20)->post($this->baseUrl($order).'/verify.json', [
-            'merchant_id' => $this->merchantId(),
+            'merchant_id' => filled($order->payment_gateway_merchant_id)
+                ? (string) $order->payment_gateway_merchant_id
+                : $this->merchantId(),
             'amount' => $order->total * 10,
             'authority' => $order->payment_authority,
         ])->throw()->json();
