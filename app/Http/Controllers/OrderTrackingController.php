@@ -31,5 +31,27 @@ class OrderTrackingController extends Controller {
    report($e);
    return back()->withErrors(['payment'=>$e instanceof \RuntimeException?$e->getMessage():'ساخت لینک پرداخت ناموفق بود. کمی بعد دوباره تلاش کنید.']);
   }
+
+ public function retryPaymentWithSignedLink(Request $request,Order $order,ZarinpalService $gateway,StockReservationService $reservations): RedirectResponse {
+  $data=$request->validate(['mobile'=>['required','regex:/^09[0-9]{9}$/']]);
+  abort_unless(hash_equals((string)$order->mobile,(string)$data['mobile']),404);
+  if(!IntegrationSetting::current()->zarinpal_enabled)return back()->withErrors(['payment'=>'درگاه پرداخت آنلاین در حال حاضر غیرفعال است.']);
+  if(in_array($order->payment_status,['paid','refunded'],true)||$order->status!=='pending')abort(404);
+  try {
+   DB::transaction(function()use($order,$reservations){
+    $locked=Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+    if($locked->payment_status!=='unpaid'||$locked->status!=='pending')throw new \RuntimeException('این سفارش امکان پرداخت مجدد ندارد.');
+    $reservations->reserveForOrder($locked);
+   });
+   $fresh=$order->fresh();
+   $paymentUrl=$fresh->payment_authority?$gateway->startPayUrl($fresh):$gateway->requestPayment($fresh);
+   return redirect()->away($paymentUrl);
+  } catch(\Throwable $e) {
+   report($e);
+   $fresh=$order->fresh();
+   if($fresh&&!$fresh->payment_authority)DB::transaction(fn()=>$reservations->releaseForOrder($fresh));
+   return back()->withErrors(['payment'=>$e instanceof \RuntimeException?$e->getMessage():'ساخت لینک پرداخت ناموفق بود. کمی بعد دوباره تلاش کنید.']);
+  }
+ }
  }
 }
