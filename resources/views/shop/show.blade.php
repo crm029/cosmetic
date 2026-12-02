@@ -59,13 +59,21 @@
             @endif
         </div>
         <p class="stock-note" id="product-stock-note">{{ $variants->isNotEmpty() ? 'برای مشاهده قیمت و موجودی، تنوع را انتخاب کنید.' : ($availableStock > 0 ? 'موجود در فروشگاه' : 'در حال حاضر ناموجود یا رزروشده') }}</p>
-        @if($product->price !== null || $variants->isNotEmpty())
+        @if($variants->isNotEmpty())
             <form method="POST" action="{{ route('cart.add',$product) }}" class="add-cart-form" id="variant-cart-form">
                 @csrf
                 <label>تعداد<input type="number" name="quantity" id="product-quantity" min="1" max="20" value="1"></label>
-                <button class="button button-dark" type="submit" id="product-add-button" @disabled($variants->isNotEmpty() || $product->price===null || $availableStock<1)>افزودن به سبد خرید <span>←</span></button>
+                <button class="button button-dark" type="submit" id="product-add-button" disabled>ابتدا تنوع را انتخاب کنید</button>
             </form>
             <a class="button button-outline" id="product-contact-link" href="{{ route('contact.index') }}" hidden>استعلام قیمت و خرید</a>
+        @elseif($product->price !== null && $availableStock > 0)
+            <form method="POST" action="{{ route('cart.add',$product) }}" class="add-cart-form" id="variant-cart-form">
+                @csrf
+                <label>تعداد<input type="number" name="quantity" min="1" max="{{ min(20,$availableStock) }}" value="1"></label>
+                <button class="button button-dark" type="submit">افزودن به سبد خرید <span>←</span></button>
+            </form>
+        @elseif($product->price !== null)
+            <button class="button button-dark" type="button" disabled>ناموجود</button>
         @else
             <a class="button button-dark" href="{{ route('contact.index') }}">استعلام قیمت و خرید</a>
         @endif
