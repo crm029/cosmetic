@@ -221,6 +221,8 @@ class PaymentOrderLifecycleTest extends TestCase
 
         $retryUrl = $result->viewData('retryUrl');
         $this->assertNotEmpty($retryUrl);
+        $result->assertSee('payment-result-retry', false)
+            ->assertDontSee('payment-redirect-countdown', false);
 
         Http::fake([
             'sandbox.zarinpal.com/pg/v4/payment/request.json' => Http::response([
