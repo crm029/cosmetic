@@ -604,3 +604,19 @@ body.admin-shell .admin-main-content select:disabled{color:#766b5f;opacity:.8}
  body.admin-shell .admin-form input,body.admin-shell .admin-form textarea,
  body.admin-shell .admin-form select{font-size:14px;min-height:44px}
 }
+
+
+/* Product variant picker: accessible swatches and dependent option chips */
+body.storefront .variant-picker{display:grid;gap:18px;margin:22px 0}
+body.storefront .variant-option-group{border:0;padding:0;margin:0;min-width:0}
+body.storefront .variant-option-group legend{font-size:14px;font-weight:700;color:var(--taha-text);margin-bottom:10px}
+body.storefront .variant-option-list{display:flex;flex-wrap:wrap;gap:9px}
+body.storefront .variant-choice{min-height:42px;padding:9px 15px;border:1px solid var(--taha-line);border-radius:11px;background:var(--taha-surface);color:var(--taha-text);font:500 13px/1.5 inherit;cursor:pointer;transition:border-color .18s,background .18s,opacity .18s;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+body.storefront .variant-choice:hover:not(:disabled){border-color:var(--taha-accent)}
+body.storefront .variant-choice.is-selected{border-color:var(--taha-accent);background:color-mix(in srgb,var(--taha-accent) 16%,var(--taha-surface));box-shadow:0 0 0 1px var(--taha-accent) inset}
+body.storefront .variant-choice:disabled{opacity:.38;cursor:not-allowed;text-decoration:line-through;text-decoration-thickness:1px;filter:grayscale(1)}
+body.storefront .variant-choice-swatch{padding:5px 10px 5px 7px}
+body.storefront .variant-swatch-dot{width:24px;height:24px;border-radius:50%;background:var(--variant-swatch);border:1px solid #0002;box-shadow:inset 0 0 0 2px #ffffff55;flex:0 0 auto}
+body.storefront .variant-choice-swatch[style*="#ffffff"] .variant-swatch-dot,body.storefront .variant-choice-swatch[style*="#e8ecec"] .variant-swatch-dot{border:1px solid #aaa}
+body.storefront .variant-choice-text{font-size:12px}
+@media(max-width:700px){body.storefront .variant-option-group legend{font-size:13px}body.storefront .variant-choice{min-height:44px;padding:9px 13px;font-size:13px}}
