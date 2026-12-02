@@ -54,7 +54,7 @@ class OrderStatusHistoryTest extends TestCase
             'order_id' => $order->id,
             'admin_user_id' => $admin->id,
             'from_status' => 'processing',
-            'to_status' => 'shipped',
+            'to_status' => 'handed_to_shipping',
             'actor_type' => 'admin',
         ]);
     }
@@ -101,7 +101,7 @@ class OrderStatusHistoryTest extends TestCase
         \App\Models\OrderStatusHistory::create([
             'order_id' => $order->id,
             'from_status' => 'processing',
-            'to_status' => 'shipped',
+            'to_status' => 'handed_to_shipping',
             'actor_type' => 'system',
             'note' => 'مرسوله تحویل شرکت پست شد.',
         ]);
@@ -109,7 +109,7 @@ class OrderStatusHistoryTest extends TestCase
         $this->actingAsAdmin($admin)->get(route('admin.orders.show', $order))
             ->assertOk()
             ->assertSee('تاریخچه تغییرات سفارش')
-            ->assertSee('ارسال‌شده')
+            ->assertSee('تحویل به واحد ارسال')
             ->assertSee('مرسوله تحویل شرکت پست شد.');
     }
 }
