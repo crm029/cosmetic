@@ -31,9 +31,22 @@ class ProductController extends Controller {
   return view('shop.index',['products'=>$products,'categories'=>Category::where('is_active',true)->orderBy('sort_order')->get(),'brands'=>Product::where('is_active',true)->whereNotNull('brand')->where('brand','!=','')->distinct()->orderBy('brand')->pluck('brand'),'seoTitle'=>'فروشگاه محصولات زیبایی | '.StoreSetting::current()->store_name,'seoDescription'=>'محصولات مراقبت پوست، مو و زیبایی را بررسی کنید.']);
  }
  public function suggestions(Request $request) {
-  $data=$request->validate(['q'=>['required','string','min:1','max:100']]);
+  $data=$request->validate([
+   'q'=>['required','string','min:1','max:100'],
+   'category'=>['nullable','string','max:150'],
+   'brand'=>['nullable','string','max:150'],
+   'min_price'=>['nullable','integer','min:0'],
+   'max_price'=>['nullable','integer','min:0'],
+   'in_stock'=>['nullable','boolean'],
+  ]);
   $term='%'.$data['q'].'%';
-  $query=Product::with(['category','variants'])->where('is_active',true)->where(function($query)use($term){
+  $query=Product::with(['category','variants'])->where('is_active',true)
+   ->when(!empty($data['category']),fn($q)=>$q->whereHas('category',fn($cat)=>$cat->where('slug',$data['category'])))
+   ->when(!empty($data['brand']),fn($q)=>$q->where('brand',$data['brand']))
+   ->when(isset($data['min_price']),fn($q)=>$q->where(function($s)use($data){$s->where('price','>=',$data['min_price'])->orWhereHas('variants',fn($v)=>$v->where('is_active',true)->where('price','>=',$data['min_price']));}))
+   ->when(isset($data['max_price']),fn($q)=>$q->where(function($s)use($data){$s->where('price','<=',$data['max_price'])->orWhereHas('variants',fn($v)=>$v->where('is_active',true)->where('price','<=',$data['max_price']));}))
+   ->when(!empty($data['in_stock']),fn($q)=>$q->where(function($stock){$stock->where('stock','>',0)->orWhereHas('variants',fn($v)=>$v->where('is_active',true)->where('stock','>',0));}))
+   ->where(function($query)use($term){
    $query->where('name','like',$term)->orWhere('brand','like',$term)->orWhere('sku','like',$term)->orWhere('short_description','like',$term);
   });
   $count=(clone $query)->count();
