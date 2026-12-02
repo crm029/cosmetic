@@ -641,16 +641,23 @@ class HomePageTest extends TestCase
         ]);
 
         $this->actingAsAdmin($admin)->patch('/admin/orders/'.$order->id, [
+            'status' => 'handed_to_shipping',
+            'shipping_carrier' => 'پست پیشتاز',
+            'tracking_code' => '123456789012345',
+        ])->assertRedirect();
+
+        $this->patch('/admin/orders/'.$order->id, [
             'status' => 'shipped',
             'shipping_carrier' => 'پست پیشتاز',
             'tracking_code' => '123456789012345',
         ])->assertRedirect();
 
         $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'shipped', 'tracking_code' => '123456789012345']);
+        $this->assertNotNull($order->fresh()->shipping_handoff_sms_sent_at);
         $this->assertNotNull($order->fresh()->shipment_sms_sent_at);
-        Http::assertSentCount(1);
+        Http::assertSentCount(2);
         $this->patch('/admin/orders/'.$order->id, ['status' => 'shipped'])->assertRedirect();
-        Http::assertSentCount(1);
+        Http::assertSentCount(2);
         $customer = User::create(['name' => 'مشتری ارسال', 'mobile' => '09123456789', 'password' => 'a-secure-test-password', 'is_admin' => false]);
         $this->actingAs($customer)->post('/order/track', ['order_number' => $order->order_number, 'mobile' => $customer->mobile])
             ->assertOk()
@@ -1749,6 +1756,12 @@ class HomePageTest extends TestCase
         ]);
 
         $this->actingAsAdmin($admin)->patch(route('admin.orders.update', $order), [
+            'status' => 'handed_to_shipping',
+            'shipping_carrier' => 'پست',
+            'tracking_code' => 'TEST-TRACK-123',
+        ])->assertSessionHasNoErrors();
+
+        $this->patch(route('admin.orders.update', $order), [
             'status' => 'shipped',
             'shipping_carrier' => 'پست',
             'tracking_code' => 'TEST-TRACK-123',
