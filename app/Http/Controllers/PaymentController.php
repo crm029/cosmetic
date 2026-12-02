@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 class PaymentController extends Controller
 {
-    private function result(Order $order = null, string $status = 'error', string $message = '', ?string $referenceId = null)
+    private function result(?Order $order = null, string $status = 'error', string $message = '', ?string $referenceId = null)
     {
         return response()->view('payment.result', [
             'order' => $order,
