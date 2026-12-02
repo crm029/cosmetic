@@ -102,7 +102,7 @@ class StockReservationTest extends TestCase
         $this->assertDatabaseCount('stock_movements', 1);
     }
 
-    public function test_paid_order_with_expired_reservation_is_flagged_without_deducting_stock(): void
+    public function test_paid_order_with_expired_reservation_is_fulfilled_when_unreserved_stock_is_available(): void
     {
         $product = Product::create(['name' => 'ماسک رزروی', 'slug' => 'expired-paid-mask', 'price' => 70000, 'stock' => 3, 'is_active' => true]);
         $order = $this->makeOrder([['product' => $product, 'quantity' => 2]], 'CS-RESERVE-06');
@@ -110,11 +110,13 @@ class StockReservationTest extends TestCase
         DB::table('stock_reservations')->where('order_id', $order->id)->update(['expires_at' => now()->subMinute()]);
         $order->update(['payment_status' => 'paid']);
 
-        $this->assertFalse(app(OrderFulfillmentService::class)->deductStock($order));
+        $this->assertTrue(app(OrderFulfillmentService::class)->deductStock($order));
 
-        $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 3]);
-        $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'paid_stock_issue', 'stock_deducted_at' => null]);
-        $this->assertDatabaseCount('stock_movements', 0);
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 1]);
+        $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'processing']);
+        $this->assertNotNull($order->fresh()->stock_deducted_at);
+        $this->assertTrue(DB::table('stock_reservations')->where('order_id', $order->id)->whereNotNull('released_at')->exists());
+        $this->assertDatabaseCount('stock_movements', 1);
     }
 
     public function test_multi_product_reservation_is_all_or_nothing(): void
@@ -187,7 +189,7 @@ class StockReservationTest extends TestCase
         $this->assertDatabaseHas('orders', ['id' => $order->id, 'status' => 'processing']);
         $this->assertNotNull($order->fresh()->stock_deducted_at);
         $this->assertTrue(DB::table('stock_reservations')->where('order_id', $order->id)->whereNotNull('released_at')->exists());
-        $this->assertTrue(DB::table('stock_reservations')->where('order_id', $order->id)->whereNotNull('consumed_at')->exists());
+        $this->assertFalse(DB::table('stock_reservations')->where('order_id', $order->id)->whereNotNull('consumed_at')->exists());
         $this->assertDatabaseCount('stock_movements', 1);
     }
 
