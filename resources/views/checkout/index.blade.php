@@ -50,7 +50,7 @@
                 <div class="delivery-choice-list" role="radiogroup" aria-label="انتخاب روش دریافت">
                     @foreach($deliveryOptions as $option)
                         @php
-                            $optionShipping = $option->type === 'pickup' ? 0 : (($freeShippingThreshold > 0 && $subtotal >= $freeShippingThreshold) ? 0 : (int) $option->price_toman);
+                            $optionShipping = ($option->type === 'shipping' && $freeShippingThreshold > 0 && $subtotal >= $freeShippingThreshold) ? 0 : (int) $option->price_toman;
                             $isSelected = (int) $selectedId === (int) $option->id;
                         @endphp
                         <label class="delivery-choice {{ $isSelected ? 'is-selected' : '' }}" data-delivery-choice>
