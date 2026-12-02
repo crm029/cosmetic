@@ -682,3 +682,9 @@ html[data-theme="soft-neutral"] .taha-brand-mark,
 html[data-theme="blush-lilac"] .taha-brand-mark{color:var(--taha-accent2)}
 html[data-theme="soft-neutral"] .product-tag,
 html[data-theme="blush-lilac"] .product-tag{background:var(--taha-surface);color:var(--taha-text)}
+
+/* Reliable, touch-friendly storefront palette controls */
+body.storefront .taha-header{isolation:isolate}
+body.storefront .taha-actions,body.storefront .taha-palettes{position:relative;z-index:2;pointer-events:auto}
+body.storefront .taha-palettes button{position:relative;z-index:3;display:inline-block;flex:0 0 auto;cursor:pointer;pointer-events:auto;touch-action:manipulation}
+body.storefront .taha-palettes button:focus-visible{outline:2px solid var(--taha-accent2);outline-offset:4px}
