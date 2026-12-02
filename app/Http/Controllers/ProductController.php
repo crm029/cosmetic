@@ -40,7 +40,7 @@ class ProductController extends Controller {
   $images=[];
   if($product->image)$images[]=asset('storage/'.$product->image);
   foreach($product->gallery??[] as $image)$images[]=asset('storage/'.$image);
-  $productSchema=['@context'=>'https://schema.org','@type'=>'Product','name'=>$product->name,'url'=>route('products.show',$product),'description'=>$product->short_description ?: $product->description,'sku'=>$product->sku,'category'=>$product->category?->name,'offers'=>['@type'=>'Offer','priceCurrency'=>'IRR','price'=>$product->price*10,'availability'=>$availableStock>0?'https://schema.org/InStock':'https://schema.org/OutOfStock','url'=>url()->current()]];
+  $productSchema=['@context'=>'https://schema.org','@type'=>'Product','name'=>$product->name,'brand'=>$product->brand?['@type'=>'Brand','name'=>$product->brand]:null,'url'=>route('products.show',$product),'description'=>$product->short_description ?: $product->description,'sku'=>$product->sku,'category'=>$product->category?->name,'offers'=>['@type'=>'Offer','priceCurrency'=>'IRR','price'=>$product->price*10,'availability'=>$availableStock>0?'https://schema.org/InStock':'https://schema.org/OutOfStock','url'=>url()->current()]];
   if($images)$productSchema['image']=$images;
   $breadcrumbSchema=['@context'=>'https://schema.org','@type'=>'BreadcrumbList','itemListElement'=>[
    ['@type'=>'ListItem','position'=>1,'name'=>'خانه','item'=>route('home')],
@@ -51,6 +51,6 @@ class ProductController extends Controller {
   $approvedReviews=$product->approvedReviews()->with('user')->latest()->paginate(10);
   $reviewStats=$product->approvedReviews()->selectRaw('COUNT(*) as count, AVG(rating) as average')->first();
   if((int)$reviewStats->count>0)$productSchema['aggregateRating']=['@type'=>'AggregateRating','ratingValue'=>round((float)$reviewStats->average,1),'reviewCount'=>(int)$reviewStats->count,'bestRating'=>5,'worstRating'=>1];
-  return view('shop.show',['approvedReviews'=>$approvedReviews,'reviewStats'=>$reviewStats,'product'=>$product,'availableStock'=>$availableStock,'relatedProducts'=>$relatedProducts,'productSchema'=>$productSchema,'breadcrumbSchema'=>$breadcrumbSchema,'seoTitle'=>$product->seo_title ?: $product->name.' | خرید آنلاین','seoDescription'=>$product->seo_description ?: ($product->short_description ?: 'مشاهده مشخصات محصول '.$product->name)]);
+  return view('shop.show',['approvedReviews'=>$approvedReviews,'reviewStats'=>$reviewStats,'product'=>$product,'availableStock'=>$availableStock,'relatedProducts'=>$relatedProducts,'productSchema'=>$productSchema,'breadcrumbSchema'=>$breadcrumbSchema,'seoTitle'=>$product->seo_title ?: trim(($product->brand?$product->brand.' ':'').$product->name.' | خرید آنلاین از '.StoreSetting::current()->store_name),'seoDescription'=>$product->seo_description ?: ($product->short_description ?: 'خرید '.($product->brand?$product->brand.' ':'').$product->name.' از فروشگاه '.StoreSetting::current()->store_name)]);
  }
 }
