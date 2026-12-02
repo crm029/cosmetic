@@ -76,7 +76,7 @@ class AdminController extends Controller {
     if($hasVariants)app(ProductVariantManager::class)->sync($product,$variantRows);
     elseif($product->stock>0)StockMovement::create(['product_id'=>$product->id,'admin_user_id'=>auth()->id(),'type'=>'initial','quantity'=>$product->stock,'previous_stock'=>0,'new_stock'=>$product->stock,'note'=>'موجودی اولیه هنگام ثبت محصول']);
    });
-  } catch(\\Throwable $e) {
+  } catch(\Throwable $e) {
    foreach($newFiles as $file)Storage::disk('public')->delete($file);
    throw $e;
   }
@@ -119,7 +119,7 @@ class AdminController extends Controller {
      if($requestedStock!==$previousStock)StockMovement::create(['product_id'=>$locked->id,'admin_user_id'=>auth()->id(),'type'=>'adjustment','quantity'=>$requestedStock-$previousStock,'previous_stock'=>$previousStock,'new_stock'=>$requestedStock,'note'=>'اصلاح موجودی از پنل مدیریت']);
     }
    });
-  } catch(\\Throwable $e) {
+  } catch(\Throwable $e) {
    foreach($newFiles as $file)Storage::disk('public')->delete($file);
    throw $e;
   }
