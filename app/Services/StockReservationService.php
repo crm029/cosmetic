@@ -1,103 +1,38 @@
 <?php
-
 namespace App\Services;
-
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
-
-class StockReservationService
-{
-    public function reserveForOrder(Order $order): void
-    {
-        $items = $order->items()->get()->groupBy('product_id')->map(
-            fn ($rows) => (int) $rows->sum('quantity')
-        );
-
-        if ($items->isEmpty()) {
-            return;
-        }
-
-        if ($items->keys()->contains(null)) {
-            throw new RuntimeException('اقلام سفارش برای رزرو موجودی معتبر نیستند.');
-        }
-
-        $productIds = $items->keys()->map(fn ($id) => (int) $id)->sort()->values();
-        $products = Product::whereIn('id', $productIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-
-        if ($products->count() !== $productIds->count()) {
-            throw new RuntimeException('یکی از محصولات سفارش دیگر در دسترس نیست.');
-        }
-
-        $now = now();
-        $existing = DB::table('stock_reservations')
-            ->where('order_id', $order->id)
-            ->whereNull('released_at')
-            ->whereNull('consumed_at')
-            ->where('expires_at', '>', $now)
-            ->get()
-            ->groupBy('product_id')
-            ->map(fn ($rows) => (int) $rows->sum('quantity'));
-
-        if ($existing->map(fn ($qty) => (int) $qty)->sortKeys()->all() === $items->map(fn ($qty) => (int) $qty)->sortKeys()->all()) {
-            return;
-        }
-
-        DB::table('stock_reservations')
-            ->where('order_id', $order->id)
-            ->whereNull('released_at')
-            ->whereNull('consumed_at')
-            ->update(['released_at' => $now, 'updated_at' => $now]);
-
-        $reservedElsewhere = DB::table('stock_reservations')
-            ->whereIn('product_id', $productIds)
-            ->whereNull('released_at')
-            ->whereNull('consumed_at')
-            ->where('expires_at', '>', $now)
-            ->select('product_id', DB::raw('SUM(quantity) as reserved_quantity'))
-            ->groupBy('product_id')
-            ->pluck('reserved_quantity', 'product_id');
-
-        foreach ($items as $productId => $quantity) {
-            $product = $products->get($productId);
-            $reserved = (int) ($reservedElsewhere[$productId] ?? 0);
-            if ((int) $product->stock - $reserved < $quantity) {
-                throw new RuntimeException('موجودی '.$product->name.' برای این سفارش کافی نیست. لطفاً سبد خرید را اصلاح کنید.');
-            }
-        }
-
-        $expiresAt = $now->copy()->addMinutes(max(5, (int) config('services.inventory.reservation_minutes', 30)));
-        foreach ($items as $productId => $quantity) {
-            DB::table('stock_reservations')->insert([
-                'order_id' => $order->id,
-                'product_id' => $productId,
-                'quantity' => $quantity,
-                'expires_at' => $expiresAt,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-        }
-    }
-
-    public function releaseForOrder(Order $order): void
-    {
-        $now = now();
-        DB::table('stock_reservations')
-            ->where('order_id', $order->id)
-            ->whereNull('released_at')
-            ->whereNull('consumed_at')
-            ->update(['released_at' => $now, 'updated_at' => $now]);
-    }
-
-    public function releaseExpired(): int
-    {
-        $now = now();
-
-        return DB::table('stock_reservations')
-            ->whereNull('released_at')
-            ->whereNull('consumed_at')
-            ->where('expires_at', '<=', $now)
-            ->update(['released_at' => $now, 'updated_at' => $now]);
-    }
+class StockReservationService {
+ private function key($productId,$variantId): string { return ($variantId?'v'.$variantId:'p'.$productId); }
+ public function reserveForOrder(Order $order): void {
+  $items=$order->items()->get()->groupBy(fn($item)=>$this->key($item->product_id,$item->product_variant_id));
+  if($items->isEmpty())throw new RuntimeException('اقلام سفارش برای رزرو موجودی معتبر نیستند.');
+  $productIds=$items->pluck('0.product_id')->filter()->unique()->sort()->values();
+  $products=Product::whereIn('id',$productIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+  $variantIds=$items->flatten()->pluck('product_variant_id')->filter()->unique()->sort()->values();
+  $variants=ProductVariant::whereIn('id',$variantIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+  $now=now();
+  $existing=DB::table('stock_reservations')->where('order_id',$order->id)->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',$now)->get()->groupBy(fn($r)=>$this->key($r->product_id,$r->product_variant_id))->map(fn($rows)=>(int)$rows->sum('quantity'));
+  $required=$items->map(fn($rows)=>(int)$rows->sum('quantity'));
+  if($existing->sortKeys()->all()===$required->sortKeys()->all())return;
+  DB::table('stock_reservations')->where('order_id',$order->id)->whereNull('released_at')->whereNull('consumed_at')->update(['released_at'=>$now,'updated_at'=>$now]);
+  $others=DB::table('stock_reservations')->whereIn('product_id',$productIds)->where('order_id','!=',$order->id)->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',$now)->get()->groupBy(fn($r)=>$this->key($r->product_id,$r->product_variant_id))->map(fn($rows)=>(int)$rows->sum('quantity'));
+  foreach($items as $key=>$rows){
+   $first=$rows->first();$product=$products->get($first->product_id);$variant=$first->product_variant_id?$variants->get($first->product_variant_id):null;
+   if(!$product||($first->product_variant_id&&!$variant))throw new RuntimeException('یکی از محصولات یا تنوع‌های سفارش دیگر در دسترس نیست.');
+   $stock=$variant?(int)$variant->stock:(int)$product->stock;
+   if($stock-(int)($others[$key]??0)<(int)$rows->sum('quantity'))throw new RuntimeException('موجودی '.$product->name.' برای این سفارش کافی نیست. لطفاً سبد خرید را اصلاح کنید.');
+  }
+  $expiresAt=$now->copy()->addMinutes(max(5,(int)config('services.inventory.reservation_minutes',30)));
+  foreach($items as $rows){$first=$rows->first();DB::table('stock_reservations')->insert(['order_id'=>$order->id,'product_id'=>$first->product_id,'product_variant_id'=>$first->product_variant_id,'quantity'=>(int)$rows->sum('quantity'),'expires_at'=>$expiresAt,'created_at'=>$now,'updated_at'=>$now]);}
+ }
+ public function releaseForOrder(Order $order): void {
+  $now=now();DB::table('stock_reservations')->where('order_id',$order->id)->whereNull('released_at')->whereNull('consumed_at')->update(['released_at'=>$now,'updated_at'=>$now]);
+ }
+ public function releaseExpired(): int {
+  $now=now();return DB::table('stock_reservations')->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','<=',$now)->update(['released_at'=>$now,'updated_at'=>$now]);
+ }
 }
