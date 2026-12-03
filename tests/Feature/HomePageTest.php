@@ -695,7 +695,10 @@ class HomePageTest extends TestCase
         $this->actingAs($customer)->post('/order/'.$order->id.'/pay', [
             'order_number' => $order->order_number,
             'mobile' => $customer->mobile,
-        ])->assertRedirect('https://www.zarinpal.com/pg/StartPay/AUTH-RETRY-123');
+        ])->assertOk()
+            ->assertViewIs('payment.redirect')
+            ->assertViewHas('paymentUrl', 'https://www.zarinpal.com/pg/StartPay/AUTH-RETRY-123')
+            ->assertViewHas('orderNumber', $order->order_number);
 
         $this->assertDatabaseHas('orders', ['id' => $order->id, 'payment_authority' => 'AUTH-RETRY-123']);
     }
@@ -1851,7 +1854,10 @@ class HomePageTest extends TestCase
         $this->actingAs($customer)->post(route('orders.pay.retry', $order), [
             'order_number' => $order->order_number,
             'mobile' => $customer->mobile,
-        ])->assertRedirect('https://sandbox.zarinpal.com/pg/StartPay/S0000000000000000000000000000999');
+        ])->assertOk()
+            ->assertViewIs('payment.redirect')
+            ->assertViewHas('paymentUrl', 'https://sandbox.zarinpal.com/pg/StartPay/S0000000000000000000000000000999')
+            ->assertViewHas('orderNumber', $order->order_number);
 
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,
