@@ -232,7 +232,10 @@ class PaymentOrderLifecycleTest extends TestCase
         ]);
 
         $this->post($retryUrl, ['mobile' => $order->mobile])
-            ->assertRedirect('https://sandbox.zarinpal.com/pg/StartPay/S-GUEST-RETRY-NEW');
+            ->assertOk()
+            ->assertViewIs('payment.redirect')
+            ->assertViewHas('paymentUrl', 'https://sandbox.zarinpal.com/pg/StartPay/S-GUEST-RETRY-NEW')
+            ->assertViewHas('orderNumber', $order->order_number);
 
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,
