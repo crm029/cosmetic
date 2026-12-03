@@ -7,7 +7,9 @@ use App\Services\StockReservationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 class OrderTrackingController extends Controller {
  public function index(): View { return view('orders.track',['order'=>null]); }
  public function lookup(Request $request): View|RedirectResponse {
@@ -43,7 +45,7 @@ class OrderTrackingController extends Controller {
   }
  }
 
- public function retryPaymentWithSignedLink(Request $request,Order $order,ZarinpalService $gateway,StockReservationService $reservations): RedirectResponse {
+ public function retryPaymentWithSignedLink(Request $request,Order $order,ZarinpalService $gateway,StockReservationService $reservations): Response {
   $data=$request->validate(['mobile'=>['required','regex:/^09[0-9]{9}$/']]);
   abort_unless(hash_equals((string)$order->mobile,(string)$data['mobile']),404);
   if(!IntegrationSetting::current()->zarinpal_enabled)return back()->withErrors(['payment'=>'درگاه پرداخت آنلاین در حال حاضر غیرفعال است.']);
