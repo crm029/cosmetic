@@ -74,7 +74,10 @@ class CouponAndDeliveryTest extends TestCase {
   $this->withSession(['cart'=>[$product->id=>1]])->post(route('checkout.store'),[
    'customer_name'=>'مشتری آزمایشی','mobile'=>'09123456789','delivery_option_id'=>$option->id,
    'shipping_address'=>'تهران، خیابان نمونه، پلاک ۱۰',
-  ])->assertRedirect('https://sandbox.zarinpal.com/StartPay/TEST');
+  ])->assertOk()
+   ->assertViewIs('payment.redirect')
+   ->assertViewHas('paymentUrl', 'https://sandbox.zarinpal.com/StartPay/TEST')
+   ->assertViewHas('orderNumber');
   $order=Order::where('mobile','09123456789')->firstOrFail();
   $this->assertSame('shipping',$order->shipping_method);
   $this->assertSame($option->id,$order->delivery_option_id);
