@@ -17,7 +17,7 @@ class OrderTrackingController extends Controller {
   if(!$order)return back()->withErrors(['tracking'=>'سفارشی با این شماره و موبایل پیدا نشد.'])->withInput();
   return view('orders.track',compact('order'));
  }
- public function retryPayment(Request $request,Order $order,ZarinpalService $gateway,StockReservationService $reservations): RedirectResponse {
+ public function retryPayment(Request $request,Order $order,ZarinpalService $gateway,StockReservationService $reservations): Response {
   $data=$request->validate(['order_number'=>['required','string','max:40'],'mobile'=>['required','regex:/^09[0-9]{9}$/']]);
   abort_unless($request->user() && !$request->user()->is_admin && hash_equals((string)$request->user()->mobile, $data['mobile']), 404);
   if(!hash_equals($order->order_number,strtoupper(trim($data['order_number'])))||!hash_equals($order->mobile,$data['mobile']))abort(404);
@@ -26,7 +26,15 @@ class OrderTrackingController extends Controller {
   try {
    DB::transaction(function()use($order,$reservations){$locked=Order::whereKey($order->id)->lockForUpdate()->firstOrFail();if(in_array($locked->payment_status,['paid','refunded'],true)||in_array($locked->status,['cancelled','refund_required','paid_stock_issue'],true))throw new \RuntimeException('این سفارش امکان پرداخت مجدد ندارد.');$reservations->reserveForOrder($locked);});
    $fresh=$order->fresh();
-   return redirect()->away($fresh->payment_authority ? $gateway->startPayUrl($fresh) : $gateway->requestPayment($fresh));
+   $paymentUrl = $fresh->payment_authority ? $gateway->startPayUrl($fresh) : $gateway->requestPayment($fresh);
+   Log::info('ZARINPAL RETRY REDIRECT VIEW: نمایش صفحه واسط پرداخت مجدد', [
+    'order_number' => $fresh->order_number,
+    'gateway_host' => parse_url($paymentUrl, PHP_URL_HOST),
+   ]);
+   return response()->view('payment.redirect', [
+    'paymentUrl' => $paymentUrl,
+    'orderNumber' => $fresh->order_number,
+   ]);
   } catch(\Throwable $e) {
    report($e);
    $fresh=$order->fresh();
@@ -48,7 +56,14 @@ class OrderTrackingController extends Controller {
    });
    $fresh=$order->fresh();
    $paymentUrl=$fresh->payment_authority?$gateway->startPayUrl($fresh):$gateway->requestPayment($fresh);
-   return redirect()->away($paymentUrl);
+   Log::info('ZARINPAL GUEST RETRY REDIRECT VIEW: نمایش صفحه واسط پرداخت مجدد مهمان', [
+    'order_number' => $fresh->order_number,
+    'gateway_host' => parse_url($paymentUrl, PHP_URL_HOST),
+   ]);
+   return response()->view('payment.redirect', [
+    'paymentUrl' => $paymentUrl,
+    'orderNumber' => $fresh->order_number,
+   ]);
   } catch(\Throwable $e) {
    report($e);
    $fresh=$order->fresh();
