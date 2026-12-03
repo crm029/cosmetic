@@ -117,7 +117,14 @@ class CheckoutController extends Controller {
    });
    $paymentUrl=$gateway->requestPayment($order);
    $request->session()->forget('coupon_code');
-   return redirect()->away($paymentUrl);
+   Log::info('ZARINPAL REDIRECT VIEW: نمایش صفحه واسط پرداخت', [
+    'order_number' => $order->order_number,
+    'gateway_host' => parse_url($paymentUrl, PHP_URL_HOST),
+]);
+   return response()->view('payment.redirect', [
+    'paymentUrl' => $paymentUrl,
+    'orderNumber' => $order->order_number,
+   ]);
   } catch(RuntimeException $e){
    if($order&&!$order->fresh()->payment_authority)DB::transaction(fn()=>$reservations->releaseForOrder($order->fresh()));
    if($order)return $this->paymentFailure($order,$e->getMessage());
