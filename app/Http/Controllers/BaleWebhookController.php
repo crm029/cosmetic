@@ -77,6 +77,8 @@ class BaleWebhookController extends Controller
                 $this->sendMenu($bot, $user, $chatId);
             } elseif ($action === 'orders.pending') {
                 $this->pendingOrders($bot, $user, $chatId);
+            } elseif ($action === 'receipts.pending') {
+                $this->pendingReceipts($bot, $user, $chatId);
             } elseif ($action === 'inventory.low') {
                 $this->lowStock($bot, $user, $chatId);
             } elseif ($action === 'reports.today') {
@@ -112,13 +114,19 @@ class BaleWebhookController extends Controller
     {
         $buttons = [];
         if ($user->hasPermission('orders.view')) {
-            $buttons[] = [['text' => '📦 سفارش‌های در انتظار', 'callback_data' => 'orders.pending']];
+            $buttons[] = [['text' => '📦 سفارش‌های عملیاتی', 'callback_data' => 'orders.pending']];
+        }
+        if ($user->hasPermission('receipts.review')) {
+            $buttons[] = [['text' => '🧾 رسیدهای منتظر بررسی', 'callback_data' => 'receipts.pending']];
         }
         if ($user->hasPermission('inventory.view')) {
             $buttons[] = [['text' => '🏷 موجودی کم', 'callback_data' => 'inventory.low']];
         }
         if ($user->hasPermission('reports.view')) {
             $buttons[] = [['text' => '📊 گزارش فروش امروز', 'callback_data' => 'reports.today']];
+        }
+        if ($user->hasPermission('sales.create')) {
+            $buttons[] = [['text' => '🛒 ثبت فروش حضوری', 'url' => route('admin.pos', [], true)]];
         }
         if ($user->hasPermission('catalog.view')) {
             $buttons[] = [['text' => '🔎 جست‌وجوی محصول', 'callback_data' => 'products.search']];
@@ -142,6 +150,32 @@ class BaleWebhookController extends Controller
             $order->order_number.' | '.$order->customer_name.' | '.number_format($order->total).' تومان | '.$order->status
         );
         $bot->sendMessage($chatId, $lines->isEmpty() ? 'سفارش آماده‌سازی یا ارسال در صف وجود ندارد.' : "سفارش‌های عملیاتی:\n".implode("\n", $lines->all()));
+    }
+
+    private function pendingReceipts(BaleBotService $bot, User $user, string|int $chatId): void
+    {
+        abort_unless($user->hasPermission('receipts.review'), 403);
+        $orders = Order::where('payment_method', 'card_to_card')
+            ->where('payment_status', 'unpaid')
+            ->where('receipt_status', 'pending')
+            ->latest()->limit(10)->get();
+
+        if ($orders->isEmpty()) {
+            $bot->sendMessage($chatId, 'رسید پرداختی در صف بررسی وجود ندارد.');
+            return;
+        }
+
+        $lines = $orders->map(fn (Order $order) =>
+            $order->order_number.' | '.$order->customer_name.' | '.number_format($order->total).' تومان'
+        );
+        $buttons = $orders->map(fn (Order $order) => [[
+            'text' => 'بررسی '.$order->order_number,
+            'url' => route('admin.orders.show', $order, true),
+        ]])->all();
+
+        $bot->sendMessage($chatId, "رسیدهای منتظر بررسی:\\n".implode("\\n", $lines->all()), [
+            'inline_keyboard' => $buttons,
+        ]);
     }
 
     private function lowStock(BaleBotService $bot, User $user, string|int $chatId): void
