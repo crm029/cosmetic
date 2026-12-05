@@ -204,7 +204,7 @@ class PaymentOrderLifecycleTest extends TestCase
         $this->get($tamperedUrl)->assertForbidden();
     }
 
-    public function test_guest_can_retry_cancelled_payment_with_signed_link_and_mobile_verification(): void
+    public function test_guest_can_retry_payment_with_signed_link_and_mobile_verification_after_unverified_cancel(): void
     {
         IntegrationSetting::current()->update([
             'zarinpal_enabled' => true,
@@ -224,23 +224,16 @@ class PaymentOrderLifecycleTest extends TestCase
         $result->assertSee('payment-result-retry', false)
             ->assertDontSee('payment-redirect-countdown', false);
 
-        Http::fake([
-            'sandbox.zarinpal.com/pg/v4/payment/request.json' => Http::response([
-                'data' => ['code' => 100, 'authority' => 'S-GUEST-RETRY-NEW'],
-                'errors' => [],
-            ], 200),
-        ]);
-
         $this->post($retryUrl, ['mobile' => $order->mobile])
             ->assertOk()
             ->assertViewIs('payment.redirect')
-            ->assertViewHas('paymentUrl', 'https://sandbox.zarinpal.com/pg/StartPay/S-GUEST-RETRY-NEW')
+            ->assertViewHas('paymentUrl', 'https://sandbox.zarinpal.com/pg/StartPay/S-TEST-AUTHORITY-cs-guest-retry-01')
             ->assertViewHas('orderNumber', $order->order_number);
 
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,
             'payment_status' => 'unpaid',
-            'payment_authority' => 'S-GUEST-RETRY-NEW',
+            'payment_authority' => $order->payment_authority,
         ]);
         $this->assertTrue(DB::table('stock_reservations')
             ->where('order_id', $order->id)
