@@ -225,16 +225,23 @@ class PaymentOrderLifecycleTest extends TestCase
         $result->assertSee('payment-result-retry', false)
             ->assertDontSee('payment-redirect-countdown', false);
 
+        Http::fake([
+            'sandbox.zarinpal.com/pg/v4/payment/request.json' => Http::response([
+                'data' => ['code' => 100, 'authority' => 'S-GUEST-RETRY-NEW'],
+                'errors' => [],
+            ], 200),
+        ]);
+
         $this->post($retryUrl, ['mobile' => $order->mobile])
             ->assertOk()
             ->assertViewIs('payment.redirect')
-            ->assertViewHas('paymentUrl', 'https://sandbox.zarinpal.com/pg/StartPay/S-TEST-AUTHORITY-cs-guest-retry-01')
+            ->assertViewHas('paymentUrl', 'https://sandbox.zarinpal.com/pg/StartPay/S-GUEST-RETRY-NEW')
             ->assertViewHas('orderNumber', $order->order_number);
 
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,
             'payment_status' => 'unpaid',
-            'payment_authority' => $order->payment_authority,
+            'payment_authority' => 'S-GUEST-RETRY-NEW',
         ]);
         $this->assertTrue(DB::table('stock_reservations')
             ->where('order_id', $order->id)
