@@ -81,6 +81,9 @@ class BaleWebhookController extends Controller
                 $this->lowStock($bot, $user, $chatId);
             } elseif ($action === 'reports.today') {
                 $this->dailyReport($bot, $user, $chatId);
+            } elseif ($action === 'products.search') {
+                abort_unless($user->hasPermission('catalog.view'), 403);
+                $bot->sendMessage($chatId, 'نام محصول یا کد SKU را ارسال کن تا جست‌وجو کنم.');
             } elseif ($text !== '' && !str_starts_with($text, '/')) {
                 $this->searchProducts($bot, $user, $chatId, $text);
             } else {
@@ -118,7 +121,7 @@ class BaleWebhookController extends Controller
             $buttons[] = [['text' => '📊 گزارش فروش امروز', 'callback_data' => 'reports.today']];
         }
         if ($user->hasPermission('catalog.view')) {
-            $buttons[] = [['text' => '🔎 جست‌وجوی محصول', 'callback_data' => 'menu']];
+            $buttons[] = [['text' => '🔎 جست‌وجوی محصول', 'callback_data' => 'products.search']];
         }
 
         $bot->sendMessage(
