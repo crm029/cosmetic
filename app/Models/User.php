@@ -6,6 +6,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 class User extends Authenticatable {
+ protected $attributes=['is_active'=>true];
  use HasFactory,Notifiable;
  protected $fillable=['name','email','mobile','password','is_admin','is_super_admin','bale_user_id','is_active'];
  protected $hidden=['password','remember_token','totp_secret'];
