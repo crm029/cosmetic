@@ -13,10 +13,12 @@
   <div class="taha-hero-actions"><a class="taha-primary" href="{{ route('shop') }}">مشاهده محصولات <span>←</span></a><a class="taha-secondary" href="#categories">کشف مجموعه‌ها</a></div>
   <div class="taha-hero-note"><span>TAHA COSMETIC</span><span>·</span><span>BEAUTY & CARE COLLECTION</span></div>
  </div>
- <div class="taha-scene" aria-label="ترکیب هنری سه‌بعدی محصولات زیبایی">
-  <div class="taha-scene-glow"></div><div class="taha-orbit taha-orbit-one"></div><div class="taha-orbit taha-orbit-two"></div>
-  <div class="taha-pedestal"></div><div class="taha-bottle taha-bottle-main"><i></i><b>TAHA</b><small>BEAUTY</small></div><div class="taha-bottle taha-bottle-small"><i></i></div><div class="taha-orb"></div>
-  <span class="taha-scene-caption">01 / SIGNATURE COLLECTION</span>
+ <div class="taha-hero-art" aria-label="تصویر اصلی فروشگاه">
+  @if($storeSettings->hero_image_path)
+   <img class="taha-hero-image" src="{{ asset('storage/'.$storeSettings->hero_image_path) }}" alt="{{ $storeSettings->store_name }} | تصویر اصلی ویترین" fetchpriority="high" decoding="async">
+  @else
+   <div class="taha-hero-art-empty"><span>TAHA COSMETIC</span><small>تصویر ویترین را از بخش تنظیمات بارگذاری کنید</small></div>
+  @endif
  </div>
 </section>
 <div class="taha-marquee" aria-label="دسته‌بندی‌های فروشگاه"><div class="taha-marquee-track">
