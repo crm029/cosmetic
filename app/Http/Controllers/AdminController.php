@@ -153,10 +153,10 @@ class AdminController extends Controller {
   DB::transaction(function()use($data,$product){
    $locked=Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
    $hasVariants=$locked->variants()->where('is_active',true)->exists();
-   if($hasVariants&&!$data['variant_id'])throw ValidationException::withMessages(['variant_id'=>'برای این محصول باید یک تنوع انتخاب شود.']);
-   if(!$hasVariants&&$data['variant_id'])throw ValidationException::withMessages(['variant_id'=>'این محصول تنوع فعال ندارد.']);
+   if($hasVariants&&empty($data['variant_id']))throw ValidationException::withMessages(['variant_id'=>'برای این محصول باید یک تنوع انتخاب شود.']);
+   if(!$hasVariants&&!empty($data['variant_id']))throw ValidationException::withMessages(['variant_id'=>'این محصول تنوع فعال ندارد.']);
    $variant=null;
-   if($data['variant_id']){
+   if(!empty($data['variant_id'])){
     $variant=ProductVariant::where('product_id',$locked->id)->whereKey($data['variant_id'])->lockForUpdate()->firstOrFail();
    }
    $previous=(int)($variant?$variant->stock:$locked->stock);
