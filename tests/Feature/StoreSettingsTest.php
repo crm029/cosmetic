@@ -75,4 +75,42 @@ class StoreSettingsTest extends TestCase
         $this->assertNull($settings->fresh()->logo_path);
         Storage::disk('public')->assertMissing($logo);
     }
+    public function test_admin_can_upload_and_replace_the_homepage_hero_png(): void
+    {
+        Storage::fake('public');
+        $admin = $this->admin();
+        $settings = StoreSetting::current();
+        $oldImage = 'store/hero/old.png';
+        Storage::disk('public')->put($oldImage, 'old-image');
+        $settings->update(['hero_image_path' => $oldImage]);
+
+        $this->actingAsAdmin($admin)->put(route('admin.settings.update'), array_merge(
+            $this->settingsPayload(),
+            ['hero_image' => UploadedFile::fake()->image('hero.png')]
+        ))->assertRedirect()->assertSessionHasNoErrors();
+
+        $updated = $settings->fresh();
+        $this->assertNotSame($oldImage, $updated->hero_image_path);
+        Storage::disk('public')->assertMissing($oldImage);
+        Storage::disk('public')->assertExists($updated->hero_image_path);
+    }
+
+    public function test_homepage_hero_image_can_be_removed(): void
+    {
+        Storage::fake('public');
+        $admin = $this->admin();
+        $settings = StoreSetting::current();
+        $image = 'store/hero/remove.png';
+        Storage::disk('public')->put($image, 'hero-image');
+        $settings->update(['hero_image_path' => $image]);
+
+        $this->actingAsAdmin($admin)->put(route('admin.settings.update'), array_merge(
+            $this->settingsPayload(),
+            ['remove_hero_image' => 1]
+        ))->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertNull($settings->fresh()->hero_image_path);
+        Storage::disk('public')->assertMissing($image);
+    }
+
 }
