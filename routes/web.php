@@ -100,6 +100,7 @@ Route::middleware(['auth','admin','permission:catalog.view'])->prefix('admin')->
  Route::post('/products',[AdminController::class,'storeProduct'])->middleware('permission:catalog.manage')->name('products.store');
  Route::get('/products/{product}/edit',[AdminController::class,'editProduct'])->middleware('permission:catalog.manage')->name('products.edit');
  Route::get('/products/{product}/stock',[AdminController::class,'stockHistory'])->middleware('permission:inventory.view')->name('products.stock');
+ Route::post('/products/{product}/stock-adjustment',[AdminController::class,'adjustStock'])->middleware('permission:inventory.manage')->name('products.stock-adjustment');
  Route::put('/products/{product}',[AdminController::class,'updateProduct'])->middleware('permission:catalog.manage')->name('products.update');
  Route::delete('/products/{product}',[AdminController::class,'deleteProduct'])->middleware('permission:catalog.manage')->name('products.delete');
 });
