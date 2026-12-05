@@ -54,12 +54,30 @@ function mountHero3D(container){
  }catch(error){if(frame)cancelAnimationFrame(frame);if(observer)observer.disconnect();if(visibilityHandler)document.removeEventListener('visibilitychange',visibilityHandler);if(renderer)renderer.dispose();console.info('3D enhancement unavailable; CSS artwork remains visible.')}
 }
 function mountTahaHero3D(container){
- let renderer,frame,observer,visibilityHandler;
+ let renderer,frame,observer,visibilityHandler,controls;
  try{
   const scene=new THREE.Scene();
   const camera=new THREE.PerspectiveCamera(36,container.clientWidth/container.clientHeight,.1,100);
   camera.position.set(0,0,9);
-  renderer=createRenderer(container);addLights(scene);
+  renderer=createRenderer(container,true);addLights(scene);
+  controls=new OrbitControls(camera,renderer.domElement);
+  controls.target.set(0,0,0);
+  controls.enableDamping=true;
+  controls.dampingFactor=.065;
+  controls.enablePan=false;
+  controls.enableZoom=true;
+  controls.minDistance=6.5;
+  controls.maxDistance=13;
+  controls.minPolarAngle=.35;
+  controls.maxPolarAngle=2.35;
+  controls.autoRotate=!reduced;
+  controls.autoRotateSpeed=.38;
+  controls.rotateSpeed=window.matchMedia?.('(pointer: coarse)').matches ? 0.7 : 1;
+  controls.zoomSpeed=.8;
+  renderer.domElement.style.cursor='grab';
+  renderer.domElement.style.touchAction='none';
+  controls.addEventListener('start',()=>{renderer.domElement.style.cursor='grabbing'});
+  controls.addEventListener('end',()=>{renderer.domElement.style.cursor='grab'});
   const orbitGroup=new THREE.Group();scene.add(orbitGroup);
   const orbit=new THREE.Mesh(new THREE.TorusGeometry(2.45,.012,8,180),new THREE.MeshBasicMaterial({color:0xb18b77,transparent:true,opacity:.48}));
   orbit.rotation.set(1.05,.18,-.35);orbitGroup.add(orbit);
@@ -102,6 +120,7 @@ function mountTahaHero3D(container){
   const resize=()=>{const w=container.clientWidth,h=container.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)};
   observer=new ResizeObserver(resize);observer.observe(container);
   const render=()=>renderer.render(scene,camera);
+  controls.addEventListener('change',render);
   const animate=()=>{
    if(document.hidden){frame=null;return;}
    frame=requestAnimationFrame(animate);
@@ -112,6 +131,7 @@ function mountTahaHero3D(container){
    });
    orbitGroup.rotation.z+=.001;
    pearl.position.y=.15+Math.sin(t)*.13;
+   controls.update();
    render();
   };
   const start=()=>{if(!frame&&!document.hidden)animate()};
@@ -122,6 +142,7 @@ function mountTahaHero3D(container){
   if(frame)cancelAnimationFrame(frame);
   if(observer)observer.disconnect();
   if(visibilityHandler)document.removeEventListener('visibilitychange',visibilityHandler);
+  if(controls)controls.dispose();
   if(renderer){renderer.dispose();renderer.domElement.remove()}
   container.dataset.heroModelState='fallback';
   console.info('TAHA 3D scene unavailable; CSS artwork remains visible.',error);
