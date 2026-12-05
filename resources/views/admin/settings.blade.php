@@ -101,10 +101,6 @@
   <label class="full-field">توکن ربات بله<input type="password" name="bale_bot_token" value="" maxlength="500" autocomplete="new-password" placeholder="{{ $integrationSettings->bale_bot_token ? 'توکن ذخیره شده؛ برای تغییر وارد کن' : 'توکن دریافتی از BotFather' }}"></label>
   <label class="full-field">کلید محرمانه وب‌هوک<input type="password" name="bale_webhook_secret" value="" minlength="32" maxlength="128" autocomplete="new-password" placeholder="{{ $integrationSettings->bale_webhook_secret ? 'کلید ذخیره شده؛ برای تغییر وارد کن' : 'یک کلید تصادفی حداقل ۳۲ کاراکتری' }}"></label>
   <p class="settings-hint full-field">توکن و کلید وب‌هوک رمزنگاری‌شده ذخیره می‌شوند. نشانی وب‌هوک پس از ذخیره تنظیمات از مسیر اختصاصی بله قابل اتصال است.</p>
-  <form method="POST" action="{{ route('admin.integrations.bale.register') }}" class="full-field">
-   @csrf
-   <button class="button button-dark" type="submit">ثبت / به‌روزرسانی وب‌هوک بله</button>
-  </form>
   <h3>درگاه زرین‌پال</h3>
   <label class="full-field">مرچنت‌آیدی<input type="password" name="zarinpal_merchant_id" value="" maxlength="36" autocomplete="new-password" placeholder="{{ $integrationSettings->zarinpal_merchant_id ? 'مرچنت‌آیدی ذخیره شده؛ برای تغییر وارد کن' : 'UUID مرچنت‌آیدی زرین‌پال' }}"></label>
   <label>محیط درگاه
@@ -114,6 +110,12 @@
    </select>
   </label>
   <button class="button button-dark" type="submit">ذخیره اطلاعات محرمانه</button>
+ </form>
+ <form method="POST" action="{{ route('admin.integrations.bale.register') }}" class="admin-form">
+  @csrf
+  <h3>ثبت وب‌هوک بله</h3>
+  <p class="settings-hint">ابتدا توکن و کلید محرمانه را در فرم بالا ذخیره کن؛ سپس وب‌هوک را ثبت یا به‌روزرسانی کن.</p>
+  <button class="button button-dark" type="submit">ثبت / به‌روزرسانی وب‌هوک بله</button>
  </form>
 </section>
 @endif
