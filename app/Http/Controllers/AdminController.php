@@ -141,6 +141,43 @@ class AdminController extends Controller {
   return redirect()->route('admin.products')->with('success','محصول به‌روزرسانی شد.');
  }
  public function stockHistory(Product $product): View { return view('admin.products.stock-history',['product'=>$product,'movements'=>StockMovement::with(['admin','order','variant'])->where('product_id',$product->id)->latest()->paginate(30)]); }
+ public function adjustStock(Request $request,Product $product) {
+  $data=$request->validate([
+   'variant_id'=>['nullable','integer','exists:product_variants,id'],
+   'direction'=>['required','in:add,remove'],
+   'quantity'=>['required','integer','min:1','max:1000000'],
+   'note'=>['required','string','min:3','max:500'],
+  ]);
+  DB::transaction(function()use($data,$product){
+   $locked=Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
+   $hasVariants=$locked->variants()->where('is_active',true)->exists();
+   if($hasVariants&&!$data['variant_id'])throw ValidationException::withMessages(['variant_id'=>'برای این محصول باید یک تنوع انتخاب شود.']);
+   if(!$hasVariants&&$data['variant_id'])throw ValidationException::withMessages(['variant_id'=>'این محصول تنوع فعال ندارد.']);
+   $variant=null;
+   if($data['variant_id']){
+    $variant=\\App\\Models\\ProductVariant::where('product_id',$locked->id)->whereKey($data['variant_id'])->lockForUpdate()->firstOrFail();
+   }
+   $previous=(int)($variant?$variant->stock:$locked->stock);
+   $delta=(int)$data['quantity']*($data['direction']==='add'?1:-1);
+   $next=$previous+$delta;
+   $reservations=DB::table('stock_reservations')->where('product_id',$locked->id)
+    ->when($variant,fn($query)=>$query->where('product_variant_id',$variant->id),fn($query)=>$query->whereNull('product_variant_id'))
+    ->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now())->sum('quantity');
+   if($next<(int)$reservations)throw ValidationException::withMessages(['quantity'=>'موجودی جدید نمی‌تواند از تعداد رزروشده کمتر باشد.']);
+   if($next<0)throw ValidationException::withMessages(['quantity'=>'موجودی برای این کاهش کافی نیست.']);
+   if($variant){$variant->update(['stock'=>$next]);}else{$locked->update(['stock'=>$next]);}
+   StockMovement::create([
+    'product_id'=>$locked->id,'product_variant_id'=>$variant?->id,'admin_user_id'=>auth()->id(),
+    'type'=>'adjustment','quantity'=>$delta,'previous_stock'=>$previous,'new_stock'=>$next,'note'=>$data['note'],
+   ]);
+   \\App\\Models\\AdminAuditLog::create([
+    'user_id'=>auth()->id(),'source'=>'web','action'=>'inventory.adjusted','subject_type'=>Product::class,'subject_id'=>$locked->id,
+    'metadata'=>['variant_id'=>$variant?->id,'quantity'=>$delta,'previous_stock'=>$previous,'new_stock'=>$next,'note'=>$data['note']],
+    'ip_address'=>request()->ip(),
+   ]);
+  });
+  return redirect()->route('admin.products.stock',$product)->with('success','موجودی با موفقیت اصلاح و در دفتر انبار ثبت شد.');
+ }
  public function deleteProduct(Product $product) { $deleted=DB::transaction(function()use($product){$locked=Product::whereKey($product->id)->lockForUpdate()->firstOrFail();$reserved=(int)DB::table('stock_reservations')->where('product_id',$locked->id)->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now())->sum('quantity');if($reserved>0)return false;$locked->delete();return true;});if(!$deleted)return back()->withErrors(['product'=>'این محصول در سفارش‌های در انتظار پرداخت رزرو شده و فعلاً قابل حذف نیست.']);if($product->image)Storage::disk('public')->delete($product->image);foreach($product->gallery??[] as $image)Storage::disk('public')->delete($image);if($product->model_3d)Storage::disk('public')->delete($product->model_3d);return back()->with('success','محصول حذف شد.'); }
  public function categories(): View { return view('admin.categories.index',['categories'=>Category::orderBy('sort_order')->paginate(30)]); }
  public function createCategory(): View { return view('admin.categories.form',['category'=>new Category()]); }
