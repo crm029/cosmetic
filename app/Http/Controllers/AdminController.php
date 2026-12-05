@@ -185,19 +185,24 @@ class AdminController extends Controller {
  }
  public function settings(): View { return view('admin.settings', ['settings'=>StoreSetting::current(),'integrationSettings'=>IntegrationSetting::current(),'deliveryOptions'=>DeliveryOption::orderBy('sort_order')->orderBy('id')->get()]); }
  public function updateSettings(Request $request) {
-  $data=$request->validate(['store_name'=>['required','string','max:150'],'tagline'=>['nullable','string','max:255'],'free_shipping_threshold_toman'=>['required','integer','min:0','max:100000000'],'support_mobile'=>['nullable','regex:/^09[0-9]{9}$/'],'support_email'=>['nullable','email','max:190'],'address'=>['nullable','string','max:1500'],'ink_color'=>['required','regex:/^#[0-9A-Fa-f]{6}$/'],'accent_color'=>['required','regex:/^#[0-9A-Fa-f]{6}$/'],'logo'=>['nullable','image','mimes:jpg,jpeg,png,webp,avif','max:2048'],'remove_logo'=>['nullable','boolean']]);
-  $settings=StoreSetting::current();$oldLogo=$settings->logo_path;$newLogo=null;
+  $data=$request->validate(['store_name'=>['required','string','max:150'],'tagline'=>['nullable','string','max:255'],'free_shipping_threshold_toman'=>['required','integer','min:0','max:100000000'],'support_mobile'=>['nullable','regex:/^09[0-9]{9}$/'],'support_email'=>['nullable','email','max:190'],'address'=>['nullable','string','max:1500'],'ink_color'=>['required','regex:/^#[0-9A-Fa-f]{6}$/'],'accent_color'=>['required','regex:/^#[0-9A-Fa-f]{6}$/'],'logo'=>['nullable','image','mimes:jpg,jpeg,png,webp,avif','max:2048'],'remove_logo'=>['nullable','boolean'],'hero_image'=>['nullable','image','mimes:png','max:5120'],'remove_hero_image'=>['nullable','boolean']]);
+  $settings=StoreSetting::current();$oldLogo=$settings->logo_path;$newLogo=null;$oldHero=$settings->hero_image_path;$newHero=null;
   $removeLogo=$request->boolean('remove_logo')&&!$request->hasFile('logo');
-  unset($data['logo'],$data['remove_logo']);
+  $removeHero=$request->boolean('remove_hero_image')&&!$request->hasFile('hero_image');
+  unset($data['logo'],$data['remove_logo'],$data['hero_image'],$data['remove_hero_image']);
   try {
    if($request->hasFile('logo')){$newLogo=$request->file('logo')->store('store','public');$data['logo_path']=$newLogo;}
    elseif($removeLogo)$data['logo_path']=null;
+   if($request->hasFile('hero_image')){$newHero=$request->file('hero_image')->store('store/hero','public');$data['hero_image_path']=$newHero;}
+   elseif($removeHero)$data['hero_image_path']=null;
    $settings->update($data);
   } catch(\Throwable $e) {
    if($newLogo)Storage::disk('public')->delete($newLogo);
+   if($newHero)Storage::disk('public')->delete($newHero);
    throw $e;
   }
   if(($newLogo||$removeLogo)&&$oldLogo&&$oldLogo!==$newLogo)Storage::disk('public')->delete($oldLogo);
+  if(($newHero||$removeHero)&&$oldHero&&$oldHero!==$newHero)Storage::disk('public')->delete($oldHero);
   return back()->with('success','تنظیمات فروشگاه ذخیره شد.');
  }
  public function storeDeliveryOption(Request $request) {
