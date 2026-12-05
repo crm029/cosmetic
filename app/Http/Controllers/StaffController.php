@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AdminAuditLog;
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class StaffController extends Controller
+{
+    public function index(): View
+    {
+        return view('admin.staff.index', [
+            'users' => User::with('roles')->orderBy('name')->paginate(30),
+            'roles' => Role::whereIn('name', ['admin', 'warehouse', 'seller'])->orderBy('id')->get(),
+        ]);
+    }
+
+    public function update(Request $request, User $user)
+    {
+        abort_if($user->is_super_admin, 403, 'حساب سوپرادمین از این بخش قابل تغییر نیست.');
+
+        $data = $request->validate([
+            'role_id' => ['nullable', 'integer', Rule::exists('roles', 'id')->whereIn('name', ['admin', 'warehouse', 'seller'])],
+            'bale_user_id' => ['nullable', 'string', 'max:32', 'regex:/^[0-9]{1,32}$/', Rule::unique('users', 'bale_user_id')->ignore($user->id)],
+            'is_active' => ['required', 'boolean'],
+        ]);
+
+        $role = !empty($data['role_id']) ? Role::whereIn('name', ['admin', 'warehouse', 'seller'])->findOrFail($data['role_id']) : null;
+
+        $user->forceFill([
+            'bale_user_id' => $data['bale_user_id'] ?: null,
+            'is_active' => $data['is_active'],
+        ])->save();
+        $user->roles()->sync($role ? [$role->id] : []);
+
+        AdminAuditLog::create([
+            'user_id' => $request->user()->id,
+            'source' => 'web',
+            'action' => 'staff.access.updated',
+            'subject_type' => User::class,
+            'subject_id' => $user->id,
+            'metadata' => [
+                'role' => $role?->name,
+                'bale_user_id' => $data['bale_user_id'] ?: null,
+                'is_active' => (bool) $data['is_active'],
+            ],
+            'ip_address' => $request->ip(),
+        ]);
+
+        return back()->with('success', 'دسترسی و اتصال بله کاربر ذخیره شد.');
+    }
+}
