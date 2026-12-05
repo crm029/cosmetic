@@ -35,7 +35,7 @@ Route::get('/terms',fn()=>view('pages.terms',['seoTitle'=>'قوانین خرید
 Route::get('/faq',fn()=>view('pages.faq',['seoTitle'=>'پرسش‌های متداول | '.StoreSetting::current()->store_name,'seoDescription'=>'پاسخ پرسش‌های رایج درباره خرید، پرداخت و پیگیری سفارش.']))->name('faq');
 Route::get('/contact',[ContactController::class,'index'])->name('contact.index');
 Route::post('/contact',[ContactController::class,'store'])->middleware('throttle:5,1')->name('contact.store');
-Route::get('/order/{order:order_number}/receipt',[OrderReceiptController::class,'show'])->middleware('signed')->name('orders.receipt');
+Route::get('/order/{order:order_number}/receipt',[OrderReceiptController::class,'show'])->middleware('signed')->name('orders.receipt');\nRoute::post('/order/{order:order_number}/card-transfer/receipt',[CardTransferController::class,'upload'])->middleware(['signed','throttle:5,10'])->name('orders.card-transfer.receipt');
 Route::get('/order/track',[OrderTrackingController::class,'index'])->name('orders.track');
 Route::post('/order/track',[OrderTrackingController::class,'lookup'])->middleware(['customer','throttle:order-track'])->name('orders.track.lookup');
 Route::post('/order/{order}/pay',[OrderTrackingController::class,'retryPayment'])->middleware(['customer','throttle:order-payment-retry'])->name('orders.pay.retry');
@@ -83,7 +83,7 @@ Route::middleware(['auth','admin'])->prefix('admin')->name('admin.')->group(func
  Route::get('/customers',[AdminController::class,'customers'])->name('customers');
  Route::get('/customers/{mobile}',[AdminController::class,'showCustomer'])->name('customers.show');
  Route::get('/orders',[AdminController::class,'orders'])->name('orders');
- Route::get('/orders/{order}',[AdminController::class,'showOrder'])->name('orders.show');
+ Route::get('/orders/{order}',[AdminController::class,'showOrder'])->name('orders.show');\n Route::get('/orders/{order}/receipt-file',[CardTransferController::class,'download'])->middleware('permission:receipts.review')->name('orders.receipt-file');\n Route::post('/orders/{order}/receipt-review',[CardTransferController::class,'review'])->middleware('permission:receipts.review')->name('orders.receipt-review');
  Route::patch('/orders/{order}',[AdminController::class,'updateOrderStatus'])->name('orders.update');
  Route::post('/orders/{order}/reconcile',[AdminController::class,'reconcileOrder'])->name('orders.reconcile');
  Route::post('/orders/{order}/refund',[AdminController::class,'recordRefund'])->middleware('throttle:10,1')->name('orders.refund');
