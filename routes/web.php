@@ -100,7 +100,7 @@ Route::middleware(['auth','admin','permission:catalog.view'])->prefix('admin')->
  Route::patch('/orders/{order}',[AdminController::class,'updateOrderStatus'])->middleware('permission:orders.manage')->name('orders.update');
  Route::post('/orders/{order}/reconcile',[AdminController::class,'reconcileOrder'])->middleware('permission:inventory.manage')->name('orders.reconcile');
  Route::post('/orders/{order}/refund',[AdminController::class,'recordRefund'])->middleware(['permission:receipts.review','throttle:10,1'])->name('orders.refund');
- Route::post('/orders/{order}/sms/{type}/retry',[AdminController::class,'retryOrderSms'])->whereIn('type',['payment','processing','handoff','shipment','delivery'])->middleware('throttle:10,1')->name('orders.sms.retry');
+ Route::post('/orders/{order}/sms/{type}/retry',[AdminController::class,'retryOrderSms'])->whereIn('type',['payment','processing','handoff','shipment','delivery'])->middleware(['permission:orders.manage','throttle:10,1'])->name('orders.sms.retry');
  Route::get('/products',[AdminController::class,'products'])->middleware('permission:catalog.view')->name('products');
  Route::get('/products/create',[AdminController::class,'createProduct'])->middleware('permission:catalog.manage')->name('products.create');
  Route::post('/products',[AdminController::class,'storeProduct'])->middleware('permission:catalog.manage')->name('products.store');
