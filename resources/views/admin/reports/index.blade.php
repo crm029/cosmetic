@@ -16,6 +16,8 @@
 
     <div class="admin-stats report-stats">
         <div><span>مجموع فروش پرداخت‌شده (تومان)</span><b>{{ number_format($paidRevenue) }}</b></div>
+        <div><span>فروش حضوری (تومان)</span><b>{{ number_format($posRevenue) }}</b></div>
+        <div><span>تعداد فاکتورهای حضوری</span><b>{{ number_format($posCount) }}</b></div>
         <div><span>تعداد سفارش‌ها</span><b>{{ number_format($orderCount) }}</b></div>
         <div><span>سفارش‌های پرداخت‌شده</span><b>{{ number_format($paidOrderCount) }}</b></div>
         <div><span>میانگین مبلغ سفارش پرداخت‌شده</span><b>{{ number_format($averageOrderValue) }}</b></div>
