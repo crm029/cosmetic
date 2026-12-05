@@ -195,7 +195,9 @@ class AdminController extends Controller {
    elseif($removeLogo)$data['logo_path']=null;
    if($request->hasFile('hero_image')){$newHero=$request->file('hero_image')->store('store/hero','public');$data['hero_image_path']=$newHero;}
    elseif($removeHero)$data['hero_image_path']=null;
-   $settings->update($data);
+   if($request->boolean('card_to_card_enabled')&&(!filled($settings->card_to_card_holder)||!filled($settings->card_to_card_number)))$errors['card_to_card']='برای فعال‌سازی کارت‌به‌کارت، نام صاحب حساب و شماره کارت را سوپرادمین ثبت کند.';
+  if($errors)return back()->withErrors($errors);
+  $settings->update($data);
   } catch(\Throwable $e) {
    if($newLogo)Storage::disk('public')->delete($newLogo);
    if($newHero)Storage::disk('public')->delete($newHero);
@@ -236,6 +238,9 @@ class AdminController extends Controller {
    'sms_domain'=>['required','string','max:20','regex:/^[A-Za-z0-9.-]+$/'],
    'zarinpal_merchant_id'=>['nullable','uuid'],
    'zarinpal_environment'=>['required','in:sandbox,production'],
+   'card_to_card_holder'=>['nullable','string','max:160'],
+   'card_to_card_number'=>['nullable','regex:/^[0-9 -]{16,24}$/'],
+   'card_to_card_iban'=>['nullable','regex:/^(IR)?[0-9]{24}$/'],
   ]);
   $settings=IntegrationSetting::current();
   $settings->sms_endpoint=$data['sms_endpoint'];
@@ -245,11 +250,12 @@ class AdminController extends Controller {
   if(filled($data['sms_password']??null))$settings->sms_password=$data['sms_password'];
   if(filled($data['zarinpal_merchant_id']??null))$settings->zarinpal_merchant_id=$data['zarinpal_merchant_id'];
   $settings->zarinpal_environment=$data['zarinpal_environment'];
+  foreach(['card_to_card_holder','card_to_card_number','card_to_card_iban'] as $field)if(filled($data[$field]??null))$settings->{$field}=$data[$field];
   $settings->save();
   return back()->with('success','اطلاعات محرمانه سرویس‌ها با رمزنگاری در دیتابیس ذخیره شد.');
  }
  public function updateIntegrationToggles(Request $request) {
-  $data=$request->validate(['sms_enabled'=>['required','boolean'],'zarinpal_enabled'=>['required','boolean']]);
+  $data=$request->validate(['sms_enabled'=>['required','boolean'],'zarinpal_enabled'=>['required','boolean'],'card_to_card_enabled'=>['required','boolean']]);
   $settings=IntegrationSetting::current();
   $errors=[];
   if($request->boolean('sms_enabled')&&!$settings->smsReady()) {
