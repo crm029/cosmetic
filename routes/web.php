@@ -32,7 +32,7 @@ Route::get('/checkout',[CheckoutController::class,'index'])->name('checkout.inde
 Route::post('/checkout',[CheckoutController::class,'store'])->middleware('throttle:10,1')->name('checkout.store');
 Route::post('/coupon/apply',[CouponController::class,'apply'])->middleware('throttle:10,1')->name('coupon.apply');
 Route::delete('/coupon',[CouponController::class,'remove'])->name('coupon.remove');
-Route::get('/payment/callback',[PaymentController::class,'callback'])->name('payment.callback');
+Route::get('/payment/callback',[PaymentController::class,'callback'])->middleware('throttle:60,1')->name('payment.callback');
 Route::get('/about',fn()=>view('pages.about',['seoTitle'=>'درباره ما | '.StoreSetting::current()->store_name,'seoDescription'=>'با داستان و رویکرد فروشگاه محصولات زیبایی آشنا شوید.']))->name('about');
 Route::get('/privacy',fn()=>view('pages.privacy',['seoTitle'=>'حریم خصوصی | '.StoreSetting::current()->store_name,'seoDescription'=>'نحوه استفاده از اطلاعات مشتریان و سفارش‌ها.']))->name('privacy');
 Route::get('/terms',fn()=>view('pages.terms',['seoTitle'=>'قوانین خرید | '.StoreSetting::current()->store_name,'seoDescription'=>'قوانین قیمت‌گذاری، پرداخت، ارسال و پیگیری سفارش.']))->name('terms');
