@@ -81,6 +81,7 @@ Route::middleware(['auth','admin','permission:catalog.view'])->prefix('admin')->
  Route::delete('/delivery-options/{deliveryOption}',[AdminController::class,'deleteDeliveryOption'])->middleware('permission:settings.manage')->name('delivery-options.delete');
  Route::patch('/integrations/toggles',[AdminController::class,'updateIntegrationToggles'])->middleware('permission:integrations.manage')->name('integrations.toggles');
  Route::put('/integrations/credentials',[AdminController::class,'updateIntegrationCredentials'])->middleware('superadmin')->name('integrations.credentials');
+ Route::post('/integrations/bale/register',[BaleWebhookController::class,'register'])->middleware('superadmin')->name('integrations.bale.register');
  Route::get('/messages',[AdminController::class,'messages'])->middleware('permission:reports.view')->name('messages');
  Route::patch('/messages/{message}/read',[AdminController::class,'markMessageRead'])->middleware('permission:reports.view')->name('messages.read');
  Route::get('/reports',[AdminController::class,'reports'])->middleware('permission:reports.view')->name('reports');
