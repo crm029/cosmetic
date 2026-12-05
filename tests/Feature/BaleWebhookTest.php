@@ -45,7 +45,7 @@ class BaleWebhookTest extends TestCase
             'update_id' => 1,
             'message' => [
                 'from' => ['id' => 123456],
-                'chat' => ['id' => 123456],
+                'chat' => ['id' => 123456, 'type' => 'private'],
                 'text' => '/start',
             ],
         ])->assertOk()->assertJson(['ok' => true]);
@@ -72,7 +72,7 @@ class BaleWebhookTest extends TestCase
         $this->postJson('/integrations/bale/webhook/'.str_repeat('a', 40), [
             'message' => [
                 'from' => ['id' => 999],
-                'chat' => ['id' => 999],
+                'chat' => ['id' => 999, 'type' => 'private'],
                 'text' => '/start',
             ],
         ])->assertOk();
