@@ -13,7 +13,9 @@ class User extends Authenticatable {
  protected function casts(): array { return ['email_verified_at'=>'datetime','password'=>'hashed','is_admin'=>'boolean','is_super_admin'=>'boolean','is_active'=>'boolean','loyalty_points'=>'integer','totp_secret'=>'encrypted','totp_enabled_at'=>'datetime','totp_last_used_step'=>'integer']; }
  public function loyaltyTransactions(): HasMany { return $this->hasMany(LoyaltyPointTransaction::class)->latest(); }
  public function roles(): BelongsToMany { return $this->belongsToMany(Role::class); }
- public function isStaffAccount(): bool {\n  return $this->is_admin || $this->is_super_admin || $this->roles()->exists();\n }\n public function hasPermission(string $permission): bool {
+ public function isStaffAccount(): bool {
+  return $this->is_admin || $this->is_super_admin || $this->roles()->exists();
+ }\n public function hasPermission(string $permission): bool {
   if($this->is_super_admin)return true;
   return $this->roles()->whereHas('permissions',fn($q)=>$q->where('permissions.name',$permission))->exists();
  }
