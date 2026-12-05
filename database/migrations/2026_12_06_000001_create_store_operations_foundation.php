@@ -76,6 +76,7 @@ return new class extends Migration {
         $now = now();
         $permissions = [
             'catalog.view' => 'مشاهده محصولات',
+            'reviews.manage' => 'مدیریت نظرات محصولات',
             'catalog.manage' => 'مدیریت محصولات',
             'inventory.view' => 'مشاهده موجودی',
             'inventory.manage' => 'مدیریت موجودی',
