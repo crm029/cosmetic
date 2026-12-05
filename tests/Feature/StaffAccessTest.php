@@ -67,7 +67,7 @@ class StaffAccessTest extends TestCase
 
         $secret = session('admin_totp_setup_secret');
         $this->assertIsString($secret);
-        $code = app(\\App\\Services\\TotpService::class)->codeAt($secret, now()->timestamp);
+        $code = app(\App\\Services\\TotpService::class)->codeAt($secret, now()->timestamp);
 
         $this->post('/admin/security/setup', ['code' => $code])
             ->assertRedirect(route('admin.dashboard'));
