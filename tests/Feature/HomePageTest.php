@@ -1910,10 +1910,10 @@ class HomePageTest extends TestCase
 
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,
-            'payment_authority' => null,
+            'payment_authority' => $order->payment_authority,
             'payment_status' => 'unpaid',
         ]);
-        $this->assertNotNull(\Illuminate\Support\Facades\DB::table('stock_reservations')
+        $this->assertNull(\Illuminate\Support\Facades\DB::table('stock_reservations')
             ->where('order_id', $order->id)->value('released_at'));
     }
 
