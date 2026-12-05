@@ -250,7 +250,7 @@ class PaymentOrderLifecycleTest extends TestCase
             ->exists());
     }
 
-    public function test_customer_cancelled_payment_releases_reservation_without_marking_order_paid(): void
+    public function test_unverified_cancel_callback_preserves_authority_and_stock_reservation(): void
     {
         [$order, $product] = $this->paidCandidate('CS-PAYMENT-CALLBACK-02');
 
@@ -262,12 +262,13 @@ class PaymentOrderLifecycleTest extends TestCase
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,
             'payment_status' => 'unpaid',
-            'payment_authority' => null,
+            'payment_authority' => $order->payment_authority,
         ]);
-        $this->assertSame(0, DB::table('stock_reservations')
+        $this->assertSame(1, DB::table('stock_reservations')
             ->where('order_id', $order->id)
             ->whereNull('released_at')
             ->whereNull('consumed_at')
+            ->where('expires_at', '>', now())
             ->count());
         $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 4]);
         $this->assertDatabaseCount('stock_movements', 0);
