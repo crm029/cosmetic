@@ -32,6 +32,7 @@ class StaffController extends Controller
         $role = !empty($data['role_id']) ? Role::whereIn('name', ['admin', 'warehouse', 'seller'])->findOrFail($data['role_id']) : null;
 
         $user->forceFill([
+            'is_admin' => false,
             'bale_user_id' => $data['bale_user_id'] ?: null,
             'is_active' => $data['is_active'],
         ])->save();
