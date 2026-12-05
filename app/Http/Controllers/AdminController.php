@@ -239,6 +239,8 @@ class AdminController extends Controller {
    'card_to_card_holder'=>['nullable','string','max:160'],
    'card_to_card_number'=>['nullable','regex:/^[0-9 -]{16,24}$/'],
    'card_to_card_iban'=>['nullable','regex:/^(IR)?[0-9]{24}$/'],
+   'bale_bot_token'=>['nullable','string','max:500'],
+   'bale_webhook_secret'=>['nullable','string','min:32','max:128','regex:/^[A-Za-z0-9_-]+$/'],
   ]);
   $settings=IntegrationSetting::current();
   $settings->sms_endpoint=$data['sms_endpoint'];
@@ -249,14 +251,17 @@ class AdminController extends Controller {
   if(filled($data['zarinpal_merchant_id']??null))$settings->zarinpal_merchant_id=$data['zarinpal_merchant_id'];
   $settings->zarinpal_environment=$data['zarinpal_environment'];
   foreach(['card_to_card_holder','card_to_card_number','card_to_card_iban'] as $field)if(filled($data[$field]??null))$settings->{$field}=$data[$field];
+  if(filled($data['bale_bot_token']??null))$settings->bale_bot_token=$data['bale_bot_token'];
+  if(filled($data['bale_webhook_secret']??null))$settings->bale_webhook_secret=$data['bale_webhook_secret'];
   $settings->save();
   return back()->with('success','اطلاعات محرمانه سرویس‌ها با رمزنگاری در دیتابیس ذخیره شد.');
  }
  public function updateIntegrationToggles(Request $request) {
-  $data=$request->validate(['sms_enabled'=>['required','boolean'],'zarinpal_enabled'=>['required','boolean'],'card_to_card_enabled'=>['sometimes','boolean']]);
+  $data=$request->validate(['sms_enabled'=>['required','boolean'],'zarinpal_enabled'=>['required','boolean'],'card_to_card_enabled'=>['sometimes','boolean'],'bale_bot_enabled'=>['sometimes','boolean']]);
   $settings=IntegrationSetting::current();
   // Older settings forms do not submit this new toggle; preserve its saved value.
   $data['card_to_card_enabled']=$request->has('card_to_card_enabled') ? $request->boolean('card_to_card_enabled') : (bool)$settings->card_to_card_enabled;
+  $data['bale_bot_enabled']=$request->has('bale_bot_enabled') ? $request->boolean('bale_bot_enabled') : (bool)$settings->bale_bot_enabled;
   $errors=[];
   if($request->boolean('sms_enabled')&&!$settings->smsReady()) {
    $errors['sms']='برای فعال‌سازی پیامک، آدرس، شماره فرستنده، نام کاربری و رمز معتبر را ابتدا در بخش سوپرادمین ثبت کنید.';
@@ -266,6 +271,9 @@ class AdminController extends Controller {
   }
   if($request->boolean('card_to_card_enabled')&&(!filled($settings->card_to_card_holder)||!preg_match('/^[0-9 -]{16,24}$/',(string)$settings->card_to_card_number))) {
    $errors['card_to_card']='برای فعال‌سازی کارت‌به‌کارت، نام صاحب حساب و شماره کارت معتبر را سوپرادمین ثبت کند.';
+  }
+  if($request->boolean('bale_bot_enabled')&&(!filled($settings->bale_bot_token)||!filled($settings->bale_webhook_secret))) {
+   $errors['bale_bot']='برای فعال‌سازی ربات بله، توکن و کلید وب‌هوک را ابتدا سوپرادمین ثبت کند.';
   }
   if($errors)return back()->withErrors($errors);
   $settings->update($data);
