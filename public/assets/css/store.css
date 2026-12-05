@@ -835,3 +835,5 @@ html[data-theme="pomegranate"] body.storefront .taha-cart span{
 .taha-scene.is-three-dimensional .taha-pedestal,
 .taha-scene.is-three-dimensional .taha-orb{opacity:0;visibility:hidden;}
 .taha-scene.is-three-dimensional canvas{z-index:2!important;}
+/* Interactive 3D hero controls hint */
+.taha-scene.is-three-dimensional::after{content:'برای چرخش، بکشید  ·  اسکرول یا دو انگشت برای بزرگ‌نمایی';position:absolute;right:16px;bottom:12px;z-index:3;padding:7px 11px;border:1px solid var(--taha-line,rgba(80,60,45,.16));border-radius:30px;background:rgba(255,250,245,.72);color:var(--taha-muted,#81796f);font:10px/1.7 "Vazirmatn",sans-serif;backdrop-filter:blur(8px);pointer-events:none}
