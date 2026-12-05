@@ -7,7 +7,6 @@ use App\Models\OrderStatusHistory;
 use App\Services\ZarinpalService;
 use App\Services\SmsService;
 use App\Services\OrderFulfillmentService;
-use App\Services\StockReservationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
@@ -54,8 +53,7 @@ class PaymentController extends Controller
         Request $request,
         ZarinpalService $gateway,
         SmsService $sms,
-        OrderFulfillmentService $fulfillment,
-        StockReservationService $reservations
+        OrderFulfillmentService $fulfillment
     ) {
         Log::info('PAYMENT CALLBACK: بازگشت از درگاه دریافت شد', [
             'authority_exists' => $request->filled('Authority'),
