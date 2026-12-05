@@ -89,35 +89,12 @@ class PaymentController extends Controller
                 'gateway_status' => $status,
             ]);
 
-            $alreadyPaid = DB::transaction(function () use (
-                $order,
-                $reservations,
-                $authority
-            ) {
-                $locked = Order::whereKey($order->id)
-                    ->lockForUpdate()
-                    ->first();
+            // Callback query parameters are public and can be forged. A non-OK
+            // status is not proof that the gateway rejected the transaction.
+            // Keep the authority and reservation until verification or expiry.
+            $order->refresh();
 
-                if (!$locked) {
-                    return false;
-                }
-
-                if (
-                    $locked->payment_status === 'paid'
-                    || $locked->payment_status === 'refunded'
-                ) {
-                    return true;
-                }
-
-                if ($locked->payment_authority === $authority) {
-                    $reservations->releaseForOrder($locked);
-                    $locked->update(['payment_authority' => null]);
-                }
-
-                return false;
-            });
-
-            if ($alreadyPaid) {
+            if (in_array($order->payment_status, ['paid', 'refunded'], true)) {
                 Log::info('PAYMENT CALLBACK: سفارش قبلاً پرداخت شده است', [
                     'order_number' => $order->order_number,
                 ]);
@@ -132,7 +109,7 @@ class PaymentController extends Controller
                 );
             }
 
-            Log::info('PAYMENT CALLBACK: رزرو موجودی سفارش آزاد شد', [
+            Log::info('PAYMENT CALLBACK: وضعیت ناموفق تأیید نشده؛ رزرو تا پایان مهلت حفظ شد', [
                 'order_number' => $order->order_number,
             ]);
 
@@ -158,24 +135,8 @@ class PaymentController extends Controller
                         'order_number' => $order->order_number,
                     ]);
 
-                    DB::transaction(function () use (
-                        $order,
-                        $reservations,
-                        $authority
-                    ) {
-                        $locked = Order::whereKey($order->id)
-                            ->lockForUpdate()
-                            ->first();
-
-                        if (
-                            $locked
-                            && $locked->payment_status !== 'paid'
-                            && $locked->payment_authority === $authority
-                        ) {
-                            $reservations->releaseForOrder($locked);
-                            $locked->update(['payment_authority' => null]);
-                        }
-                    });
+                    // Preserve the authority and reservation when verification fails;
+                    // transient gateway errors must not invalidate a real payment.
 
                     return $this->result(
                         $order->fresh(),
