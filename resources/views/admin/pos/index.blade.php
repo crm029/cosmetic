@@ -60,23 +60,25 @@ $catalog = $products->map(fn($product) => [
 (() => {
  const catalog = @json($catalog);
  const lines = document.getElementById('pos-lines');
+ let rowIndex = 0;
  const total = document.getElementById('pos-total');
  const money = n => new Intl.NumberFormat('fa-IR').format(n) + ' تومان';
  const makeRow = () => {
+  const index = rowIndex++;
   const row = document.createElement('div');
   row.className = 'admin-row';
   row.style.alignItems = 'center';
   const product = document.createElement('select');
-  product.name = 'items[][product_id]';
+  product.name = `items[${index}][product_id]`;
   product.required = true;
   const empty = new Option('انتخاب محصول', '');
   product.add(empty);
   catalog.forEach(p => product.add(new Option(p.name + (p.sku ? ' · '+p.sku : ''), p.id)));
   const variant = document.createElement('select');
-  variant.name = 'items[][variant_id]';
+  variant.name = `items[${index}][variant_id]`;
   variant.add(new Option('بدون تنوع', ''));
   const quantity = document.createElement('input');
-  quantity.type = 'number'; quantity.name = 'items[][quantity]';
+  quantity.type = 'number'; quantity.name = `items[${index}][quantity]`;
   quantity.min = '1'; quantity.max = '100'; quantity.value = '1'; quantity.required = true;
   const remove = document.createElement('button');
   remove.type = 'button'; remove.textContent = 'حذف'; remove.className = 'button';
