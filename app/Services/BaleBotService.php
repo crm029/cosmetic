@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\IntegrationSetting;
+use Illuminate\Support\Facades\Http;
+use RuntimeException;
+
+class BaleBotService
+{
+    private function request(string $method, array $payload): array
+    {
+        $settings = IntegrationSetting::current();
+        if (!$settings->bale_bot_enabled || !filled($settings->bale_bot_token)) {
+            throw new RuntimeException('ربات بله فعال یا پیکربندی نشده است.');
+        }
+
+        $response = Http::acceptJson()
+            ->asJson()
+            ->timeout(10)
+            ->post('https://tapi.bale.ai/bot'.$settings->bale_bot_token.'/'.$method, $payload);
+
+        if (!$response->successful() || !$response->json('ok')) {
+            throw new RuntimeException('ارتباط با API بله ناموفق بود.');
+        }
+
+        return (array) $response->json('result', []);
+    }
+
+    public function sendMessage(string|int $chatId, string $text, array $replyMarkup = []): array
+    {
+        $payload = ['chat_id' => $chatId, 'text' => mb_substr($text, 0, 4000)];
+        if ($replyMarkup) {
+            $payload['reply_markup'] = $replyMarkup;
+        }
+
+        return $this->request('sendMessage', $payload);
+    }
+
+    public function answerCallback(string $callbackId, string $text = ''): void
+    {
+        $payload = ['callback_query_id' => $callbackId];
+        if ($text !== '') {
+            $payload['text'] = mb_substr($text, 0, 180);
+        }
+
+        $this->request('answerCallbackQuery', $payload);
+    }
+}
