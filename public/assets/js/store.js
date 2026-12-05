@@ -144,7 +144,11 @@ function mountProductModel(container){
   const animate=()=>{if(document.hidden){frame=null;return;}frame=requestAnimationFrame(animate);controls.update();render()};const start=()=>{if(!reduced&&!frame&&!document.hidden)animate()};visibilityHandler=()=>{if(document.hidden){if(frame)cancelAnimationFrame(frame);frame=null}else start()};document.addEventListener('visibilitychange',visibilityHandler);if(!reduced)start();else render();
  }catch(error){if(frame)cancelAnimationFrame(frame);if(observer)observer.disconnect();if(visibilityHandler)document.removeEventListener('visibilitychange',visibilityHandler);if(controls)controls.dispose();if(renderer){renderer.dispose();renderer.domElement.remove()}const fallback=container.querySelector('.product-3d-fallback');if(fallback)fallback.hidden=false;container.setAttribute('aria-label','نمایش سه‌بعدی در دسترس نیست؛ تصویر جایگزین محصول نمایش داده شده است.')}
 }
-const tahaScene=document.querySelector('.taha-scene');if(tahaScene)mountTahaHero3D(tahaScene);\nconst hero=document.querySelector('.hero-art');if(hero&&!reduced)mountHero3D(hero);
+const tahaScene = document.querySelector('.taha-scene');
+if (tahaScene) mountTahaHero3D(tahaScene);
+
+const hero = document.querySelector('.hero-art');
+if (hero && !reduced) mountHero3D(hero);
 const productViewer=document.querySelector('.product-3d-viewer');if(productViewer)mountProductModel(productViewer);
 const productStage=document.querySelector('[data-3d-placeholder="true"]');if(productStage&&!productViewer&&!reduced)mountHero3D(productStage);
 
