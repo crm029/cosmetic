@@ -7,6 +7,7 @@
 - [گزارش ممیزی امنیتی و چک‌لیست انتشار](docs/SECURITY_AUDIT.md)
 - [سیاست گزارش آسیب‌پذیری](SECURITY.md)
 - [چک‌لیست تحویل و راه‌اندازی عملیاتی](docs/GO_LIVE_CHECKLIST.md)
+- [راهنمای انتقال به هاست و تست اولیه](docs/HOSTING_TEST_GUIDE_FA.md)
 
 ## فناوری‌ها
 - Laravel 13 / PHP 8.3+
