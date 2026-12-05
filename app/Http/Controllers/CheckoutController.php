@@ -74,6 +74,8 @@ class CheckoutController extends Controller {
   return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','settings','deliveryOptions','selectedDeliveryOption','integrationSettings'));
  }
  public function store(Request $request,ZarinpalService $gateway,StockReservationService $reservations): Response {
+  // Preserve the historical checkout contract: omitted method means Zarinpal.
+  $request->merge(['payment_method'=>$request->input('payment_method','zarinpal')]);
   $data=$request->validate(['customer_name'=>['required','string','max:120'],'mobile'=>['required','regex:/^09[0-9]{9}$/'],'email'=>['nullable','email','max:190'],'delivery_option_id'=>['required','integer','exists:delivery_options,id'],'payment_method'=>['required','in:zarinpal,card_to_card'],'notes'=>['nullable','string','max:1000']]);
   $deliveryOption=DeliveryOption::whereKey($data['delivery_option_id'])->where('is_active',true)->first();
   if(!$deliveryOption)return redirect()->route('checkout.index')->withErrors(['delivery_option_id'=>'روش دریافت انتخاب‌شده دیگر فعال نیست؛ لطفاً روش دیگری انتخاب کنید.'])->withInput();
