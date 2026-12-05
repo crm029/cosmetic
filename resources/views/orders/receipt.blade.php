@@ -121,6 +121,15 @@
         <section class="receipt-panel">
             <h2>اطلاعات سفارش</h2>
             <div class="receipt-info-list">
+            @if($order->payment_method === 'card_to_card' && $order->payment_status === 'unpaid')
+                <div class="receipt-info-row"><span>روش پرداخت</span><strong>کارت‌به‌کارت</strong></div>
+                <div class="receipt-info-row"><span>صاحب کارت</span><strong>{{ $integrationSettings->card_to_card_holder }}</strong></div>
+                <div class="receipt-info-row"><span>شماره کارت</span><strong dir="ltr">{{ $integrationSettings->card_to_card_number }}</strong></div>
+                @if($integrationSettings->card_to_card_iban)
+                    <div class="receipt-info-row"><span>شماره شبا</span><strong dir="ltr">{{ $integrationSettings->card_to_card_iban }}</strong></div>
+                @endif
+            @endif
+
                 <div class="receipt-info-row"><span>نام مشتری</span><strong>{{ $order->customer_name }}</strong></div>
                 <div class="receipt-info-row"><span>شماره موبایل</span><strong dir="ltr">{{ $order->mobile }}</strong></div>
                 <div class="receipt-info-row"><span>روش دریافت</span><strong>{{ $order->delivery_option_name ?: ($isPickup ? 'تحویل حضوری' : 'ارسال با پست / پیک') }}</strong></div>
@@ -186,6 +195,23 @@
         </section>
     </div>
 
+
+    @if($order->payment_method === 'card_to_card' && $order->payment_status === 'unpaid')
+        <section class="receipt-panel" style="margin-top:24px">
+            <h2>پرداخت کارت‌به‌کارت</h2>
+            <p>وضعیت رسید: {{ ['pending'=>'در انتظار بررسی','approved'=>'تأییدشده','rejected'=>'ردشده'][$order->receipt_status] ?? 'رسید ثبت نشده' }}</p>
+            @if($order->receipt_review_note)<p>{{ $order->receipt_review_note }}</p>@endif
+            @if($order->receipt_status !== 'pending')
+                <form method="POST" enctype="multipart/form-data" action="{{ URL::temporarySignedRoute('orders.card-transfer.receipt', now()->addDay(), ['order'=>$order->order_number]) }}">
+                    @csrf
+                    <label>تصویر یا PDF رسید (حداکثر ۵ مگابایت)<input type="file" name="receipt" accept=".jpg,.jpeg,.png,.webp,.pdf" required></label>
+                    <button class="button button-dark" type="submit">ارسال رسید پرداخت</button>
+                </form>
+            @else
+                <p>رسید شما برای بررسی ارسال شده است.</p>
+            @endif
+        </section>
+    @endif
     <div class="receipt-actions">
         <a class="button button-dark" href="{{ route('shop') }}">ادامه خرید <span>←</span></a>
         <a class="receipt-back-link" href="{{ route('orders.track') }}">پیگیری سایر سفارش‌ها</a>

@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 class ProductReviewController extends Controller {
  public function store(Request $request,Product $product) {
-  abort_unless(auth()->check()&&!auth()->user()->is_admin,403);
+  abort_unless(auth()->check()&&!auth()->user()->isStaffAccount(),403);
   $data=$request->validate(['rating'=>['required','integer','between:1,5'],'title'=>['nullable','string','max:120'],'body'=>['required','string','min:10','max:2000']]);
   $order=Order::where('user_id',auth()->id())->where('payment_status','paid')->whereHas('items',fn($q)=>$q->where('product_id',$product->id))->latest()->first();
   if(!$order)return back()->withErrors(['review'=>'ثبت نظر فقط برای خریداران تأییدشده این محصول امکان‌پذیر است.']);

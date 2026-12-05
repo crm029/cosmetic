@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class IntegrationSetting extends Model
 {
-    protected $hidden = ['sms_password', 'zarinpal_merchant_id'];
+    protected $hidden = ['sms_password', 'zarinpal_merchant_id', 'bale_bot_token', 'bale_webhook_secret'];
 
     protected $fillable = [
         'sms_enabled',
@@ -18,6 +18,8 @@ class IntegrationSetting extends Model
         'zarinpal_enabled',
         'zarinpal_merchant_id',
         'zarinpal_environment',
+        'card_to_card_enabled', 'card_to_card_holder', 'card_to_card_number', 'card_to_card_iban',
+        'bale_bot_token', 'bale_webhook_secret', 'bale_bot_enabled',
     ];
 
     protected function casts(): array
@@ -27,6 +29,10 @@ class IntegrationSetting extends Model
             'sms_password' => 'encrypted',
             'zarinpal_enabled' => 'boolean',
             'zarinpal_merchant_id' => 'encrypted',
+            'card_to_card_enabled' => 'boolean',
+            'bale_bot_enabled' => 'boolean',
+            'bale_bot_token' => 'encrypted',
+            'bale_webhook_secret' => 'encrypted',
         ];
     }
 

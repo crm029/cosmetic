@@ -68,6 +68,10 @@
   @csrf @method('PATCH')
   <input type="hidden" name="sms_enabled" value="0">
   <label class="full-field"><input type="checkbox" name="sms_enabled" value="1" @checked(old('sms_enabled',$integrationSettings->sms_enabled))> فعال‌سازی ارسال پیامک</label>
+  <input type="hidden" name="card_to_card_enabled" value="0">
+  <label class="full-field"><input type="checkbox" name="card_to_card_enabled" value="1" @checked(old('card_to_card_enabled',$integrationSettings->card_to_card_enabled))> فعال‌سازی پرداخت کارت‌به‌کارت</label>
+  <input type="hidden" name="bale_bot_enabled" value="0">
+  <label class="full-field"><input type="checkbox" name="bale_bot_enabled" value="1" @checked(old('bale_bot_enabled',$integrationSettings->bale_bot_enabled))> فعال‌سازی ربات تعاملی بله</label>
   <input type="hidden" name="zarinpal_enabled" value="0">
   <label class="full-field"><input type="checkbox" name="zarinpal_enabled" value="1" @checked(old('zarinpal_enabled',$integrationSettings->zarinpal_enabled))> فعال‌سازی درگاه زرین‌پال</label>
   <button class="button button-dark" type="submit">ذخیره وضعیت سرویس‌ها</button>
@@ -89,6 +93,14 @@
   <label>رمز عبور (PASSWORD)<input type="password" name="sms_password" value="" maxlength="500" autocomplete="new-password" placeholder="{{ $integrationSettings->sms_password ? 'رمز ذخیره شده؛ برای تغییر وارد کن' : 'رمز پنل پیامکی' }}"></label>
   <label>پارامتر DOMAIN<input name="sms_domain" value="{{ old('sms_domain',$integrationSettings->sms_domain ?: '0098') }}" maxlength="20"></label>
   <p class="settings-hint full-field">دامنه API در آدرس بالا تنظیم می‌شود؛ مقدار پارامتر DOMAIN طبق مستندات 0098 برابر 0098 است.</p>
+  <h3>اطلاعات کارت‌به‌کارت</h3>
+  <label>نام صاحب کارت<input name="card_to_card_holder" value="{{ old('card_to_card_holder',$integrationSettings->card_to_card_holder) }}" maxlength="160"></label>
+  <label>شماره کارت<input name="card_to_card_number" value="{{ old('card_to_card_number',$integrationSettings->card_to_card_number) }}" maxlength="24" inputmode="numeric"></label>
+  <label class="full-field">شماره شبا (اختیاری)<input name="card_to_card_iban" value="{{ old('card_to_card_iban',$integrationSettings->card_to_card_iban) }}" maxlength="26"></label>
+  <h3>ربات تعاملی بله</h3>
+  <label class="full-field">توکن ربات بله<input type="password" name="bale_bot_token" value="" maxlength="500" autocomplete="new-password" placeholder="{{ $integrationSettings->bale_bot_token ? 'توکن ذخیره شده؛ برای تغییر وارد کن' : 'توکن دریافتی از BotFather' }}"></label>
+  <label class="full-field">کلید محرمانه وب‌هوک<input type="password" name="bale_webhook_secret" value="" minlength="32" maxlength="128" autocomplete="new-password" placeholder="{{ $integrationSettings->bale_webhook_secret ? 'کلید ذخیره شده؛ برای تغییر وارد کن' : 'یک کلید تصادفی حداقل ۳۲ کاراکتری' }}"></label>
+  <p class="settings-hint full-field">توکن و کلید وب‌هوک رمزنگاری‌شده ذخیره می‌شوند. نشانی وب‌هوک پس از ذخیره تنظیمات از مسیر اختصاصی بله قابل اتصال است.</p>
   <h3>درگاه زرین‌پال</h3>
   <label class="full-field">مرچنت‌آیدی<input type="password" name="zarinpal_merchant_id" value="" maxlength="36" autocomplete="new-password" placeholder="{{ $integrationSettings->zarinpal_merchant_id ? 'مرچنت‌آیدی ذخیره شده؛ برای تغییر وارد کن' : 'UUID مرچنت‌آیدی زرین‌پال' }}"></label>
   <label>محیط درگاه
@@ -98,6 +110,12 @@
    </select>
   </label>
   <button class="button button-dark" type="submit">ذخیره اطلاعات محرمانه</button>
+ </form>
+ <form method="POST" action="{{ route('admin.integrations.bale.register') }}" class="admin-form">
+  @csrf
+  <h3>ثبت وب‌هوک بله</h3>
+  <p class="settings-hint">ابتدا توکن و کلید محرمانه را در فرم بالا ذخیره کن؛ سپس وب‌هوک را ثبت یا به‌روزرسانی کن.</p>
+  <button class="button button-dark" type="submit">ثبت / به‌روزرسانی وب‌هوک بله</button>
  </form>
 </section>
 @endif

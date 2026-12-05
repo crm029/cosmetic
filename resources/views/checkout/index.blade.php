@@ -78,6 +78,18 @@
             </section>
 
 
+            <section class="checkout-card">
+                <div class="checkout-card-heading"><span class="checkout-card-number">04</span><div><h2>روش پرداخت</h2><p>روش پرداخت سفارش را انتخاب کنید.</p></div></div>
+                @if($integrationSettings->zarinpal_enabled)
+                    <label class="delivery-choice"><input type="radio" name="payment_method" value="zarinpal" @checked(old('payment_method','zarinpal')==='zarinpal') required><span class="delivery-choice-copy"><strong>پرداخت آنلاین با زرین‌پال</strong><small>پرداخت امن از طریق درگاه بانکی</small></span></label>
+                @endif
+                @if($integrationSettings->card_to_card_enabled)
+                    <label class="delivery-choice"><input type="radio" name="payment_method" value="card_to_card" @checked(old('payment_method')==='card_to_card') required><span class="delivery-choice-copy"><strong>کارت‌به‌کارت</strong><small>پس از ثبت سفارش، اطلاعات کارت و امکان ارسال رسید نمایش داده می‌شود.</small></span></label>
+                @endif
+                @if(!$integrationSettings->zarinpal_enabled && !$integrationSettings->card_to_card_enabled)
+                    <p class="notice-error">در حال حاضر روش پرداخت فعالی وجود ندارد.</p>
+                @endif
+            </section>
         </div>
 
         <aside class="checkout-summary-card">
@@ -94,7 +106,7 @@
             </div>
             <div class="checkout-total-row"><span>مبلغ قابل پرداخت</span><strong id="checkout-grand-total">{{ number_format($total) }} <small>تومان</small></strong></div>
             <button class="checkout-submit-button" type="submit">ثبت سفارش و پرداخت امن <span>←</span></button>
-            <div class="checkout-secure-note"><span>◇</span><p>پرداخت از طریق درگاه امن زرین‌پال انجام می‌شود. اطلاعات پرداخت شما در این فروشگاه ذخیره نمی‌شود.</p></div>
+            <div class="checkout-secure-note"><span>◇</span><p>اطلاعات پرداخت فقط برای ثبت و پیگیری سفارش استفاده می‌شود.</p></div>
             <a class="checkout-back-link" href="{{ route('cart.index') }}">بازگشت و ویرایش سبد خرید</a>
         </aside>
     </form>

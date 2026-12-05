@@ -5,6 +5,9 @@ use App\Models\ContactMessage;
 use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Models\AdminAuditLog;
+use App\Models\PosSale;
 use App\Models\StoreSetting;
 use App\Models\DeliveryOption;
 use App\Models\IntegrationSetting;
@@ -141,6 +144,43 @@ class AdminController extends Controller {
   return redirect()->route('admin.products')->with('success','محصول به‌روزرسانی شد.');
  }
  public function stockHistory(Product $product): View { return view('admin.products.stock-history',['product'=>$product,'movements'=>StockMovement::with(['admin','order','variant'])->where('product_id',$product->id)->latest()->paginate(30)]); }
+ public function adjustStock(Request $request,Product $product) {
+  $data=$request->validate([
+   'variant_id'=>['nullable','integer','exists:product_variants,id'],
+   'direction'=>['required','in:add,remove'],
+   'quantity'=>['required','integer','min:1','max:1000000'],
+   'note'=>['required','string','min:3','max:500'],
+  ]);
+  DB::transaction(function()use($data,$product){
+   $locked=Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
+   $hasVariants=$locked->variants()->where('is_active',true)->exists();
+   if($hasVariants&&empty($data['variant_id']))throw ValidationException::withMessages(['variant_id'=>'برای این محصول باید یک تنوع انتخاب شود.']);
+   if(!$hasVariants&&!empty($data['variant_id']))throw ValidationException::withMessages(['variant_id'=>'این محصول تنوع فعال ندارد.']);
+   $variant=null;
+   if(!empty($data['variant_id'])){
+    $variant=ProductVariant::where('product_id',$locked->id)->where('is_active',true)->whereKey($data['variant_id'])->lockForUpdate()->firstOrFail();
+   }
+   $previous=(int)($variant?$variant->stock:$locked->stock);
+   $delta=(int)$data['quantity']*($data['direction']==='add'?1:-1);
+   $next=$previous+$delta;
+   $reservations=DB::table('stock_reservations')->where('product_id',$locked->id)
+    ->when($variant,fn($query)=>$query->where('product_variant_id',$variant->id),fn($query)=>$query->whereNull('product_variant_id'))
+    ->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now())->sum('quantity');
+   if($next<(int)$reservations)throw ValidationException::withMessages(['quantity'=>'موجودی جدید نمی‌تواند از تعداد رزروشده کمتر باشد.']);
+   if($next<0)throw ValidationException::withMessages(['quantity'=>'موجودی برای این کاهش کافی نیست.']);
+   if($variant){$variant->update(['stock'=>$next]);}else{$locked->update(['stock'=>$next]);}
+   StockMovement::create([
+    'product_id'=>$locked->id,'product_variant_id'=>$variant?->id,'admin_user_id'=>auth()->id(),
+    'type'=>'adjustment','quantity'=>$delta,'previous_stock'=>$previous,'new_stock'=>$next,'note'=>$data['note'],
+   ]);
+   AdminAuditLog::create([
+    'user_id'=>auth()->id(),'source'=>'web','action'=>'inventory.adjusted','subject_type'=>Product::class,'subject_id'=>$locked->id,
+    'metadata'=>['variant_id'=>$variant?->id,'quantity'=>$delta,'previous_stock'=>$previous,'new_stock'=>$next,'note'=>$data['note']],
+    'ip_address'=>request()->ip(),
+   ]);
+  });
+  return redirect()->route('admin.products.stock',$product)->with('success','موجودی با موفقیت اصلاح و در دفتر انبار ثبت شد.');
+ }
  public function deleteProduct(Product $product) { $deleted=DB::transaction(function()use($product){$locked=Product::whereKey($product->id)->lockForUpdate()->firstOrFail();$reserved=(int)DB::table('stock_reservations')->where('product_id',$locked->id)->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now())->sum('quantity');if($reserved>0)return false;$locked->delete();return true;});if(!$deleted)return back()->withErrors(['product'=>'این محصول در سفارش‌های در انتظار پرداخت رزرو شده و فعلاً قابل حذف نیست.']);if($product->image)Storage::disk('public')->delete($product->image);foreach($product->gallery??[] as $image)Storage::disk('public')->delete($image);if($product->model_3d)Storage::disk('public')->delete($product->model_3d);return back()->with('success','محصول حذف شد.'); }
  public function categories(): View { return view('admin.categories.index',['categories'=>Category::orderBy('sort_order')->paginate(30)]); }
  public function createCategory(): View { return view('admin.categories.form',['category'=>new Category()]); }
@@ -195,7 +235,7 @@ class AdminController extends Controller {
    elseif($removeLogo)$data['logo_path']=null;
    if($request->hasFile('hero_image')){$newHero=$request->file('hero_image')->store('store/hero','public');$data['hero_image_path']=$newHero;}
    elseif($removeHero)$data['hero_image_path']=null;
-   $settings->update($data);
+  $settings->update($data);
   } catch(\Throwable $e) {
    if($newLogo)Storage::disk('public')->delete($newLogo);
    if($newHero)Storage::disk('public')->delete($newHero);
@@ -236,6 +276,11 @@ class AdminController extends Controller {
    'sms_domain'=>['required','string','max:20','regex:/^[A-Za-z0-9.-]+$/'],
    'zarinpal_merchant_id'=>['nullable','uuid'],
    'zarinpal_environment'=>['required','in:sandbox,production'],
+   'card_to_card_holder'=>['nullable','string','max:160'],
+   'card_to_card_number'=>['nullable','regex:/^[0-9 -]{16,24}$/'],
+   'card_to_card_iban'=>['nullable','regex:/^(IR)?[0-9]{24}$/'],
+   'bale_bot_token'=>['nullable','string','max:500'],
+   'bale_webhook_secret'=>['nullable','string','min:32','max:128','regex:/^[A-Za-z0-9_-]+$/'],
   ]);
   $settings=IntegrationSetting::current();
   $settings->sms_endpoint=$data['sms_endpoint'];
@@ -245,18 +290,30 @@ class AdminController extends Controller {
   if(filled($data['sms_password']??null))$settings->sms_password=$data['sms_password'];
   if(filled($data['zarinpal_merchant_id']??null))$settings->zarinpal_merchant_id=$data['zarinpal_merchant_id'];
   $settings->zarinpal_environment=$data['zarinpal_environment'];
+  foreach(['card_to_card_holder','card_to_card_number','card_to_card_iban'] as $field)if(filled($data[$field]??null))$settings->{$field}=$data[$field];
+  if(filled($data['bale_bot_token']??null))$settings->bale_bot_token=$data['bale_bot_token'];
+  if(filled($data['bale_webhook_secret']??null))$settings->bale_webhook_secret=$data['bale_webhook_secret'];
   $settings->save();
   return back()->with('success','اطلاعات محرمانه سرویس‌ها با رمزنگاری در دیتابیس ذخیره شد.');
  }
  public function updateIntegrationToggles(Request $request) {
-  $data=$request->validate(['sms_enabled'=>['required','boolean'],'zarinpal_enabled'=>['required','boolean']]);
+  $data=$request->validate(['sms_enabled'=>['required','boolean'],'zarinpal_enabled'=>['required','boolean'],'card_to_card_enabled'=>['sometimes','boolean'],'bale_bot_enabled'=>['sometimes','boolean']]);
   $settings=IntegrationSetting::current();
+  // Older settings forms do not submit this new toggle; preserve its saved value.
+  $data['card_to_card_enabled']=$request->has('card_to_card_enabled') ? $request->boolean('card_to_card_enabled') : (bool)$settings->card_to_card_enabled;
+  $data['bale_bot_enabled']=$request->has('bale_bot_enabled') ? $request->boolean('bale_bot_enabled') : (bool)$settings->bale_bot_enabled;
   $errors=[];
   if($request->boolean('sms_enabled')&&!$settings->smsReady()) {
    $errors['sms']='برای فعال‌سازی پیامک، آدرس، شماره فرستنده، نام کاربری و رمز معتبر را ابتدا در بخش سوپرادمین ثبت کنید.';
   }
   if($request->boolean('zarinpal_enabled')&&!$settings->zarinpalReady()) {
    $errors['zarinpal']='برای فعال‌سازی زرین‌پال، مرچنت‌آیدی معتبر را ابتدا سوپرادمین ثبت کند.';
+  }
+  if($request->boolean('card_to_card_enabled')&&(!filled($settings->card_to_card_holder)||!preg_match('/^[0-9 -]{16,24}$/',(string)$settings->card_to_card_number))) {
+   $errors['card_to_card']='برای فعال‌سازی کارت‌به‌کارت، نام صاحب حساب و شماره کارت معتبر را سوپرادمین ثبت کند.';
+  }
+  if($request->boolean('bale_bot_enabled')&&(!filled($settings->bale_bot_token)||!filled($settings->bale_webhook_secret))) {
+   $errors['bale_bot']='برای فعال‌سازی ربات بله، توکن و کلید وب‌هوک را ابتدا سوپرادمین ثبت کند.';
   }
   if($errors)return back()->withErrors($errors);
   $settings->update($data);
@@ -302,24 +359,36 @@ class AdminController extends Controller {
   $range=[$start,$end];
   $orders=Order::whereBetween('created_at',$range);
   $paidOrders=(clone $orders)->where('payment_status','paid');
-  $paidRevenue=(int)(clone $paidOrders)->sum('total');
-  $paidOrderCount=(clone $paidOrders)->count();
+  $onlineRevenue=(int)(clone $paidOrders)->sum('total');
+  $onlineOrderCount=(clone $paidOrders)->count();
+  $posSales=PosSale::whereBetween('created_at',$range)->where('status','completed');
+  $posRevenue=(int)(clone $posSales)->sum('total');
+  $posCount=(clone $posSales)->count();
+  $paidRevenue=$onlineRevenue+$posRevenue;
+  $paidOrderCount=$onlineOrderCount+$posCount;
   $dailyRows=DB::table('orders')->selectRaw('DATE(created_at) as day, SUM(total) as revenue, COUNT(*) as order_count')
    ->whereBetween('created_at',$range)->where('payment_status','paid')->groupBy('day')->orderBy('day')->get()->keyBy('day');
+  $posDailyRows=DB::table('pos_sales')->selectRaw('DATE(created_at) as day, SUM(total) as revenue, COUNT(*) as order_count')
+   ->whereBetween('created_at',$range)->where('status','completed')->groupBy('day')->orderBy('day')->get()->keyBy('day');
   $dailySales=collect();
   for($day=$start->copy()->startOfDay();$day<=$end->copy()->startOfDay();$day->addDay()){
-   $key=$day->toDateString();$row=$dailyRows->get($key);
-   $dailySales->push(['date'=>$key,'label'=>$day->format('m/d'),'revenue'=>(int)($row->revenue??0),'orders'=>(int)($row->order_count??0)]);
+   $key=$day->toDateString();$row=$dailyRows->get($key);$posRow=$posDailyRows->get($key);
+   $dailySales->push(['date'=>$key,'label'=>$day->format('m/d'),'revenue'=>(int)($row->revenue??0)+(int)($posRow->revenue??0),'orders'=>(int)($row->order_count??0)+(int)($posRow->order_count??0)]);
   }
   $topProducts=DB::table('order_items')->join('orders','orders.id','=','order_items.order_id')
    ->selectRaw('order_items.product_name, SUM(order_items.quantity) as quantity, SUM(order_items.line_total) as revenue')
    ->whereBetween('orders.created_at',$range)->where('orders.payment_status','paid')
    ->groupBy('order_items.product_name')->orderByDesc('quantity')->limit(10)->get();
+  $posTopProducts=DB::table('pos_sale_items')->join('pos_sales','pos_sales.id','=','pos_sale_items.pos_sale_id')
+   ->selectRaw('pos_sale_items.product_name, SUM(pos_sale_items.quantity) as quantity, SUM(pos_sale_items.line_total) as revenue')
+   ->whereBetween('pos_sales.created_at',$range)->where('pos_sales.status','completed')
+   ->groupBy('pos_sale_items.product_name')->orderByDesc('quantity')->limit(10)->get();
+  $topProducts=$topProducts->concat($posTopProducts)->groupBy('product_name')->map(fn($rows)=>(object)['product_name'=>$rows->first()->product_name,'quantity'=>(int)$rows->sum('quantity'),'revenue'=>(int)$rows->sum('revenue')])->sortByDesc('quantity')->take(10)->values();
   $topCustomers=(clone $paidOrders)->selectRaw('mobile, MAX(customer_name) as customer_name, COUNT(*) as orders_count, SUM(total) as paid_total')
    ->groupBy('mobile')->orderByDesc('paid_total')->limit(5)->get();
   return view('admin.reports.index',[
    'startDate'=>$start->toDateString(),'endDate'=>$end->toDateString(),
-   'orderCount'=>(clone $orders)->count(),'paidOrderCount'=>$paidOrderCount,
+   'orderCount'=>(clone $orders)->count(),'paidOrderCount'=>$paidOrderCount,'posRevenue'=>$posRevenue,'posCount'=>$posCount,
    'unpaidOrderCount'=>(clone $orders)->where('payment_status','unpaid')->count(),
    'refundedTotal'=>(int)(clone $orders)->where('payment_status','refunded')->sum('total'),
    'paidRevenue'=>$paidRevenue,'averageOrderValue'=>$paidOrderCount?(int)round($paidRevenue/$paidOrderCount):0,

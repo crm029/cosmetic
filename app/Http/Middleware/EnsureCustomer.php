@@ -7,7 +7,7 @@ class EnsureCustomer
 {
  public function handle(Request $request, Closure $next): Response
  {
-  if (!$request->user() || $request->user()->is_admin) return redirect()->route('customer.login');
+  if (!$request->user() || $request->user()->isStaffAccount()) return redirect()->route('customer.login');
   return $next($request);
  }
 }

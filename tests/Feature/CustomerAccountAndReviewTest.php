@@ -6,6 +6,7 @@ use App\Models\OrderItem;
 use App\Models\PhoneVerification;
 use App\Models\Product;
 use App\Models\ProductReview;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -59,4 +60,14 @@ class CustomerAccountAndReviewTest extends TestCase {
   $this->actingAs($user)->post(route('products.reviews.store',$product),['rating'=>5,'body'=>'هنوز خریدی ثبت نشده است.'])->assertSessionHasErrors('review');
   $this->assertDatabaseCount('product_reviews',0);
  }
+
+ public function test_role_based_staff_cannot_use_customer_authentication_or_account(): void {
+  $staff=User::create(['name'=>'کارمند تست','mobile'=>'09123456785','password'=>'a-secure-test-password','is_admin'=>false]);
+  $staff->roles()->attach(Role::where('name','seller')->firstOrFail());
+
+  $this->post(route('customer.send-code'),['mobile'=>$staff->mobile])
+   ->assertRedirect()->assertSessionHasErrors('mobile');
+  $this->actingAs($staff)->get(route('account.index'))->assertForbidden();
+ }
+
 }

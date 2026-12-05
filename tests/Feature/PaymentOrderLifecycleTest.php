@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\IntegrationSetting;
 use App\Models\OrderItem;
 use App\Models\Product;
+use App\Models\User;
 use App\Services\StockReservationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -204,7 +205,7 @@ class PaymentOrderLifecycleTest extends TestCase
         $this->get($tamperedUrl)->assertForbidden();
     }
 
-    public function test_guest_can_retry_cancelled_payment_with_signed_link_and_mobile_verification(): void
+    public function test_guest_can_retry_payment_with_signed_link_and_mobile_verification_after_unverified_cancel(): void
     {
         IntegrationSetting::current()->update([
             'zarinpal_enabled' => true,
@@ -250,7 +251,7 @@ class PaymentOrderLifecycleTest extends TestCase
             ->exists());
     }
 
-    public function test_customer_cancelled_payment_releases_reservation_without_marking_order_paid(): void
+    public function test_unverified_cancel_callback_preserves_authority_and_stock_reservation(): void
     {
         [$order, $product] = $this->paidCandidate('CS-PAYMENT-CALLBACK-02');
 
@@ -262,14 +263,34 @@ class PaymentOrderLifecycleTest extends TestCase
         $this->assertDatabaseHas('orders', [
             'id' => $order->id,
             'payment_status' => 'unpaid',
-            'payment_authority' => null,
+            'payment_authority' => $order->payment_authority,
         ]);
-        $this->assertSame(0, DB::table('stock_reservations')
+        $this->assertSame(1, DB::table('stock_reservations')
             ->where('order_id', $order->id)
             ->whereNull('released_at')
             ->whereNull('consumed_at')
+            ->where('expires_at', '>', now())
             ->count());
         $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 4]);
         $this->assertDatabaseCount('stock_movements', 0);
     }
+
+    public function test_customer_cannot_retry_zarinpal_for_a_card_to_card_order(): void
+    {
+        [$order] = $this->paidCandidate('CS-CARD-RETRY-01');
+        $order->update(['payment_method' => 'card_to_card']);
+
+        $customer = User::create([
+            'name' => $order->customer_name,
+            'mobile' => $order->mobile,
+            'password' => 'a-secure-test-password',
+            'is_admin' => false,
+        ]);
+
+        $this->actingAs($customer)->post(route('orders.pay.retry', $order), [
+            'order_number' => $order->order_number,
+            'mobile' => $customer->mobile,
+        ])->assertNotFound();
+    }
+
 }

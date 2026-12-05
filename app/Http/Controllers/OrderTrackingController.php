@@ -14,14 +14,15 @@ class OrderTrackingController extends Controller {
  public function index(): View { return view('orders.track',['order'=>null]); }
  public function lookup(Request $request): View|RedirectResponse {
   $data=$request->validate(['order_number'=>['required','string','max:40'],'mobile'=>['required','regex:/^09[0-9]{9}$/']]);
-  abort_unless($request->user() && !$request->user()->is_admin && hash_equals((string)$request->user()->mobile, $data['mobile']), 404);
+  abort_unless($request->user() && !$request->user()->isStaffAccount() && hash_equals((string)$request->user()->mobile, $data['mobile']), 404);
   $order=Order::with('items')->where('order_number',strtoupper(trim($data['order_number'])))->where('mobile',$data['mobile'])->first();
   if(!$order)return back()->withErrors(['tracking'=>'سفارشی با این شماره و موبایل پیدا نشد.'])->withInput();
   return view('orders.track',compact('order'));
  }
  public function retryPayment(Request $request,Order $order,ZarinpalService $gateway,StockReservationService $reservations): Response {
   $data=$request->validate(['order_number'=>['required','string','max:40'],'mobile'=>['required','regex:/^09[0-9]{9}$/']]);
-  abort_unless($request->user() && !$request->user()->is_admin && hash_equals((string)$request->user()->mobile, $data['mobile']), 404);
+  abort_unless($request->user() && !$request->user()->isStaffAccount() && hash_equals((string)$request->user()->mobile, $data['mobile']), 404);
+  abort_unless($order->payment_method === 'zarinpal' && $order->payment_channel === 'online', 404);
   if(!hash_equals($order->order_number,strtoupper(trim($data['order_number'])))||!hash_equals($order->mobile,$data['mobile']))abort(404);
   if(!IntegrationSetting::current()->zarinpal_enabled)return back()->withErrors(['payment'=>'درگاه پرداخت آنلاین در حال حاضر غیرفعال است.']);
   if(in_array($order->payment_status,['paid','refunded'],true)||in_array($order->status,['cancelled','refund_required','paid_stock_issue'],true))return back()->withErrors(['payment'=>'این سفارش امکان پرداخت مجدد ندارد.']);
@@ -48,6 +49,7 @@ class OrderTrackingController extends Controller {
  public function retryPaymentWithSignedLink(Request $request,Order $order,ZarinpalService $gateway,StockReservationService $reservations): Response {
   $data=$request->validate(['mobile'=>['required','regex:/^09[0-9]{9}$/']]);
   abort_unless(hash_equals((string)$order->mobile,(string)$data['mobile']),404);
+  abort_unless($order->payment_method === 'zarinpal' && $order->payment_channel === 'online', 404);
   if(!IntegrationSetting::current()->zarinpal_enabled)return back()->withErrors(['payment'=>'درگاه پرداخت آنلاین در حال حاضر غیرفعال است.']);
   if(in_array($order->payment_status,['paid','refunded'],true)||$order->status!=='pending')abort(404);
   try {
@@ -57,7 +59,7 @@ class OrderTrackingController extends Controller {
     $reservations->reserveForOrder($locked);
    });
    $fresh=$order->fresh();
-   $paymentUrl=$fresh->payment_authority?$gateway->startPayUrl($fresh):$gateway->requestPayment($fresh);
+   $paymentUrl=$gateway->requestPayment($fresh);
    Log::info('ZARINPAL GUEST RETRY REDIRECT VIEW: نمایش صفحه واسط پرداخت مجدد مهمان', [
     'order_number' => $fresh->order_number,
     'gateway_host' => parse_url($paymentUrl, PHP_URL_HOST),
