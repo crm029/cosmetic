@@ -149,7 +149,11 @@ class BaleWebhookController extends Controller
         $lines = $orders->map(fn (Order $order) =>
             $order->order_number.' | '.$order->customer_name.' | '.number_format($order->total).' تومان | '.$order->status
         );
-        $bot->sendMessage($chatId, $lines->isEmpty() ? 'سفارش آماده‌سازی یا ارسال در صف وجود ندارد.' : "سفارش‌های عملیاتی:\n".implode("\n", $lines->all()));
+        $buttons = $orders->map(fn (Order $order) => [[
+            'text' => 'جزئیات '.$order->order_number,
+            'url' => route('admin.orders.show', $order, true),
+        ]])->all();
+        $bot->sendMessage($chatId, $lines->isEmpty() ? 'سفارش آماده‌سازی یا ارسال در صف وجود ندارد.' : "سفارش‌های عملیاتی:\n".implode("\n", $lines->all()), $buttons ? ['inline_keyboard' => $buttons] : []);
     }
 
     private function pendingReceipts(BaleBotService $bot, User $user, string|int $chatId): void
@@ -181,10 +185,22 @@ class BaleWebhookController extends Controller
     private function lowStock(BaleBotService $bot, User $user, string|int $chatId): void
     {
         abort_unless($user->hasPermission('inventory.view'), 403);
-        $products = Product::where('is_active', true)->whereDoesntHave('variants', fn ($query) => $query->where('is_active', true))
-            ->where('stock', '<=', 5)->orderBy('stock')->limit(15)->get();
-        $lines = $products->map(fn (Product $product) => $product->name.' | '.($product->sku ?: 'بدون SKU').' | موجودی: '.(int) $product->stock);
-        $bot->sendMessage($chatId, $lines->isEmpty() ? 'محصول بدون تنوع با موجودی ۵ یا کمتر پیدا نشد.' : "هشدار موجودی کم:\n".implode("\n", $lines->all()));
+        $products = Product::where('is_active', true)
+            ->where(fn ($query) => $query->where(fn ($base) => $base->whereDoesntHave('variants', fn ($variant) => $variant->where('is_active', true))->where('stock', '<=', 5))
+                ->orWhereHas('variants', fn ($variant) => $variant->where('is_active', true)->where('stock', '<=', 5)))
+            ->with(['variants' => fn ($query) => $query->where('is_active', true)->where('stock', '<=', 5)])
+            ->orderBy('name')->limit(15)->get();
+        $lines = $products->flatMap(function (Product $product) {
+            if ($product->variants->isNotEmpty()) {
+                return $product->variants->map(fn ($variant) => $product->name.' · '.$variant->name.' | موجودی: '.(int) $variant->stock);
+            }
+            return [$product->name.' | '.($product->sku ?: 'بدون SKU').' | موجودی: '.(int) $product->stock];
+        });
+        $buttons = $user->hasPermission('inventory.manage') ? $products->map(fn (Product $product) => [[
+            'text' => 'اصلاح موجودی '.$product->name,
+            'url' => route('admin.products.stock', $product, true),
+        ]])->all() : [];
+        $bot->sendMessage($chatId, $lines->isEmpty() ? 'محصولی با موجودی ۵ یا کمتر پیدا نشد.' : "هشدار موجودی کم:\n".implode("\n", $lines->all()), $buttons ? ['inline_keyboard' => $buttons] : []);
     }
 
     private function dailyReport(BaleBotService $bot, User $user, string|int $chatId): void
@@ -207,6 +223,12 @@ class BaleWebhookController extends Controller
         $lines = $products->map(fn (Product $product) =>
             $product->name.' | '.($product->sku ?: 'بدون SKU').' | '.($product->price === null ? 'استعلام قیمت' : number_format($product->price).' تومان').' | موجودی: '.(int) $product->stock
         );
-        $bot->sendMessage($chatId, $lines->isEmpty() ? 'محصولی با این نام یا کد پیدا نشد.' : "نتیجه جست‌وجو:\n".implode("\n", $lines->all()));
+        $buttons = $products->map(fn (Product $product) => [[
+            'text' => ($user->hasPermission('catalog.manage') ? 'ویرایش ' : 'مشاهده ').$product->name,
+            'url' => $user->hasPermission('catalog.manage')
+                ? route('admin.products.edit', $product, true)
+                : route('products.show', $product, true),
+        ]])->all();
+        $bot->sendMessage($chatId, $lines->isEmpty() ? 'محصولی با این نام یا کد پیدا نشد.' : "نتیجه جست‌وجو:\n".implode("\n", $lines->all()), $buttons ? ['inline_keyboard' => $buttons] : []);
     }
 }
