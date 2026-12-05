@@ -38,21 +38,22 @@
 @endif
 @if(session('success'))<div class="global-notice">{{ session('success') }}</div>@endif
 <main>
-@if(request()->is('admin*') && auth()->check() && auth()->user()->is_admin)
+@if(request()->is('admin*') && auth()->check() && (auth()->user()->is_admin || auth()->user()->roles()->exists()))
  <div class="admin-layout">
   <aside class="admin-sidebar" aria-label="منوی مدیریت">
    <div class="admin-sidebar-brand"><span class="admin-sidebar-mark">T</span><div><b>TAHA COSMETIC</b><small>CONTROL PANEL</small></div></div>
    <div class="admin-sidebar-label">مدیریت فروشگاه</div>
-   <a class="admin-side-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}"><span>▦</span> نمای کلی</a>
-   <a class="admin-side-link {{ request()->routeIs('admin.orders*') ? 'active' : '' }}" href="{{ route('admin.orders') }}"><span>▤</span> سفارش‌ها <i>{{ \App\Models\Order::where('status','processing')->where('payment_status','paid')->count() }}</i></a>
-   <a class="admin-side-link {{ request()->routeIs('admin.products*') ? 'active' : '' }}" href="{{ route('admin.products') }}"><span>◇</span> محصولات</a>
-   <a class="admin-side-link {{ request()->routeIs('admin.categories*') ? 'active' : '' }}" href="{{ route('admin.categories') }}"><span>▧</span> دسته‌بندی‌ها</a>
-   <a class="admin-side-link {{ request()->routeIs('admin.customers*') ? 'active' : '' }}" href="{{ route('admin.customers') }}"><span>♙</span> مشتریان</a>
-   <a class="admin-side-link {{ request()->routeIs('admin.reports') ? 'active' : '' }}" href="{{ route('admin.reports') }}"><span>▥</span> گزارش فروش</a>
-   <a class="admin-side-link {{ request()->routeIs('admin.coupons*') ? 'active' : '' }}" href="{{ route('admin.coupons') }}"><span>％</span> کدهای تخفیف</a>
-   <a class="admin-side-link {{ request()->routeIs('admin.reviews*') ? 'active' : '' }}" href="{{ route('admin.reviews') }}"><span>☆</span> نظرات محصولات</a>
-   <a class="admin-side-link {{ request()->routeIs('admin.messages*') ? 'active' : '' }}" href="{{ route('admin.messages') }}"><span>✉</span> پیام‌ها</a>
-   <a class="admin-side-link {{ request()->routeIs('admin.settings*') ? 'active' : '' }}" href="{{ route('admin.settings') }}"><span>⚙</span> تنظیمات</a>
+   @if(auth()->user()->hasPermission('reports.view'))<a class="admin-side-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}"><span>▦</span> نمای کلی</a>@endif
+   @if(auth()->user()->hasPermission('orders.view'))<a class="admin-side-link {{ request()->routeIs('admin.orders*') ? 'active' : '' }}" href="{{ route('admin.orders') }}"><span>▤</span> سفارش‌ها <i>{{ \App\Models\Order::where('status','processing')->where('payment_status','paid')->count() }}</i></a>@endif
+   @if(auth()->user()->hasPermission('catalog.view'))<a class="admin-side-link {{ request()->routeIs('admin.products*') ? 'active' : '' }}" href="{{ route('admin.products') }}"><span>◇</span> محصولات</a>@endif
+   @if(auth()->user()->hasPermission('catalog.view'))<a class="admin-side-link {{ request()->routeIs('admin.categories*') ? 'active' : '' }}" href="{{ route('admin.categories') }}"><span>▧</span> دسته‌بندی‌ها</a>@endif
+   @if(auth()->user()->hasPermission('orders.view'))<a class="admin-side-link {{ request()->routeIs('admin.customers*') ? 'active' : '' }}" href="{{ route('admin.customers') }}"><span>♙</span> مشتریان</a>@endif
+   @if(auth()->user()->hasPermission('reports.view'))<a class="admin-side-link {{ request()->routeIs('admin.reports') ? 'active' : '' }}" href="{{ route('admin.reports') }}"><span>▥</span> گزارش فروش</a>@endif
+   @if(auth()->user()->hasPermission('settings.manage'))<a class="admin-side-link {{ request()->routeIs('admin.coupons*') ? 'active' : '' }}" href="{{ route('admin.coupons') }}"><span>％</span> کدهای تخفیف</a>@endif
+   @if(auth()->user()->hasPermission('reviews.manage'))<a class="admin-side-link {{ request()->routeIs('admin.reviews*') ? 'active' : '' }}" href="{{ route('admin.reviews') }}"><span>☆</span> نظرات محصولات</a>@endif
+   @if(auth()->user()->hasPermission('reports.view'))<a class="admin-side-link {{ request()->routeIs('admin.messages*') ? 'active' : '' }}" href="{{ route('admin.messages') }}"><span>✉</span> پیام‌ها</a>@endif
+   @if(auth()->user()->hasPermission('settings.manage'))<a class="admin-side-link {{ request()->routeIs('admin.settings*') ? 'active' : '' }}" href="{{ route('admin.settings') }}"><span>⚙</span> تنظیمات</a>@endif
+   @if(auth()->user()->hasPermission('sales.create'))<a class="admin-side-link {{ request()->routeIs('admin.pos*') ? 'active' : '' }}" href="{{ route('admin.pos') }}"><span>▣</span> فروش حضوری</a>@endif
    <div class="admin-sidebar-bottom"><a href="{{ route('home') }}" target="_blank" rel="noopener">مشاهده فروشگاه ↗</a><form method="POST" action="{{ route('admin.logout') }}">@csrf<button type="submit">خروج امن از حساب</button></form></div>
   </aside>
   <div class="admin-main-content">@yield('content')</div>
