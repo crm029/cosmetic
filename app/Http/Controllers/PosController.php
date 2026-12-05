@@ -1,0 +1,156 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AdminAuditLog;
+use App\Models\PosSale;
+use App\Models\PosSaleItem;
+use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Models\StockMovement;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class PosController extends Controller
+{
+    public function index(): View
+    {
+        return view('admin.pos.index', [
+            'products' => Product::where('is_active', true)->with(['variants' => fn ($query) => $query->where('is_active', true)])
+                ->orderBy('name')->get(),
+            'sales' => PosSale::with('seller')->latest()->limit(20)->get(),
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'customer_name' => ['nullable', 'string', 'max:120'],
+            'customer_mobile' => ['nullable', 'regex:/^09[0-9]{9}$/'],
+            'payment_method' => ['required', 'in:cash,card'],
+            'items' => ['required', 'array', 'min:1', 'max:30'],
+            'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
+            'items.*.variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
+            'items.*.quantity' => ['required', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $sale = DB::transaction(function () use ($data, $request) {
+            $groups = collect($data['items'])->groupBy(fn ($item) =>
+                $item['product_id'].':'.((int) ($item['variant_id'] ?? 0))
+            );
+            $productIds = $groups->map(fn ($rows) => (int) $rows->first()['product_id'])->unique()->sort()->values();
+            $variantIds = $groups->map(fn ($rows) => (int) ($rows->first()['variant_id'] ?? 0))->filter()->unique()->sort()->values();
+
+            $products = Product::whereIn('id', $productIds)->where('is_active', true)
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            if ($products->count() !== $productIds->count()) {
+                throw ValidationException::withMessages(['items' => 'یکی از محصولات غیرفعال یا حذف شده است.']);
+            }
+
+            $variants = ProductVariant::whereIn('id', $variantIds)->where('is_active', true)
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
+            $lines = [];
+            $subtotal = 0;
+            foreach ($groups as $rows) {
+                $first = $rows->first();
+                $product = $products->get((int) $first['product_id']);
+                $variantId = (int) ($first['variant_id'] ?? 0);
+                $variant = $variantId ? $variants->get($variantId) : null;
+                if ($variantId && (!$variant || (int) $variant->product_id !== (int) $product->id)) {
+                    throw ValidationException::withMessages(['items' => 'تنوع انتخاب‌شده متعلق به این محصول نیست یا فعال نیست.']);
+                }
+                if (!$variant && $product->variants()->where('is_active', true)->exists()) {
+                    throw ValidationException::withMessages(['items' => 'برای '.$product->name.' باید تنوع انتخاب شود.']);
+                }
+
+                $quantity = (int) $rows->sum('quantity');
+                $stock = (int) ($variant ? $variant->stock : $product->stock);
+                $reserved = (int) DB::table('stock_reservations')
+                    ->where('product_id', $product->id)
+                    ->when($variant, fn ($query) => $query->where('product_variant_id', $variant->id), fn ($query) => $query->whereNull('product_variant_id'))
+                    ->whereNull('released_at')->whereNull('consumed_at')->where('expires_at', '>', now())
+                    ->sum('quantity');
+
+                if ($stock - $reserved < $quantity) {
+                    throw ValidationException::withMessages(['items' => 'موجودی آزاد '.$product->name.' برای فروش حضوری کافی نیست.']);
+                }
+
+                $price = $variant ? $variant->price : $product->price;
+                if ($price === null) {
+                    throw ValidationException::withMessages(['items' => 'قیمت '.$product->name.' مشخص نشده است.']);
+                }
+
+                $subtotal += (int) $price * $quantity;
+                $lines[] = compact('product', 'variant', 'quantity', 'price');
+            }
+
+            $receipt = 'POS-'.now()->format('ymd').'-'.Str::upper(Str::random(6));
+            $sale = PosSale::create([
+                'receipt_number' => $receipt,
+                'seller_user_id' => $request->user()->id,
+                'customer_name' => $data['customer_name'] ?? null,
+                'customer_mobile' => $data['customer_mobile'] ?? null,
+                'payment_method' => $data['payment_method'],
+                'subtotal' => $subtotal,
+                'discount_amount' => 0,
+                'total' => $subtotal,
+                'status' => 'completed',
+            ]);
+
+            foreach ($lines as $line) {
+                $product = $line['product'];
+                $variant = $line['variant'];
+                $quantity = $line['quantity'];
+                $previous = (int) ($variant ? $variant->stock : $product->stock);
+                $next = $previous - $quantity;
+
+                if ($variant) {
+                    $variant->update(['stock' => $next]);
+                } else {
+                    $product->update(['stock' => $next]);
+                }
+
+                PosSaleItem::create([
+                    'pos_sale_id' => $sale->id,
+                    'product_id' => $product->id,
+                    'product_variant_id' => $variant?->id,
+                    'product_name' => $product->name,
+                    'variant_name' => $variant?->name,
+                    'sku' => $variant?->sku ?: $product->sku,
+                    'quantity' => $quantity,
+                    'unit_price' => $line['price'],
+                    'line_total' => $line['price'] * $quantity,
+                ]);
+
+                StockMovement::create([
+                    'product_id' => $product->id,
+                    'product_variant_id' => $variant?->id,
+                    'admin_user_id' => $request->user()->id,
+                    'type' => 'sale',
+                    'quantity' => -$quantity,
+                    'previous_stock' => $previous,
+                    'new_stock' => $next,
+                    'note' => 'فروش حضوری '.$receipt,
+                ]);
+            }
+
+            AdminAuditLog::create([
+                'user_id' => $request->user()->id,
+                'source' => 'web',
+                'action' => 'pos.sale.created',
+                'subject_type' => PosSale::class,
+                'subject_id' => $sale->id,
+                'metadata' => ['receipt_number' => $receipt, 'total' => $subtotal, 'payment_method' => $data['payment_method']],
+                'ip_address' => $request->ip(),
+            ]);
+
+            return $sale;
+        });
+
+        return redirect()->route('admin.pos')->with('success', 'فروش حضوری ثبت شد؛ رسید '.$sale->receipt_number.' | مبلغ '.number_format($sale->total).' تومان');
+    }
+}
