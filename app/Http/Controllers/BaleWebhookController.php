@@ -56,6 +56,13 @@ class BaleWebhookController extends Controller
             return response()->json(['ok' => true]);
         }
 
+        // Operational information must only be sent to the linked user's private chat.
+        // Group chats can expose customer orders, receipts and sales figures to unrelated members.
+        $chatType = data_get($message, 'chat.type', data_get($callback, 'message.chat.type'));
+        if ($chatType !== 'private' || (string) $chatId !== (string) $senderId) {
+            return response()->json(['ok' => true]);
+        }
+
         $user = User::where('bale_user_id', (string) $senderId)->first();
         if (!$user || !$user->is_active) {
             try {
