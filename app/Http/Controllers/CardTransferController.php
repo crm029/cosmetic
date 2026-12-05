@@ -74,7 +74,7 @@ class CardTransferController extends Controller
         return back()->with('success', 'رسید دریافت شد و پس از بررسی کارشناسان نتیجه اعلام می‌شود.');
     }
 
-    public function download(Order $order): BinaryFileResponse
+    public function download(Order $order)
     {
         abort_unless(
             $order->payment_method === 'card_to_card'
