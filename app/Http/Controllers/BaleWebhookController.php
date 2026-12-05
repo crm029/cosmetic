@@ -6,6 +6,7 @@ use App\Models\AdminAuditLog;
 use App\Models\IntegrationSetting;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\PosSale;
 use App\Models\User;
 use App\Services\BaleBotService;
 use Illuminate\Http\Request;
@@ -207,9 +208,11 @@ class BaleWebhookController extends Controller
     {
         abort_unless($user->hasPermission('reports.view'), 403);
         $orders = Order::where('payment_status', 'paid')->whereDate('paid_at', today());
-        $count = (clone $orders)->count();
-        $revenue = (int) (clone $orders)->sum('total');
-        $bot->sendMessage($chatId, 'گزارش فروش امروز'."\nتعداد سفارش پرداخت‌شده: ".$count."\nمجموع فروش: ".number_format($revenue).' تومان');
+        $posSales = PosSale::where('status', 'completed')->whereDate('created_at', today());
+        $onlineCount = (clone $orders)->count();
+        $posCount = (clone $posSales)->count();
+        $revenue = (int) (clone $orders)->sum('total') + (int) (clone $posSales)->sum('total');
+        $bot->sendMessage($chatId, 'گزارش فروش امروز'."\nسفارش‌های آنلاین: ".$onlineCount."\nفاکتورهای حضوری: ".$posCount."\nمجموع فروش: ".number_format($revenue).' تومان');
     }
 
     private function searchProducts(BaleBotService $bot, User $user, string|int $chatId, string $term): void
