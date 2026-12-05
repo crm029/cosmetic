@@ -1,0 +1,85 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\IntegrationSetting;
+use App\Models\Role;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class BaleWebhookTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_webhook_rejects_an_incorrect_secret(): void
+    {
+        IntegrationSetting::current()->update([
+            'bale_bot_enabled' => true,
+            'bale_bot_token' => 'test-token',
+            'bale_webhook_secret' => str_repeat('a', 40),
+        ]);
+
+        $this->postJson('/integrations/bale/webhook/'.str_repeat('b', 40), [
+            'message' => ['from' => ['id' => 123], 'chat' => ['id' => 123], 'text' => '/start'],
+        ])->assertNotFound();
+    }
+
+    public function test_linked_active_staff_receives_permission_aware_menu(): void
+    {
+        Http::fake([
+            'https://tapi.bale.ai/*' => Http::response(['ok' => true, 'result' => []], 200),
+        ]);
+
+        IntegrationSetting::current()->update([
+            'bale_bot_enabled' => true,
+            'bale_bot_token' => 'test-token',
+            'bale_webhook_secret' => str_repeat('a', 40),
+        ]);
+
+        $user = User::factory()->create(['bale_user_id' => '123456']);
+        $user->roles()->attach(Role::where('name', 'warehouse')->firstOrFail());
+
+        $this->postJson('/integrations/bale/webhook/'.str_repeat('a', 40), [
+            'update_id' => 1,
+            'message' => [
+                'from' => ['id' => 123456],
+                'chat' => ['id' => 123456],
+                'text' => '/start',
+            ],
+        ])->assertOk()->assertJson(['ok' => true]);
+
+        Http::assertSent(fn ($request) =>
+            str_ends_with($request->url(), '/sendMessage')
+            && $request['chat_id'] === 123456
+            && isset($request['reply_markup']['inline_keyboard'])
+        );
+    }
+
+    public function test_unlinked_user_does_not_receive_operational_data(): void
+    {
+        Http::fake([
+            'https://tapi.bale.ai/*' => Http::response(['ok' => true, 'result' => []], 200),
+        ]);
+
+        IntegrationSetting::current()->update([
+            'bale_bot_enabled' => true,
+            'bale_bot_token' => 'test-token',
+            'bale_webhook_secret' => str_repeat('a', 40),
+        ]);
+
+        $this->postJson('/integrations/bale/webhook/'.str_repeat('a', 40), [
+            'message' => [
+                'from' => ['id' => 999],
+                'chat' => ['id' => 999],
+                'text' => '/start',
+            ],
+        ])->assertOk();
+
+        Http::assertSent(fn ($request) =>
+            str_ends_with($request->url(), '/sendMessage')
+            && str_contains($request['text'], 'متصل نیست')
+        );
+    }
+}
