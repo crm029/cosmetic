@@ -15,6 +15,7 @@ use App\Http\Controllers\OrderReceiptController;
 use App\Http\Controllers\CardTransferController;
 use App\Http\Controllers\BaleWebhookController;
 use App\Http\Controllers\PosController;
+use App\Http\Controllers\StaffController;
 use App\Http\Controllers\ContactController;
 use App\Models\StoreSetting;
 use Illuminate\Support\Facades\Route;
@@ -85,6 +86,8 @@ Route::middleware(['auth','admin','permission:catalog.view'])->prefix('admin')->
  Route::patch('/integrations/toggles',[AdminController::class,'updateIntegrationToggles'])->middleware('permission:integrations.manage')->name('integrations.toggles');
  Route::put('/integrations/credentials',[AdminController::class,'updateIntegrationCredentials'])->middleware('superadmin')->name('integrations.credentials');
  Route::post('/integrations/bale/register',[BaleWebhookController::class,'register'])->middleware('superadmin')->name('integrations.bale.register');
+ Route::get('/staff',[StaffController::class,'index'])->middleware('superadmin')->name('staff');
+ Route::put('/staff/{user}',[StaffController::class,'update'])->middleware('superadmin')->name('staff.update');
  Route::get('/messages',[AdminController::class,'messages'])->middleware('permission:reports.view')->name('messages');
  Route::patch('/messages/{message}/read',[AdminController::class,'markMessageRead'])->middleware('permission:reports.view')->name('messages.read');
  Route::get('/reports',[AdminController::class,'reports'])->middleware('permission:reports.view')->name('reports');
