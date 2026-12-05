@@ -195,8 +195,6 @@ class AdminController extends Controller {
    elseif($removeLogo)$data['logo_path']=null;
    if($request->hasFile('hero_image')){$newHero=$request->file('hero_image')->store('store/hero','public');$data['hero_image_path']=$newHero;}
    elseif($removeHero)$data['hero_image_path']=null;
-   if($request->boolean('card_to_card_enabled')&&(!filled($settings->card_to_card_holder)||!filled($settings->card_to_card_number)))$errors['card_to_card']='برای فعال‌سازی کارت‌به‌کارت، نام صاحب حساب و شماره کارت را سوپرادمین ثبت کند.';
-  if($errors)return back()->withErrors($errors);
   $settings->update($data);
   } catch(\Throwable $e) {
    if($newLogo)Storage::disk('public')->delete($newLogo);
