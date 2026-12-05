@@ -14,6 +14,7 @@ use App\Http\Controllers\OrderTrackingController;
 use App\Http\Controllers\OrderReceiptController;
 use App\Http\Controllers\CardTransferController;
 use App\Http\Controllers\BaleWebhookController;
+use App\Http\Controllers\PosController;
 use App\Http\Controllers\ContactController;
 use App\Models\StoreSetting;
 use Illuminate\Support\Facades\Route;
@@ -61,6 +62,8 @@ Route::post('/admin/logout',[AdminAuthController::class,'logout'])->middleware('
 Route::post('/admin/login',[AdminAuthController::class,'login'])->middleware('throttle:admin-login')->name('admin.login.submit');
 Route::middleware(['auth','admin','permission:catalog.view'])->prefix('admin')->name('admin.')->group(function(){
  Route::get('/',[AdminController::class,'dashboard'])->name('dashboard');
+ Route::get('/pos',[PosController::class,'index'])->middleware('permission:sales.create')->name('pos');
+ Route::post('/pos',[PosController::class,'store'])->middleware(['permission:sales.create','throttle:30,1'])->name('pos.store');
 
  Route::get('/categories',[AdminController::class,'categories'])->name('categories');
  Route::get('/categories/create',[AdminController::class,'createCategory'])->middleware('permission:catalog.manage')->name('categories.create');
