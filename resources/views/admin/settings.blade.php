@@ -10,6 +10,10 @@
 <label>شعار کوتاه فروشگاه<input name="tagline" value="{{ old('tagline',$settings->tagline) }}" maxlength="255"></label>
 <label class="full-field">لوگوی فروشگاه (حداکثر ۲ مگابایت)<input type="file" name="logo" accept="image/jpeg,image/png,image/webp,image/avif"></label>
 @if($settings->logo_path)<img class="settings-logo-preview" src="{{ asset('storage/'.$settings->logo_path) }}" alt="{{ $settings->store_name }}"><label class="full-field"><input type="checkbox" name="remove_logo" value="1"> حذف لوگوی فعلی</label>@endif
+<h3>تصویر اصلی ویترین صفحه اول</h3>
+<p class="settings-hint full-field">تصویر PNG با پس‌زمینه شفاف پیشنهاد می‌شود. سایت به آن سایه و افکت ظریف اضافه می‌کند. حداکثر حجم: ۵ مگابایت.</p>
+<label class="full-field">تصویر ویترین (فقط PNG)<input type="file" name="hero_image" accept="image/png"></label>
+@if($settings->hero_image_path)<img class="settings-hero-preview" src="{{ asset('storage/'.$settings->hero_image_path) }}" alt="تصویر فعلی ویترین"><label class="full-field"><input type="checkbox" name="remove_hero_image" value="1"> حذف تصویر فعلی ویترین</label>@endif
 <label>شماره پشتیبانی<input name="support_mobile" value="{{ old('support_mobile',$settings->support_mobile) }}" placeholder="09xxxxxxxxx"></label>
 <label>ایمیل پشتیبانی<input type="email" name="support_email" value="{{ old('support_email',$settings->support_email) }}"></label>
 <label class="full-field">نشانی فروشگاه<textarea name="address" rows="3">{{ old('address',$settings->address) }}</textarea></label>
