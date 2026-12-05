@@ -92,6 +92,7 @@ function mountTahaHero3D(container){
     if(item.main){
      container.classList.add('is-three-dimensional');
      container.dataset.heroModelState='loaded';
+     if(reduced)renderer.render(scene,camera);
     }
    },undefined,error=>{
     console.warn('TAHA 3D model could not be loaded:',item.file,error);
