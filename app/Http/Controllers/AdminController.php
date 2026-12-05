@@ -158,7 +158,7 @@ class AdminController extends Controller {
    if(!$hasVariants&&!empty($data['variant_id']))throw ValidationException::withMessages(['variant_id'=>'این محصول تنوع فعال ندارد.']);
    $variant=null;
    if(!empty($data['variant_id'])){
-    $variant=ProductVariant::where('product_id',$locked->id)->whereKey($data['variant_id'])->lockForUpdate()->firstOrFail();
+    $variant=ProductVariant::where('product_id',$locked->id)->where('is_active',true)->whereKey($data['variant_id'])->lockForUpdate()->firstOrFail();
    }
    $previous=(int)($variant?$variant->stock:$locked->stock);
    $delta=(int)$data['quantity']*($data['direction']==='add'?1:-1);
