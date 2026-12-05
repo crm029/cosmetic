@@ -212,7 +212,7 @@
             @endif
         </section>
     @endif
-\n    <div class="receipt-actions">
+    <div class="receipt-actions">
         <a class="button button-dark" href="{{ route('shop') }}">ادامه خرید <span>←</span></a>
         <a class="receipt-back-link" href="{{ route('orders.track') }}">پیگیری سایر سفارش‌ها</a>
     </div>
