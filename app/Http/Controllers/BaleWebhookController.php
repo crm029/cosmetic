@@ -173,7 +173,7 @@ class BaleWebhookController extends Controller
             'url' => route('admin.orders.show', $order, true),
         ]])->all();
 
-        $bot->sendMessage($chatId, "رسیدهای منتظر بررسی:\\n".implode("\\n", $lines->all()), [
+        $bot->sendMessage($chatId, "رسیدهای منتظر بررسی:\n".implode("\n", $lines->all()), [
             'inline_keyboard' => $buttons,
         ]);
     }
