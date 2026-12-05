@@ -82,4 +82,36 @@ class BaleWebhookTest extends TestCase
             && str_contains($request['text'], 'متصل نیست')
         );
     }
+
+    public function test_linked_staff_cannot_receive_operational_data_in_a_group_chat(): void
+    {
+        Http::fake([
+            'https://tapi.bale.ai/*' => Http::response(['ok' => true, 'result' => []], 200),
+        ]);
+
+        IntegrationSetting::current()->update([
+            'bale_bot_enabled' => true,
+            'bale_bot_token' => 'test-token',
+            'bale_webhook_secret' => str_repeat('a', 40),
+        ]);
+
+        $user = User::factory()->create(['bale_user_id' => '123456']);
+        $user->roles()->attach(Role::where('name', 'warehouse')->firstOrFail());
+
+        $this->postJson('/integrations/bale/webhook/'.str_repeat('a', 40), [
+            'update_id' => 2,
+            'message' => [
+                'from' => ['id' => 123456],
+                'chat' => ['id' => -100123, 'type' => 'group'],
+                'text' => '/start',
+            ],
+        ])->assertOk()->assertJson(['ok' => true]);
+
+        Http::assertNothingSent();
+        $this->assertDatabaseMissing('admin_audit_logs', [
+            'user_id' => $user->id,
+            'source' => 'bale',
+        ]);
+    }
+
 }
