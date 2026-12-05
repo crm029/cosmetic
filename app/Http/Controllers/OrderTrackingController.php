@@ -28,7 +28,7 @@ class OrderTrackingController extends Controller {
   try {
    DB::transaction(function()use($order,$reservations){$locked=Order::whereKey($order->id)->lockForUpdate()->firstOrFail();if(in_array($locked->payment_status,['paid','refunded'],true)||in_array($locked->status,['cancelled','refund_required','paid_stock_issue'],true))throw new \RuntimeException('این سفارش امکان پرداخت مجدد ندارد.');$reservations->reserveForOrder($locked);});
    $fresh=$order->fresh();
-   $paymentUrl = $fresh->payment_authority ? $gateway->startPayUrl($fresh) : $gateway->requestPayment($fresh);
+   $paymentUrl = $gateway->requestPayment($fresh);
    Log::info('ZARINPAL RETRY REDIRECT VIEW: نمایش صفحه واسط پرداخت مجدد', [
     'order_number' => $fresh->order_number,
     'gateway_host' => parse_url($paymentUrl, PHP_URL_HOST),
@@ -57,7 +57,7 @@ class OrderTrackingController extends Controller {
     $reservations->reserveForOrder($locked);
    });
    $fresh=$order->fresh();
-   $paymentUrl=$fresh->payment_authority?$gateway->startPayUrl($fresh):$gateway->requestPayment($fresh);
+   $paymentUrl=$gateway->requestPayment($fresh);
    Log::info('ZARINPAL GUEST RETRY REDIRECT VIEW: نمایش صفحه واسط پرداخت مجدد مهمان', [
     'order_number' => $fresh->order_number,
     'gateway_host' => parse_url($paymentUrl, PHP_URL_HOST),
