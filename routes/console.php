@@ -11,8 +11,8 @@ Artisan::command('store:make-admin',function(){
  if(strlen((string)$password)<12){$this->error('رمز عبور باید حداقل 12 کاراکتر باشد.');return 1;}
  $isFirstAdmin = !User::where('is_super_admin', true)->exists();
  $user=User::create(['name'=>$name,'mobile'=>$mobile,'password'=>$password,'is_admin'=>$isFirstAdmin,'is_super_admin'=>$isFirstAdmin]);
- if(!$isFirstAdmin&&\\Illuminate\\Support\\Facades\\Schema::hasTable('roles')){
-  $adminRoleId=\\App\\Models\\Role::where('name','admin')->value('id');
+ if(!$isFirstAdmin&&\Illuminate\Support\Facades\Schema::hasTable('roles')){
+  $adminRoleId=\App\Models\Role::where('name','admin')->value('id');
   if($adminRoleId)$user->roles()->sync([$adminRoleId]);
  }
  $this->info($isFirstAdmin?'حساب سوپرادمین با موفقیت ساخته شد.':'حساب مدیر با نقش عملیاتی ساخته شد.');return 0;
