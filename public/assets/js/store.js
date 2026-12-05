@@ -43,14 +43,14 @@ function mountHero3D(container){
  let renderer,frame,observer,visibilityHandler;
  try{
   const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(36,container.clientWidth/container.clientHeight,.1,100);camera.position.set(0,0,9);
-  renderer=createRenderer(container);addLights(scene);
+  renderer=createRenderer(container);addLights(scene);if(container.classList.contains('taha-scene'))container.classList.add('is-three-dimensional');
   const orbitGroup=new THREE.Group();scene.add(orbitGroup);
   const orbit=new THREE.Mesh(new THREE.TorusGeometry(2.25,.012,8,180),new THREE.MeshBasicMaterial({color:0xb18b77,transparent:true,opacity:.55}));orbit.rotation.set(1.05,.18,-.35);orbitGroup.add(orbit);
   const orbit2=new THREE.Mesh(new THREE.TorusGeometry(1.65,.009,8,150),new THREE.MeshBasicMaterial({color:0xc9a98f,transparent:true,opacity:.42}));orbit2.rotation.set(.55,-.7,.5);orbitGroup.add(orbit2);
   const main=makeBottle(scene,{x:-.55,y:-.1,scale:.78,tint:0xc9a99a});const mini=makeBottle(scene,{x:1.25,y:-.65,scale:.52,tint:0xe0c9b9});
   const pearl=new THREE.Mesh(new THREE.SphereGeometry(.12,24,24),new THREE.MeshPhysicalMaterial({color:0xf2e5d8,metalness:.35,roughness:.12,clearcoat:1}));pearl.position.set(2,.95,.2);scene.add(pearl);
   const resize=()=>{const w=container.clientWidth,h=container.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)};observer=new ResizeObserver(resize);observer.observe(container);
-  const animate=()=>{if(document.hidden){frame=null;return;}frame=requestAnimationFrame(animate);const t=performance.now()*.001;main.position.y=-.1+Math.sin(t*.8)*.09;main.rotation.y=Math.sin(t*.35)*.12;mini.position.y=-.65+Math.sin(t*.8+1.2)*.12;mini.rotation.y=-.2+Math.sin(t*.4)*.15;orbitGroup.rotation.z+=.0015;pearl.position.y=.95+Math.sin(t*1.1)*.13;renderer.render(scene,camera)};const start=()=>{if(!frame&&!document.hidden)animate()};visibilityHandler=()=>{if(document.hidden){if(frame)cancelAnimationFrame(frame);frame=null}else start()};document.addEventListener('visibilitychange',visibilityHandler);start();
+  const animate=()=>{if(document.hidden){frame=null;return;}frame=requestAnimationFrame(animate);const t=performance.now()*.001;main.position.y=-.1+Math.sin(t*.8)*.09;main.rotation.y=Math.sin(t*.35)*.12;mini.position.y=-.65+Math.sin(t*.8+1.2)*.12;mini.rotation.y=-.2+Math.sin(t*.4)*.15;orbitGroup.rotation.z+=.0015;pearl.position.y=.95+Math.sin(t*1.1)*.13;renderer.render(scene,camera)};const start=()=>{if(!frame&&!document.hidden)animate()};visibilityHandler=()=>{if(document.hidden){if(frame)cancelAnimationFrame(frame);frame=null}else start()};document.addEventListener('visibilitychange',visibilityHandler);if(reduced)renderer.render(scene,camera);else start();
  }catch(error){if(frame)cancelAnimationFrame(frame);if(observer)observer.disconnect();if(visibilityHandler)document.removeEventListener('visibilitychange',visibilityHandler);if(renderer)renderer.dispose();console.info('3D enhancement unavailable; CSS artwork remains visible.')}
 }
 function mountProductModel(container){
