@@ -61,7 +61,7 @@ Route::middleware('auth')->prefix('admin/security')->name('admin.mfa.')->group(f
 Route::post('/admin/logout',[AdminAuthController::class,'logout'])->middleware('auth')->name('admin.logout');
 Route::post('/admin/login',[AdminAuthController::class,'login'])->middleware('throttle:admin-login')->name('admin.login.submit');
 Route::middleware(['auth','admin','permission:catalog.view'])->prefix('admin')->name('admin.')->group(function(){
- Route::get('/',[AdminController::class,'dashboard'])->name('dashboard');
+ Route::get('/',[AdminController::class,'dashboard'])->middleware('permission:reports.view')->name('dashboard');
  Route::get('/pos',[PosController::class,'index'])->middleware('permission:sales.create')->name('pos');
  Route::post('/pos',[PosController::class,'store'])->middleware(['permission:sales.create','throttle:30,1'])->name('pos.store');
 
@@ -72,11 +72,11 @@ Route::middleware(['auth','admin','permission:catalog.view'])->prefix('admin')->
  Route::put('/categories/{category}',[AdminController::class,'updateCategory'])->middleware('permission:catalog.manage')->name('categories.update');
  Route::delete('/categories/{category}',[AdminController::class,'deleteCategory'])->middleware('permission:catalog.manage')->name('categories.delete');
  Route::get('/settings',[AdminController::class,'settings'])->middleware('permission:settings.manage')->name('settings');
- Route::get('/reviews',[ProductReviewController::class,'index'])->name('reviews');
- Route::patch('/reviews/{review}',[ProductReviewController::class,'moderate'])->name('reviews.moderate');
- Route::get('/coupons',[AdminController::class,'coupons'])->name('coupons');
- Route::post('/coupons',[AdminController::class,'storeCoupon'])->name('coupons.store');
- Route::patch('/coupons/{coupon}/toggle',[AdminController::class,'toggleCoupon'])->name('coupons.toggle');
+ Route::get('/reviews',[ProductReviewController::class,'index'])->middleware('permission:reviews.manage')->name('reviews');
+ Route::patch('/reviews/{review}',[ProductReviewController::class,'moderate'])->middleware('permission:reviews.manage')->name('reviews.moderate');
+ Route::get('/coupons',[AdminController::class,'coupons'])->middleware('permission:settings.manage')->name('coupons');
+ Route::post('/coupons',[AdminController::class,'storeCoupon'])->middleware('permission:settings.manage')->name('coupons.store');
+ Route::patch('/coupons/{coupon}/toggle',[AdminController::class,'toggleCoupon'])->middleware('permission:settings.manage')->name('coupons.toggle');
  Route::put('/settings',[AdminController::class,'updateSettings'])->middleware('permission:settings.manage')->name('settings.update');
  Route::post('/delivery-options',[AdminController::class,'storeDeliveryOption'])->middleware('permission:settings.manage')->name('delivery-options.store');
  Route::put('/delivery-options/{deliveryOption}',[AdminController::class,'updateDeliveryOption'])->middleware('permission:settings.manage')->name('delivery-options.update');
@@ -88,8 +88,8 @@ Route::middleware(['auth','admin','permission:catalog.view'])->prefix('admin')->
  Route::get('/messages',[AdminController::class,'messages'])->middleware('permission:reports.view')->name('messages');
  Route::patch('/messages/{message}/read',[AdminController::class,'markMessageRead'])->middleware('permission:reports.view')->name('messages.read');
  Route::get('/reports',[AdminController::class,'reports'])->middleware('permission:reports.view')->name('reports');
- Route::get('/customers',[AdminController::class,'customers'])->name('customers');
- Route::get('/customers/{mobile}',[AdminController::class,'showCustomer'])->name('customers.show');
+ Route::get('/customers',[AdminController::class,'customers'])->middleware('permission:orders.view')->name('customers');
+ Route::get('/customers/{mobile}',[AdminController::class,'showCustomer'])->middleware('permission:orders.view')->name('customers.show');
  Route::get('/orders',[AdminController::class,'orders'])->middleware('permission:orders.view')->name('orders');
  Route::get('/orders/{order}',[AdminController::class,'showOrder'])->middleware('permission:orders.view')->name('orders.show');
  Route::get('/orders/{order}/receipt-file',[CardTransferController::class,'download'])->middleware('permission:receipts.review')->name('orders.receipt-file');
