@@ -186,7 +186,24 @@
         </section>
     </div>
 
-    <div class="receipt-actions">
+
+    @if($order->payment_method === 'card_to_card' && $order->payment_status === 'unpaid')
+        <section class="receipt-panel" style="margin-top:24px">
+            <h2>پرداخت کارت‌به‌کارت</h2>
+            <p>وضعیت رسید: {{ ['pending'=>'در انتظار بررسی','approved'=>'تأییدشده','rejected'=>'ردشده'][$order->receipt_status] ?? 'رسید ثبت نشده' }}</p>
+            @if($order->receipt_review_note)<p>{{ $order->receipt_review_note }}</p>@endif
+            @if($order->receipt_status !== 'pending')
+                <form method="POST" enctype="multipart/form-data" action="{{ URL::temporarySignedRoute('orders.card-transfer.receipt', now()->addDay(), ['order'=>$order->order_number]) }}">
+                    @csrf
+                    <label>تصویر یا PDF رسید (حداکثر ۵ مگابایت)<input type="file" name="receipt" accept=".jpg,.jpeg,.png,.webp,.pdf" required></label>
+                    <button class="button button-dark" type="submit">ارسال رسید پرداخت</button>
+                </form>
+            @else
+                <p>رسید شما برای بررسی ارسال شده است.</p>
+            @endif
+        </section>
+    @endif
+\n    <div class="receipt-actions">
         <a class="button button-dark" href="{{ route('shop') }}">ادامه خرید <span>←</span></a>
         <a class="receipt-back-link" href="{{ route('orders.track') }}">پیگیری سایر سفارش‌ها</a>
     </div>
