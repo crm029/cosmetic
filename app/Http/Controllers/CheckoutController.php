@@ -70,10 +70,11 @@ class CheckoutController extends Controller {
   $shipping=($selectedDeliveryOption->type==='shipping'&&$settings->free_shipping_threshold_toman>0&&$subtotal>=$settings->free_shipping_threshold_toman)?0:(int)$selectedDeliveryOption->price_toman;
   $coupon=\App\Models\Coupon::where('code',$request->session()->get('coupon_code'))->first();
   $discount=$coupon&&$coupon->isAvailable()?$coupon->discountFor($subtotal):0;$total=max(0,$subtotal+$shipping-$discount);
-  return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','settings','deliveryOptions','selectedDeliveryOption'));
+  $integrationSettings=IntegrationSetting::current();
+  return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','settings','deliveryOptions','selectedDeliveryOption','integrationSettings'));
  }
  public function store(Request $request,ZarinpalService $gateway,StockReservationService $reservations): Response {
-  $data=$request->validate(['customer_name'=>['required','string','max:120'],'mobile'=>['required','regex:/^09[0-9]{9}$/'],'email'=>['nullable','email','max:190'],'delivery_option_id'=>['required','integer','exists:delivery_options,id'],'notes'=>['nullable','string','max:1000']]);
+  $data=$request->validate(['customer_name'=>['required','string','max:120'],'mobile'=>['required','regex:/^09[0-9]{9}$/'],'email'=>['nullable','email','max:190'],'delivery_option_id'=>['required','integer','exists:delivery_options,id'],'payment_method'=>['required','in:zarinpal,card_to_card'],'notes'=>['nullable','string','max:1000']]);
   $deliveryOption=DeliveryOption::whereKey($data['delivery_option_id'])->where('is_active',true)->first();
   if(!$deliveryOption)return redirect()->route('checkout.index')->withErrors(['delivery_option_id'=>'روش دریافت انتخاب‌شده دیگر فعال نیست؛ لطفاً روش دیگری انتخاب کنید.'])->withInput();
   $addressRules=$deliveryOption->type==='shipping'?['required','string','min:10','max:1500']:['nullable','string','max:1500'];
@@ -84,7 +85,9 @@ class CheckoutController extends Controller {
   if(!$cart)return redirect()->route('cart.index');
   if(!is_array($cart)||count($cart)>50)return redirect()->route('cart.index')->withErrors(['cart'=>'سبد خرید معتبر نیست.']);
   foreach($cart as $quantity)if(!is_numeric($quantity)||(int)$quantity<1||(int)$quantity>20)return redirect()->route('cart.index')->withErrors(['cart'=>'تعداد هر تنوع باید بین ۱ تا ۲۰ عدد باشد.']);
-  if(!IntegrationSetting::current()->zarinpal_enabled)return redirect()->route('checkout.index')->withErrors(['checkout'=>'درگاه پرداخت آنلاین در حال حاضر غیرفعال است.']);
+  $integration=IntegrationSetting::current();
+  if($data['payment_method']==='zarinpal'&&!$integration->zarinpal_enabled)return redirect()->route('checkout.index')->withErrors(['checkout'=>'درگاه پرداخت آنلاین در حال حاضر غیرفعال است.'])->withInput();
+  if($data['payment_method']==='card_to_card'&&!$integration->card_to_card_enabled)return redirect()->route('checkout.index')->withErrors(['checkout'=>'پرداخت کارت‌به‌کارت در حال حاضر فعال نیست.'])->withInput();
   $order=null;$couponCode=$request->session()->get('coupon_code');
   try {
    $order=DB::transaction(function()use($cart,$data,$reservations,$couponCode,$deliveryOption){
@@ -111,11 +114,15 @@ class CheckoutController extends Controller {
     $coupon=null;$discount=0;
     if($couponCode){$coupon=\App\Models\Coupon::where('code',$couponCode)->lockForUpdate()->first();if(!$coupon||!$coupon->isAvailable())throw new RuntimeException('کد تخفیف دیگر معتبر نیست؛ لطفاً آن را دوباره بررسی کنید.');$discount=$coupon->discountFor($subtotal);if($discount<1)throw new RuntimeException('حداقل مبلغ خرید برای استفاده از کد تخفیف فراهم نیست.');$coupon->increment('used_count');}
     $total=max(0,$subtotal+$shipping-$discount);
-    $created=Order::create(['user_id'=>auth()->check()&&!auth()->user()->is_admin?auth()->id():null,'coupon_id'=>$coupon?->id,'coupon_code'=>$coupon?->code,'discount_amount'=>$discount,'shipping_method'=>$lockedDeliveryOption->type,'delivery_option_id'=>$lockedDeliveryOption->id,'delivery_option_name'=>$lockedDeliveryOption->name,'delivery_option_description'=>$lockedDeliveryOption->description,'order_number'=>'CS-'.now()->format('ymd').'-'.Str::upper(Str::random(6)),'customer_name'=>$data['customer_name'],'mobile'=>$data['mobile'],'email'=>$data['email']??null,'shipping_address'=>$data['shipping_address'],'subtotal'=>$subtotal,'shipping_amount'=>$shipping,'total'=>$total,'status'=>'pending','payment_status'=>'unpaid','notes'=>$data['notes']??null]);
+    $created=Order::create(['user_id'=>auth()->check()&&!auth()->user()->is_admin?auth()->id():null,'coupon_id'=>$coupon?->id,'coupon_code'=>$coupon?->code,'discount_amount'=>$discount,'shipping_method'=>$lockedDeliveryOption->type,'delivery_option_id'=>$lockedDeliveryOption->id,'delivery_option_name'=>$lockedDeliveryOption->name,'delivery_option_description'=>$lockedDeliveryOption->description,'order_number'=>'CS-'.now()->format('ymd').'-'.Str::upper(Str::random(6)),'customer_name'=>$data['customer_name'],'mobile'=>$data['mobile'],'email'=>$data['email']??null,'shipping_address'=>$data['shipping_address'],'subtotal'=>$subtotal,'shipping_amount'=>$shipping,'total'=>$total,'status'=>'pending','payment_status'=>'unpaid','payment_method'=>$data['payment_method'],'payment_channel'=>'online','notes'=>$data['notes']??null]);
     foreach($orderLines as $line){$p=$line['product'];$v=$line['variant'];OrderItem::create(['order_id'=>$created->id,'product_id'=>$p->id,'product_variant_id'=>$v?->id,'product_name'=>$p->name,'variant_name'=>$v?->name,'variant_sku'=>$v?->sku,'variant_attributes'=>$v?->attributes,'unit_price'=>$line['price'],'quantity'=>$line['quantity'],'line_total'=>$line['price']*$line['quantity']]);}
     OrderStatusHistory::create(['order_id'=>$created->id,'from_status'=>null,'to_status'=>'pending','actor_type'=>'customer','note'=>'سفارش توسط مشتری ثبت شد.']);
     $reservations->reserveForOrder($created);return $created;
    });
+   if($data['payment_method']==='card_to_card'){
+    $request->session()->forget('coupon_code');
+    return redirect(URL::temporarySignedRoute('orders.receipt',now()->addDays(3),['order'=>$order->order_number]))->with('success','سفارش ثبت شد. اطلاعات کارت‌به‌کارت و فرم ارسال رسید در فاکتور قرار دارد.');
+   }
    $paymentUrl=$gateway->requestPayment($order);
    $request->session()->forget('coupon_code');
    Log::info('ZARINPAL REDIRECT VIEW: نمایش صفحه واسط پرداخت', [
