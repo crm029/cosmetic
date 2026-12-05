@@ -15,7 +15,7 @@ class CustomerAuthController extends Controller {
  public function show(): View{return view('account.login');}
  public function sendCode(Request $request,SmsService $sms) {
   $data=$request->validate(['mobile'=>['required','regex:/^09[0-9]{9}$/']]);$mobile=$data['mobile'];
-  if(User::where('mobile',$mobile)->where('is_admin',true)->exists())return back()->withErrors(['mobile'=>'امکان ورود مشتری با این شماره وجود ندارد.'])->withInput();
+  if(($account=User::where('mobile',$mobile)->first())&&$account->isStaffAccount())return back()->withErrors(['mobile'=>'امکان ورود مشتری با این شماره وجود ندارد.'])->withInput();
   $last=PhoneVerification::where('mobile',$mobile)->latest()->first();
   if($last&&$last->created_at->gt(now()->subSeconds(60)))return back()->withErrors(['mobile'=>'برای دریافت کد جدید کمی صبر کنید.'])->withInput();
   $code=(string)random_int(100000,999999);
@@ -39,7 +39,7 @@ class CustomerAuthController extends Controller {
     return ['error'=>'کد تأیید نادرست است.'];
    }
    $user=User::where('mobile',$data['mobile'])->lockForUpdate()->first();
-   if($user&&$user->is_admin)return ['error'=>'امکان ورود مشتری با این شماره وجود ندارد.'];
+   if($user&&$user->isStaffAccount())return ['error'=>'امکان ورود مشتری با این شماره وجود ندارد.'];
    $verification->update(['consumed_at'=>now()]);
    if(!$user){
     $order=Order::where('mobile',$data['mobile'])->latest()->first();
@@ -63,13 +63,13 @@ class CustomerAuthController extends Controller {
  }
  public function index(): View|\Illuminate\Http\RedirectResponse {
   if(!auth()->check())return redirect()->route('customer.login');
-  abort_if(auth()->user()->is_admin,403);
+  abort_if(auth()->user()->isStaffAccount(),403);
   $orders=Order::where('user_id',auth()->id())->with('items')->latest()->paginate(10);
   $transactions=auth()->user()->loyaltyTransactions()->with('order')->take(20)->get();
   return view('account.index',compact('orders','transactions'));
  }
  public function logout(Request $request) {
-  abort_unless(auth()->check()&&!auth()->user()->is_admin,403);
+  abort_unless(auth()->check()&&!auth()->user()->isStaffAccount(),403);
   Auth::logout();$request->session()->invalidate();$request->session()->regenerateToken();return redirect()->route('customer.login');
  }
 }
