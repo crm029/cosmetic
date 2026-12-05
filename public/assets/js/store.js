@@ -53,101 +53,6 @@ function mountHero3D(container){
   const animate=()=>{if(document.hidden){frame=null;return;}frame=requestAnimationFrame(animate);const t=performance.now()*.001;main.position.y=-.1+Math.sin(t*.8)*.09;main.rotation.y=Math.sin(t*.35)*.12;mini.position.y=-.65+Math.sin(t*.8+1.2)*.12;mini.rotation.y=-.2+Math.sin(t*.4)*.15;orbitGroup.rotation.z+=.0015;pearl.position.y=.95+Math.sin(t*1.1)*.13;renderer.render(scene,camera)};const start=()=>{if(!frame&&!document.hidden)animate()};visibilityHandler=()=>{if(document.hidden){if(frame)cancelAnimationFrame(frame);frame=null}else start()};document.addEventListener('visibilitychange',visibilityHandler);if(reduced)renderer.render(scene,camera);else start();
  }catch(error){if(frame)cancelAnimationFrame(frame);if(observer)observer.disconnect();if(visibilityHandler)document.removeEventListener('visibilitychange',visibilityHandler);if(renderer)renderer.dispose();console.info('3D enhancement unavailable; CSS artwork remains visible.')}
 }
-function mountTahaHero3D(container){
- let renderer,frame,observer,visibilityHandler,controls;
- try{
-  const scene=new THREE.Scene();
-  const camera=new THREE.PerspectiveCamera(36,container.clientWidth/container.clientHeight,.1,100);
-  camera.position.set(0,0,9);
-  renderer=createRenderer(container,true);addLights(scene);
-  controls=new OrbitControls(camera,renderer.domElement);
-  controls.target.set(0,0,0);
-  controls.enableDamping=true;
-  controls.dampingFactor=.065;
-  controls.enablePan=false;
-  controls.enableZoom=true;
-  controls.minDistance=6.5;
-  controls.maxDistance=13;
-  controls.minPolarAngle=.35;
-  controls.maxPolarAngle=2.35;
-  controls.autoRotate=!reduced;
-  controls.autoRotateSpeed=.38;
-  controls.rotateSpeed=window.matchMedia?.('(pointer: coarse)').matches ? 0.7 : 1;
-  controls.zoomSpeed=.8;
-  renderer.domElement.style.cursor='grab';
-  renderer.domElement.style.touchAction='none';
-  controls.addEventListener('start',()=>{renderer.domElement.style.cursor='grabbing'});
-  controls.addEventListener('end',()=>{renderer.domElement.style.cursor='grab'});
-  const orbitGroup=new THREE.Group();scene.add(orbitGroup);
-  const orbit=new THREE.Mesh(new THREE.TorusGeometry(2.45,.012,8,180),new THREE.MeshBasicMaterial({color:0xb18b77,transparent:true,opacity:.48}));
-  orbit.rotation.set(1.05,.18,-.35);orbitGroup.add(orbit);
-  const orbit2=new THREE.Mesh(new THREE.TorusGeometry(1.85,.009,8,150),new THREE.MeshBasicMaterial({color:0xc9a98f,transparent:true,opacity:.36}));
-  orbit2.rotation.set(.55,-.7,.5);orbitGroup.add(orbit2);
-  const pearl=new THREE.Mesh(new THREE.SphereGeometry(.11,24,24),new THREE.MeshPhysicalMaterial({color:0xf2e5d8,metalness:.35,roughness:.12,clearcoat:1}));
-  pearl.position.set(2.65,.15,.35);scene.add(pearl);
-  const loader=new GLTFLoader();
-  const models=[
-   {file:'face-cream-jar.glb',x:0,y:0,z:.15,size:3.05,main:true,speed:.22},
-   {file:'serum-dropper-bottle.glb',x:-2.05,y:1.28,z:-.25,size:1.35,speed:.38},
-   {file:'cosmetic-jar.glb',x:2.05,y:1.18,z:-.35,size:1.15,speed:.3},
-   {file:'makeup-brush-set.glb',x:-2.12,y:-1.22,z:-.2,size:1.35,speed:.28},
-   {file:'powder-compact.glb',x:2.05,y:-1.18,z:.05,size:1.05,speed:.34},
-   {file:'eyeshadow-palette.glb',x:.05,y:-2.02,z:-.5,size:1.05,speed:.25}
-  ];
-  const moving=[];
-  models.forEach(item=>{
-   loader.load('/assets/models/'+item.file,gltf=>{
-    const model=gltf.scene;
-    const bounds=new THREE.Box3().setFromObject(model);
-    const dimensions=bounds.getSize(new THREE.Vector3());
-    const center=bounds.getCenter(new THREE.Vector3());
-    const largest=Math.max(dimensions.x,dimensions.y,dimensions.z)||1;
-    const scale=item.size/largest;
-    model.scale.setScalar(scale);
-    model.position.set(item.x-center.x*scale,item.y-center.y*scale,item.z-center.z*scale);
-    scene.add(model);
-    moving.push({model,baseY:item.y,phase:Math.random()*Math.PI*2,speed:item.speed,main:!!item.main});
-    if(item.main){
-     container.classList.add('is-three-dimensional');
-     container.dataset.heroModelState='loaded';
-     if(reduced)renderer.render(scene,camera);
-    }
-   },undefined,error=>{
-    console.warn('TAHA 3D model could not be loaded:',item.file,error);
-    if(item.main)container.dataset.heroModelState='fallback';
-   });
-  });
-  const resize=()=>{const w=container.clientWidth,h=container.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)};
-  observer=new ResizeObserver(resize);observer.observe(container);
-  const render=()=>renderer.render(scene,camera);
-  controls.addEventListener('change',render);
-  const animate=()=>{
-   if(document.hidden){frame=null;return;}
-   frame=requestAnimationFrame(animate);
-   const t=performance.now()*.001;
-   moving.forEach(item=>{
-    item.model.position.y=item.baseY+Math.sin(t*.8+item.phase)*(item.main ? .055 : .11);
-    item.model.rotation.y=Math.sin(t*item.speed+item.phase)*(item.main ? .075 : .18);
-   });
-   orbitGroup.rotation.z+=.001;
-   pearl.position.y=.15+Math.sin(t)*.13;
-   controls.update();
-   render();
-  };
-  const start=()=>{if(!frame&&!document.hidden)animate()};
-  visibilityHandler=()=>{if(document.hidden){if(frame)cancelAnimationFrame(frame);frame=null}else start()};
-  document.addEventListener('visibilitychange',visibilityHandler);
-  if(reduced)render();else start();
- }catch(error){
-  if(frame)cancelAnimationFrame(frame);
-  if(observer)observer.disconnect();
-  if(visibilityHandler)document.removeEventListener('visibilitychange',visibilityHandler);
-  if(controls)controls.dispose();
-  if(renderer){renderer.dispose();renderer.domElement.remove()}
-  container.dataset.heroModelState='fallback';
-  console.info('TAHA 3D scene unavailable; CSS artwork remains visible.',error);
- }
-}
 function mountProductModel(container){
  let renderer,observer,frame,controls,visibilityHandler;
  try{
@@ -165,9 +70,6 @@ function mountProductModel(container){
   const animate=()=>{if(document.hidden){frame=null;return;}frame=requestAnimationFrame(animate);controls.update();render()};const start=()=>{if(!reduced&&!frame&&!document.hidden)animate()};visibilityHandler=()=>{if(document.hidden){if(frame)cancelAnimationFrame(frame);frame=null}else start()};document.addEventListener('visibilitychange',visibilityHandler);if(!reduced)start();else render();
  }catch(error){if(frame)cancelAnimationFrame(frame);if(observer)observer.disconnect();if(visibilityHandler)document.removeEventListener('visibilitychange',visibilityHandler);if(controls)controls.dispose();if(renderer){renderer.dispose();renderer.domElement.remove()}const fallback=container.querySelector('.product-3d-fallback');if(fallback)fallback.hidden=false;container.setAttribute('aria-label','نمایش سه‌بعدی در دسترس نیست؛ تصویر جایگزین محصول نمایش داده شده است.')}
 }
-const tahaScene = document.querySelector('.taha-scene');
-if (tahaScene) mountTahaHero3D(tahaScene);
-
 const hero = document.querySelector('.hero-art');
 if (hero && !reduced) mountHero3D(hero);
 const productViewer=document.querySelector('.product-3d-viewer');if(productViewer)mountProductModel(productViewer);
