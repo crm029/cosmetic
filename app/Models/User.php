@@ -15,7 +15,8 @@ class User extends Authenticatable {
  public function roles(): BelongsToMany { return $this->belongsToMany(Role::class); }
  public function isStaffAccount(): bool {
   return $this->is_admin || $this->is_super_admin || $this->roles()->exists();
- }\n public function hasPermission(string $permission): bool {
+ }
+ public function hasPermission(string $permission): bool {
   if($this->is_super_admin)return true;
   return $this->roles()->whereHas('permissions',fn($q)=>$q->where('permissions.name',$permission))->exists();
  }
