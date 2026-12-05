@@ -6,10 +6,10 @@
 @if($order->payment_method === 'card_to_card')
 <hr><h2>رسید کارت‌به‌کارت</h2>
 <p>وضعیت رسید: {{ $order->receipt_status ?: 'ثبت نشده' }}</p>
-@if($order->receipt_path)
+@if($order->receipt_path && auth()->user()->hasPermission('receipts.review'))
 <a href="{{ route('admin.orders.receipt-file',$order) }}">مشاهده / دانلود رسید</a>
 @endif
-@if($order->receipt_status === 'pending' && $order->payment_status === 'unpaid')
+@if($order->receipt_status === 'pending' && $order->payment_status === 'unpaid' && auth()->user()->hasPermission('receipts.review'))
 <form method="POST" action="{{ route('admin.orders.receipt-review',$order) }}" class="order-status-form">
 @csrf
 <label>یادداشت بررسی<textarea name="note" maxlength="1000"></textarea></label>
@@ -46,7 +46,7 @@
 <button class="button button-dark" type="submit">تلاش مجدد برای کسر موجودی و آماده‌سازی</button>
 </form>
 @endif
-@if($order->status==='refund_required')
+@if($order->status==='refund_required' && auth()->user()->hasPermission('receipts.review'))
 <p class="notice-error">وجه در درگاه پرداخت شده اما سفارش قبلاً لغو شده است. ابتدا بازپرداخت را در پنل زرین‌پال انجام بده؛ سپس شماره مرجع بازپرداخت را در این بخش ثبت کن. این فرم خودش پولی مسترد نمی‌کند.</p>
 <form method="POST" action="{{ route('admin.orders.refund',$order) }}" class="order-status-form">
 @csrf
