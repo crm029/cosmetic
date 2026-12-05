@@ -264,6 +264,9 @@ class AdminController extends Controller {
   if($request->boolean('zarinpal_enabled')&&!$settings->zarinpalReady()) {
    $errors['zarinpal']='برای فعال‌سازی زرین‌پال، مرچنت‌آیدی معتبر را ابتدا سوپرادمین ثبت کند.';
   }
+  if($request->boolean('card_to_card_enabled')&&(!filled($settings->card_to_card_holder)||!preg_match('/^[0-9 -]{16,24}$/',(string)$settings->card_to_card_number))) {
+   $errors['card_to_card']='برای فعال‌سازی کارت‌به‌کارت، نام صاحب حساب و شماره کارت معتبر را سوپرادمین ثبت کند.';
+  }
   if($errors)return back()->withErrors($errors);
   $settings->update($data);
   return back()->with('success','وضعیت فعال‌سازی سرویس‌ها ذخیره شد.');
