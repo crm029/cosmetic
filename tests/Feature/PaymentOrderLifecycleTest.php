@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\IntegrationSetting;
 use App\Models\OrderItem;
 use App\Models\Product;
+use App\Models\User;
 use App\Services\StockReservationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -266,4 +267,23 @@ class PaymentOrderLifecycleTest extends TestCase
         $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 4]);
         $this->assertDatabaseCount('stock_movements', 0);
     }
+
+    public function test_customer_cannot_retry_zarinpal_for_a_card_to_card_order(): void
+    {
+        [$order] = $this->paidCandidate('CS-CARD-RETRY-01');
+        $order->update(['payment_method' => 'card_to_card']);
+
+        $customer = User::create([
+            'name' => $order->customer_name,
+            'mobile' => $order->mobile,
+            'password' => 'a-secure-test-password',
+            'is_admin' => false,
+        ]);
+
+        $this->actingAs($customer)->post(route('orders.pay.retry', $order), [
+            'order_number' => $order->order_number,
+            'mobile' => $customer->mobile,
+        ])->assertNotFound();
+    }
+
 }
