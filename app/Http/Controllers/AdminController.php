@@ -253,8 +253,10 @@ class AdminController extends Controller {
   return back()->with('success','اطلاعات محرمانه سرویس‌ها با رمزنگاری در دیتابیس ذخیره شد.');
  }
  public function updateIntegrationToggles(Request $request) {
-  $data=$request->validate(['sms_enabled'=>['required','boolean'],'zarinpal_enabled'=>['required','boolean'],'card_to_card_enabled'=>['required','boolean']]);
+  $data=$request->validate(['sms_enabled'=>['required','boolean'],'zarinpal_enabled'=>['required','boolean'],'card_to_card_enabled'=>['sometimes','boolean']]);
   $settings=IntegrationSetting::current();
+  // Older settings forms do not submit this new toggle; preserve its saved value.
+  $data['card_to_card_enabled']=$request->has('card_to_card_enabled') ? $request->boolean('card_to_card_enabled') : (bool)$settings->card_to_card_enabled;
   $errors=[];
   if($request->boolean('sms_enabled')&&!$settings->smsReady()) {
    $errors['sms']='برای فعال‌سازی پیامک، آدرس، شماره فرستنده، نام کاربری و رمز معتبر را ابتدا در بخش سوپرادمین ثبت کنید.';
