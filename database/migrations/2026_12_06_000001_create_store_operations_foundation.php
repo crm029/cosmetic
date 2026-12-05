@@ -60,11 +60,6 @@ return new class extends Migration {
             $table->foreignId('seller_user_id')->nullable()->constrained('users')->nullOnDelete();
         });
 
-        Schema::table('stock_movements', function (Blueprint $table) {
-            $table->foreignId('product_variant_id')->nullable()->after('product_id')
-                ->constrained('product_variants')->nullOnDelete();
-        });
-
         Schema::create('admin_audit_logs', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
@@ -139,9 +134,6 @@ return new class extends Migration {
     public function down(): void
     {
         Schema::dropIfExists('admin_audit_logs');
-        Schema::table('stock_movements', function (Blueprint $table) {
-            $table->dropConstrainedForeignId('product_variant_id');
-        });
         Schema::table('orders', function (Blueprint $table) {
             $table->dropConstrainedForeignId('receipt_reviewed_by');
             $table->dropConstrainedForeignId('seller_user_id');
