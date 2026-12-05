@@ -11,19 +11,15 @@ class EnsureAdmin
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        $isOperator = $user && (
-            $user->is_admin
-            || $user->is_super_admin
-            || $user->roles()->exists()
-        );
+        $legacyAdmin = $user && $user->is_admin && !$user->roles()->exists();
+        $isOperator = $user && ($user->is_admin || $user->is_super_admin || $user->roles()->exists());
 
-        if (!$isOperator || !$user->is_active) {
+        if (!$isOperator || (!$legacyAdmin && !$user->is_active)) {
             Log::channel('security')->notice('admin_route_access_denied', [
                 'ip' => $request->ip(),
                 'path' => $request->path(),
                 'user_id' => $user?->id,
             ]);
-
             return redirect()->route('admin.login');
         }
 
