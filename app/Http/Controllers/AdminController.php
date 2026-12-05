@@ -155,7 +155,7 @@ class AdminController extends Controller {
    if(!$hasVariants&&$data['variant_id'])throw ValidationException::withMessages(['variant_id'=>'این محصول تنوع فعال ندارد.']);
    $variant=null;
    if($data['variant_id']){
-    $variant=\\App\\Models\\ProductVariant::where('product_id',$locked->id)->whereKey($data['variant_id'])->lockForUpdate()->firstOrFail();
+    $variant=\App\Models\ProductVariant::where('product_id',$locked->id)->whereKey($data['variant_id'])->lockForUpdate()->firstOrFail();
    }
    $previous=(int)($variant?$variant->stock:$locked->stock);
    $delta=(int)$data['quantity']*($data['direction']==='add'?1:-1);
@@ -170,7 +170,7 @@ class AdminController extends Controller {
     'product_id'=>$locked->id,'product_variant_id'=>$variant?->id,'admin_user_id'=>auth()->id(),
     'type'=>'adjustment','quantity'=>$delta,'previous_stock'=>$previous,'new_stock'=>$next,'note'=>$data['note'],
    ]);
-   \\App\\Models\\AdminAuditLog::create([
+   \App\Models\AdminAuditLog::create([
     'user_id'=>auth()->id(),'source'=>'web','action'=>'inventory.adjusted','subject_type'=>Product::class,'subject_id'=>$locked->id,
     'metadata'=>['variant_id'=>$variant?->id,'quantity'=>$delta,'previous_stock'=>$previous,'new_stock'=>$next,'note'=>$data['note']],
     'ip_address'=>request()->ip(),
