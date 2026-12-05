@@ -59,7 +59,7 @@ class OrderTrackingController extends Controller {
     $reservations->reserveForOrder($locked);
    });
    $fresh=$order->fresh();
-   $paymentUrl=$fresh->payment_authority?$gateway->startPayUrl($fresh):$gateway->requestPayment($fresh);
+   $paymentUrl=$gateway->requestPayment($fresh);
    Log::info('ZARINPAL GUEST RETRY REDIRECT VIEW: نمایش صفحه واسط پرداخت مجدد مهمان', [
     'order_number' => $fresh->order_number,
     'gateway_host' => parse_url($paymentUrl, PHP_URL_HOST),
