@@ -106,8 +106,8 @@ function mountTahaHero3D(container){
    frame=requestAnimationFrame(animate);
    const t=performance.now()*.001;
    moving.forEach(item=>{
-    item.model.position.y=item.baseY+Math.sin(t*.8+item.phase)*(item.main?.055:.11);
-    item.model.rotation.y=Math.sin(t*item.speed+item.phase)*(item.main?.075:.18);
+    item.model.position.y=item.baseY+Math.sin(t*.8+item.phase)*(item.main ? .055 : .11);
+    item.model.rotation.y=Math.sin(t*item.speed+item.phase)*(item.main ? .075 : .18);
    });
    orbitGroup.rotation.z+=.001;
    pearl.position.y=.15+Math.sin(t)*.13;
