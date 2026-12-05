@@ -27,6 +27,11 @@ class BaleBotService
         return (array) $response->json('result', []);
     }
 
+    public function setWebhook(string $url): array
+    {
+        return $this->request('setWebhook', ['url' => $url]);
+    }
+
     public function sendMessage(string|int $chatId, string $text, array $replyMarkup = []): array
     {
         $payload = ['chat_id' => $chatId, 'text' => mb_substr($text, 0, 4000)];
