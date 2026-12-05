@@ -7,6 +7,7 @@ use App\Models\OrderStatusHistory;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\AdminAuditLog;
+use App\Models\PosSale;
 use App\Models\StoreSetting;
 use App\Models\DeliveryOption;
 use App\Models\IntegrationSetting;
@@ -358,24 +359,36 @@ class AdminController extends Controller {
   $range=[$start,$end];
   $orders=Order::whereBetween('created_at',$range);
   $paidOrders=(clone $orders)->where('payment_status','paid');
-  $paidRevenue=(int)(clone $paidOrders)->sum('total');
-  $paidOrderCount=(clone $paidOrders)->count();
+  $onlineRevenue=(int)(clone $paidOrders)->sum('total');
+  $onlineOrderCount=(clone $paidOrders)->count();
+  $posSales=PosSale::whereBetween('created_at',$range)->where('status','completed');
+  $posRevenue=(int)(clone $posSales)->sum('total');
+  $posCount=(clone $posSales)->count();
+  $paidRevenue=$onlineRevenue+$posRevenue;
+  $paidOrderCount=$onlineOrderCount+$posCount;
   $dailyRows=DB::table('orders')->selectRaw('DATE(created_at) as day, SUM(total) as revenue, COUNT(*) as order_count')
    ->whereBetween('created_at',$range)->where('payment_status','paid')->groupBy('day')->orderBy('day')->get()->keyBy('day');
+  $posDailyRows=DB::table('pos_sales')->selectRaw('DATE(created_at) as day, SUM(total) as revenue, COUNT(*) as order_count')
+   ->whereBetween('created_at',$range)->where('status','completed')->groupBy('day')->orderBy('day')->get()->keyBy('day');
   $dailySales=collect();
   for($day=$start->copy()->startOfDay();$day<=$end->copy()->startOfDay();$day->addDay()){
-   $key=$day->toDateString();$row=$dailyRows->get($key);
-   $dailySales->push(['date'=>$key,'label'=>$day->format('m/d'),'revenue'=>(int)($row->revenue??0),'orders'=>(int)($row->order_count??0)]);
+   $key=$day->toDateString();$row=$dailyRows->get($key);$posRow=$posDailyRows->get($key);
+   $dailySales->push(['date'=>$key,'label'=>$day->format('m/d'),'revenue'=>(int)($row->revenue??0)+(int)($posRow->revenue??0),'orders'=>(int)($row->order_count??0)+(int)($posRow->order_count??0)]);
   }
   $topProducts=DB::table('order_items')->join('orders','orders.id','=','order_items.order_id')
    ->selectRaw('order_items.product_name, SUM(order_items.quantity) as quantity, SUM(order_items.line_total) as revenue')
    ->whereBetween('orders.created_at',$range)->where('orders.payment_status','paid')
    ->groupBy('order_items.product_name')->orderByDesc('quantity')->limit(10)->get();
+  $posTopProducts=DB::table('pos_sale_items')->join('pos_sales','pos_sales.id','=','pos_sale_items.pos_sale_id')
+   ->selectRaw('pos_sale_items.product_name, SUM(pos_sale_items.quantity) as quantity, SUM(pos_sale_items.line_total) as revenue')
+   ->whereBetween('pos_sales.created_at',$range)->where('pos_sales.status','completed')
+   ->groupBy('pos_sale_items.product_name')->orderByDesc('quantity')->limit(10)->get();
+  $topProducts=$topProducts->concat($posTopProducts)->groupBy('product_name')->map(fn($rows)=>(object)['product_name'=>$rows->first()->product_name,'quantity'=>(int)$rows->sum('quantity'),'revenue'=>(int)$rows->sum('revenue')])->sortByDesc('quantity')->take(10)->values();
   $topCustomers=(clone $paidOrders)->selectRaw('mobile, MAX(customer_name) as customer_name, COUNT(*) as orders_count, SUM(total) as paid_total')
    ->groupBy('mobile')->orderByDesc('paid_total')->limit(5)->get();
   return view('admin.reports.index',[
    'startDate'=>$start->toDateString(),'endDate'=>$end->toDateString(),
-   'orderCount'=>(clone $orders)->count(),'paidOrderCount'=>$paidOrderCount,
+   'orderCount'=>(clone $orders)->count(),'paidOrderCount'=>$paidOrderCount,'posRevenue'=>$posRevenue,'posCount'=>$posCount,
    'unpaidOrderCount'=>(clone $orders)->where('payment_status','unpaid')->count(),
    'refundedTotal'=>(int)(clone $orders)->where('payment_status','refunded')->sum('total'),
    'paidRevenue'=>$paidRevenue,'averageOrderValue'=>$paidOrderCount?(int)round($paidRevenue/$paidOrderCount):0,
