@@ -113,7 +113,7 @@ return new class extends Migration {
             ]);
         }
 
-        $allOperational = array_keys($permissions);
+        $allOperational = array_values(array_diff(array_keys($permissions), ['users.manage', 'security.manage']));
         $warehouse = ['catalog.view', 'catalog.manage', 'inventory.view', 'inventory.manage', 'orders.view', 'orders.manage'];
         $seller = ['catalog.view', 'inventory.view', 'sales.create'];
         foreach (['admin' => $allOperational, 'warehouse' => $warehouse, 'seller' => $seller] as $roleName => $grants) {
