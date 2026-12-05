@@ -1,16 +1,26 @@
 <?php
-namespace App\Http\Controllers;
-use App\Services\TotpService;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use Illuminate\View\View;
-use Illuminate\Http\RedirectResponse;
+
+namespace App\\Http\\Controllers;
+
+use App\\Services\\TotpService;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Facades\\DB;
+use Illuminate\\Support\\Facades\\Log;
+use Illuminate\\View\\View;
+use Illuminate\\Http\\RedirectResponse;
+
 class AdminMfaController extends Controller
 {
     private function ensureAdmin(Request $request): void
     {
-        abort_unless($request->user() && $request->user()->is_admin, 403);
+        $user = $request->user();
+
+        abort_unless(
+            $user
+            && $user->is_active
+            && ($user->is_admin || $user->is_super_admin || $user->roles()->exists()),
+            403
+        );
     }
 
     public function setup(Request $request, TotpService $totp): View|RedirectResponse
