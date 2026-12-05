@@ -828,3 +828,10 @@ html[data-theme="pomegranate"] body.storefront .taha-cart span{
 .payment-result-retry input{width:100%;min-height:46px;padding:10px 13px;border:1px solid var(--line);background:#fffaf5;color:var(--taha-text,#40332d);font:inherit;direction:ltr;text-align:left}
 .payment-result-retry button{width:100%;justify-content:center}
 .payment-result-retry small{color:var(--muted);font-size:11px;line-height:1.9}
+
+/* Three.js homepage scene: hide the CSS product mockups only after WebGL mounts successfully. */
+.taha-scene.is-three-dimensional .taha-bottle,
+.taha-scene.is-three-dimensional .taha-orbit,
+.taha-scene.is-three-dimensional .taha-pedestal,
+.taha-scene.is-three-dimensional .taha-orb{opacity:0;visibility:hidden;}
+.taha-scene.is-three-dimensional canvas{z-index:2!important;}
