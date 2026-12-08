@@ -438,6 +438,7 @@ class HomePageTest extends TestCase
             'order_number' => 'CS-261126-PAY001',
             'customer_name' => 'مشتری پرداخت',
             'mobile' => '09123456789',
+            'recipient_mobile' => '09123456789',
             'shipping_address' => 'تهران، خیابان نمونه',
             'subtotal' => 200000,
             'shipping_amount' => 0,
