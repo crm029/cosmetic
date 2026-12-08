@@ -16,7 +16,7 @@
  </div>
  <p class="settings-hint">برای اتصال بات، شناسه عددی کاربر بله را در حساب مربوط ثبت کن. ربات فقط به کاربران فعال و دارای نقش، مطابق مجوزهای همان نقش، پاسخ می‌دهد.</p>
 </section>
-<script>
+<script nonce="{{ request()->attributes->get('csp_nonce') }}">
 document.addEventListener('DOMContentLoaded', () => {
     const input = document.getElementById('staff-search');
     const results = document.getElementById('staff-results');
