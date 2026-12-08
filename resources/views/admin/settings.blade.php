@@ -17,6 +17,14 @@
 <label>شماره پشتیبانی<input name="support_mobile" value="{{ old('support_mobile',$settings->support_mobile) }}" placeholder="09xxxxxxxxx"></label>
 <label>ایمیل پشتیبانی<input type="email" name="support_email" value="{{ old('support_email',$settings->support_email) }}"></label>
 <label class="full-field">نشانی فروشگاه<textarea name="address" rows="3">{{ old('address',$settings->address) }}</textarea></label>
+<h3>اطلاعات کارت‌به‌کارت</h3>
+<p class="settings-hint full-field">تا دو کارت بانکی می‌توانی ثبت کنی؛ هر دو در فاکتور پرداخت کارت‌به‌کارت نمایش داده می‌شوند تا در صورت اختلال یکی، مشتری از کارت دیگر استفاده کند.</p>
+<label>نام صاحب کارت اول<input name="card_to_card_holder" value="{{ old('card_to_card_holder',$integrationSettings->card_to_card_holder) }}" maxlength="160"></label>
+<label>شماره کارت اول<input name="card_to_card_number" value="{{ old('card_to_card_number',$integrationSettings->card_to_card_number) }}" maxlength="24" inputmode="numeric" placeholder="۱۶ رقم"></label>
+<label class="full-field">شماره شبا اول (اختیاری)<input name="card_to_card_iban" value="{{ old('card_to_card_iban',$integrationSettings->card_to_card_iban) }}" maxlength="26"></label>
+<label>نام صاحب کارت دوم<input name="card_to_card2_holder" value="{{ old('card_to_card2_holder',$integrationSettings->card_to_card2_holder) }}" maxlength="160"></label>
+<label>شماره کارت دوم<input name="card_to_card2_number" value="{{ old('card_to_card2_number',$integrationSettings->card_to_card2_number) }}" maxlength="24" inputmode="numeric" placeholder="۱۶ رقم"></label>
+<label class="full-field">شماره شبا دوم (اختیاری)<input name="card_to_card2_iban" value="{{ old('card_to_card2_iban',$integrationSettings->card_to_card2_iban) }}" maxlength="26"></label>
 <h3>ارسال رایگان بر اساس مبلغ خرید</h3>
 <label class="full-field">حداقل مبلغ خرید برای رایگان شدن روش‌های ارسال (تومان)<input type="number" name="free_shipping_threshold_toman" min="0" value="{{ old('free_shipping_threshold_toman',$settings->free_shipping_threshold_toman) }}" required></label>
 <p class="settings-hint full-field">برای غیرفعال‌کردن ارسال رایگان خودکار، مقدار را صفر قرار بده. هزینه هر روش از بخش «مدیریت روش‌های دریافت» تعیین می‌شود.</p>
@@ -93,10 +101,6 @@
   <label>رمز عبور (PASSWORD)<input type="password" name="sms_password" value="" maxlength="500" autocomplete="new-password" placeholder="{{ $integrationSettings->sms_password ? 'رمز ذخیره شده؛ برای تغییر وارد کن' : 'رمز پنل پیامکی' }}"></label>
   <label>پارامتر DOMAIN<input name="sms_domain" value="{{ old('sms_domain',$integrationSettings->sms_domain ?: '0098') }}" maxlength="20"></label>
   <p class="settings-hint full-field">دامنه API در آدرس بالا تنظیم می‌شود؛ مقدار پارامتر DOMAIN طبق مستندات 0098 برابر 0098 است.</p>
-  <h3>اطلاعات کارت‌به‌کارت</h3>
-  <label>نام صاحب کارت<input name="card_to_card_holder" value="{{ old('card_to_card_holder',$integrationSettings->card_to_card_holder) }}" maxlength="160"></label>
-  <label>شماره کارت<input name="card_to_card_number" value="{{ old('card_to_card_number',$integrationSettings->card_to_card_number) }}" maxlength="24" inputmode="numeric"></label>
-  <label class="full-field">شماره شبا (اختیاری)<input name="card_to_card_iban" value="{{ old('card_to_card_iban',$integrationSettings->card_to_card_iban) }}" maxlength="26"></label>
   <h3>ربات تعاملی بله</h3>
   <label class="full-field">توکن ربات بله<input type="password" name="bale_bot_token" value="" maxlength="500" autocomplete="new-password" placeholder="{{ $integrationSettings->bale_bot_token ? 'توکن ذخیره شده؛ برای تغییر وارد کن' : 'توکن دریافتی از BotFather' }}"></label>
   <label class="full-field">کلید محرمانه وب‌هوک<input type="password" name="bale_webhook_secret" value="" minlength="32" maxlength="128" autocomplete="new-password" placeholder="{{ $integrationSettings->bale_webhook_secret ? 'کلید ذخیره شده؛ برای تغییر وارد کن' : 'یک کلید تصادفی حداقل ۳۲ کاراکتری' }}"></label>
