@@ -127,6 +127,7 @@ class IntegrationSettingsTest extends TestCase
             'order_number' => str_repeat('A', 40),
             'customer_name' => 'مشتری تست',
             'mobile' => '09123456789',
+            'recipient_mobile' => '09123456789',
             'shipping_address' => 'تهران، نشانی آزمایشی معتبر',
             'subtotal' => 100000,
             'shipping_amount' => 0,
