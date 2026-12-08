@@ -184,6 +184,8 @@ class CardTransferFlowTest extends TestCase
 
         $this->assertSame('card_to_card', $order->payment_method);
         $this->assertSame('card2', $order->card_to_card_destination);
+        $this->assertSame('صاحب کارت دوم', $order->card_to_card_destination_holder);
+        $this->assertSame('6219861012345678', $order->card_to_card_destination_number);
         $this->assertSame('pending', $order->receipt_status);
         $this->assertNotEmpty($order->receipt_path);
         $this->assertSame(350000, (int) $order->total);
