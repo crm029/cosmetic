@@ -93,7 +93,6 @@ class CheckoutController extends Controller {
    return redirect()->route('checkout.index')->withErrors(['recipient_name'=>'نام و شماره موبایل گیرنده را کامل وارد کنید.'])->withInput();
   }
   $data['recipient_is_customer']=$recipientIsCustomer;
-  $data['payment_method']=$paymentMethod;
   $deliveryOption=DeliveryOption::whereKey($data['delivery_option_id'])->where('is_active',true)->first();
   if(!$deliveryOption)return redirect()->route('checkout.index')->withErrors(['delivery_option_id'=>'روش دریافت انتخاب‌شده دیگر فعال نیست؛ لطفاً روش دیگری انتخاب کنید.'])->withInput();
   $addressRules=$deliveryOption->type==='shipping'?['required','string','min:10','max:1500']:['nullable','string','max:1500'];
@@ -113,6 +112,7 @@ class CheckoutController extends Controller {
   }else{
    return redirect()->route('checkout.index')->withErrors(['checkout'=>'در حال حاضر روش پرداخت فعالی وجود ندارد.']);
   }
+  $data['payment_method']=$paymentMethod;
   $cart=$request->session()->get('cart',[]);
   if(!$cart)return redirect()->route('cart.index');
   if(!is_array($cart)||count($cart)>50)return redirect()->route('cart.index')->withErrors(['cart'=>'سبد خرید معتبر نیست.']);
