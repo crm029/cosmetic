@@ -163,7 +163,7 @@
                                     type="radio"
                                     name="destination_card"
                                     value="{{ $card['key'] }}"
-                                    @checked(old('destination_card', 'card1') === $card['key'])
+                                    @checked(old('destination_card', array_key_first($cards)) === $card['key'])
                                     required
                                 >
                                 <span class="ct-bank-check">✓</span>
