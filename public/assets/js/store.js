@@ -285,6 +285,7 @@ if(window.gsap&&!reduced){
             const variantName = selectedVariant ? ' (' + selectedVariant.name + ')' : '';
             setCardFeedback('success', '✓ ' + quantity.toLocaleString('fa-IR') + ' عدد از «' + (button.dataset.cartName || 'محصول') + variantName + '» با موفقیت به سبد خرید اضافه شد.');
 
+            button.disabled = false;
             button.classList.add('is-added');
             button.innerHTML = checkIcon;
             button.setAttribute('aria-label', 'محصول با موفقیت به سبد خرید اضافه شد');
