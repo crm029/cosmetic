@@ -1,21 +1,51 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\\Http\\Controllers;
 
-use App\Models\AdminAuditLog;
-use App\Models\Role;
-use App\Models\User;
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
-use Illuminate\View\View;
+use App\\Models\\AdminAuditLog;
+use App\\Models\\Role;
+use App\\Models\\User;
+use Illuminate\\Http\\Request;
+use Illuminate\\Validation\\Rule;
+use Illuminate\\View\\View;
 
 class StaffController extends Controller
 {
-    public function index(): View
+    private function usersQuery(Request $request)
     {
-        return view('admin.staff.index', [
-            'users' => User::with('roles')->orderBy('name')->paginate(30),
+        $query = User::with('roles')->orderBy('name');
+        $term = trim((string) $request->query('q', ''));
+
+        if ($term !== '') {
+            $query->where(function ($builder) use ($term) {
+                $builder->where('name', 'like', '%' . $term . '%')
+                    ->orWhere('mobile', 'like', '%' . $term . '%');
+            });
+        }
+
+        return $query;
+    }
+
+    private function pageData(Request $request): array
+    {
+        return [
+            'users' => $this->usersQuery($request)->paginate(30)->withQueryString(),
             'roles' => Role::whereIn('name', ['admin', 'warehouse', 'seller'])->orderBy('id')->get(),
+        ];
+    }
+
+    public function index(Request $request): View
+    {
+        return view('admin.staff.index', $this->pageData($request));
+    }
+
+    public function search(Request $request)
+    {
+        $data = $this->pageData($request);
+
+        return response()->json([
+            'html' => view('admin.staff.rows', $data)->render(),
+            'pagination' => view('admin.staff.pagination', ['users' => $data['users']])->render(),
         ]);
     }
 
