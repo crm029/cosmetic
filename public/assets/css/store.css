@@ -1300,3 +1300,9 @@ body.taha-cart-modal-open{overflow:hidden}
  body.admin-shell .admin-panel,body.admin-shell .admin-wrap,body.admin-shell .admin-main-content{min-width:0;max-width:100%}
 }
 @media (max-width: 420px){body.admin-shell .admin-filter{gap:7px}body.admin-shell .pos-line{gap:7px}body.admin-shell .pos-line select,body.admin-shell .pos-line input{font-size:13px}}
+
+@media (max-width:700px){
+ body.storefront main:has(.contact-layout){overflow-x:clip}
+ body.admin-shell .admin-wrap:has(#pos-form) .pos-recent-sales .admin-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-width:0;width:100%;gap:8px;padding:12px 0;overflow-wrap:anywhere}
+ body.admin-shell .admin-wrap:has(#pos-form) .pos-recent-sales .admin-row>*{min-width:0;overflow-wrap:anywhere}
+}
