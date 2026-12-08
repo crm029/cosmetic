@@ -19,6 +19,7 @@ class IntegrationSetting extends Model
         'zarinpal_merchant_id',
         'zarinpal_environment',
         'card_to_card_enabled', 'card_to_card_holder', 'card_to_card_number', 'card_to_card_iban',
+        'card_to_card2_holder', 'card_to_card2_number', 'card_to_card2_iban',
         'bale_bot_token', 'bale_webhook_secret', 'bale_bot_enabled',
     ];
 
