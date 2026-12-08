@@ -1,20 +1,5 @@
 @extends('layouts.app')
 @section('content')
-@php
-$catalog = $products->map(fn($product) => [
-    'id' => $product->id,
-    'name' => $product->name,
-    'sku' => $product->sku,
-    'price' => $product->price,
-    'variants' => $product->variants->map(fn($variant) => [
-        'id' => $variant->id,
-        'name' => $variant->name,
-        'sku' => $variant->sku,
-        'price' => $variant->price,
-        'stock' => $variant->stock,
-    ])->values(),
-])->values();
-@endphp
 <section class="admin-wrap">
  <div class="admin-top"><div><span class="eyebrow">POINT OF SALE</span><h1>فروش حضوری</h1><p>ثبت فروش سریع با کسر موجودی مشترک فروشگاه</p></div><a class="text-link" href="{{ route('admin.dashboard') }}">بازگشت به مدیریت ←</a></div>
  @if(session('success'))<p class="notice-success">{{ session('success') }}</p>@endif
@@ -28,13 +13,10 @@ $catalog = $products->map(fn($product) => [
     <label>موبایل مشتری (اختیاری)<input name="customer_mobile" inputmode="numeric" pattern="09[0-9]{9}" maxlength="11" value="{{ old('customer_mobile') }}"></label>
     <label>روش پرداخت<select name="payment_method" required><option value="cash">نقدی</option><option value="card">کارت‌خوان</option></select></label>
    </div>
-   <div class="admin-table" style="margin-top:20px">
-    <div class="admin-row"><strong>محصول</strong><strong>تنوع</strong><strong>تعداد</strong><strong>عملیات</strong></div>
-    <div id="pos-lines"></div>
-   </div>
+   <div id="pos-lines" class="pos-lines"></div>
    <button class="button" type="button" id="pos-add-line">افزودن کالا +</button>
    <div class="checkout-total-row" style="margin-top:20px"><span>جمع تقریبی فاکتور</span><strong id="pos-total">۰ تومان</strong></div>
-   <p class="settings-hint">قیمت و موجودی نهایی در سمت سرور و داخل تراکنش بررسی می‌شود؛ قیمت ارسالی مرورگر ملاک محاسبه نیست.</p>
+   <p class="settings-hint">برای جست‌وجو، بخشی از نام یا کد کالا را وارد کن. قیمت و موجودی نهایی در سمت سرور بررسی می‌شود.</p>
    <button class="button button-dark" type="submit">ثبت فروش و کسر موجودی</button>
   </form>
  </div>
@@ -43,81 +25,35 @@ $catalog = $products->map(fn($product) => [
   <div class="admin-table">
    <div class="admin-row"><strong>شماره رسید</strong><strong>فروشنده</strong><strong>پرداخت</strong><strong>مبلغ</strong><strong>تاریخ</strong></div>
    @forelse($sales as $sale)
-   <div class="admin-row">
-    <span>{{ $sale->receipt_number }}</span>
-    <span>{{ $sale->seller?->name ?: 'کاربر حذف‌شده' }}</span>
-    <span>{{ $sale->payment_method==='cash'?'نقدی':'کارت‌خوان' }}</span>
-    <strong>{{ number_format($sale->total) }} تومان</strong>
-    <span>{{ $sale->created_at->format('Y/m/d H:i') }}</span>
-   </div>
-   @empty
-   <p>هنوز فروش حضوری ثبت نشده است.</p>
-   @endforelse
+   <div class="admin-row"><span>{{ $sale->receipt_number }}</span><span>{{ $sale->seller?->name ?: 'کاربر حذف‌شده' }}</span><span>{{ $sale->payment_method==='cash'?'نقدی':'کارت‌خوان' }}</span><strong>{{ number_format($sale->total) }} تومان</strong><span>{{ $sale->created_at->format('Y/m/d H:i') }}</span></div>
+   @empty<p>هنوز فروش حضوری ثبت نشده است.</p>@endforelse
   </div>
  </div>
 </section>
 <script nonce="{{ request()->attributes->get('csp_nonce') }}">
 (() => {
- const catalog = @json($catalog);
- const lines = document.getElementById('pos-lines');
- let rowIndex = 0;
- const total = document.getElementById('pos-total');
- const money = n => new Intl.NumberFormat('fa-IR').format(n) + ' تومان';
- const makeRow = () => {
-  const index = rowIndex++;
-  const row = document.createElement('div');
-  row.className = 'admin-row';
-  row.style.alignItems = 'center';
-  const product = document.createElement('select');
-  product.name = `items[${index}][product_id]`;
-  product.required = true;
-  const empty = new Option('انتخاب محصول', '');
-  product.add(empty);
-  catalog.forEach(p => product.add(new Option(p.name + (p.sku ? ' · '+p.sku : ''), p.id)));
-  const variant = document.createElement('select');
-  variant.name = `items[${index}][variant_id]`;
-  variant.add(new Option('بدون تنوع', ''));
-  const quantity = document.createElement('input');
-  quantity.type = 'number'; quantity.name = `items[${index}][quantity]`;
-  quantity.min = '1'; quantity.max = '100'; quantity.value = '1'; quantity.required = true;
-  const remove = document.createElement('button');
-  remove.type = 'button'; remove.textContent = 'حذف'; remove.className = 'button';
-  row.append(product, variant, quantity, remove);
-  const updateVariant = () => {
-   variant.replaceChildren(new Option('انتخاب تنوع', ''));
-   const selected = catalog.find(p => String(p.id) === product.value);
-   if (!selected) return;
-   if (selected.variants.length) {
-    selected.variants.forEach(v => variant.add(new Option(v.name + ' · ' + v.stock + ' عدد', v.id)));
-    variant.required = true;
-   } else {
-    variant.replaceChildren(new Option('بدون تنوع', ''));
-    variant.required = false;
-   }
-   updateTotal();
-  };
-  product.addEventListener('change', updateVariant);
-  quantity.addEventListener('input', updateTotal);
-  variant.addEventListener('change', updateTotal);
-  remove.addEventListener('click', () => { row.remove(); updateTotal(); });
-  lines.append(row);
+ const lines=document.getElementById('pos-lines'), total=document.getElementById('pos-total');
+ const endpoint=@json(route('admin.pos.products'));
+ let rowIndex=0;
+ const money=n=>new Intl.NumberFormat('fa-IR').format(n)+' تومان';
+ const updateTotal=()=>{let sum=0;lines.querySelectorAll('.pos-line').forEach(row=>{const p=row._product;if(!p)return;const v=p.variants.find(x=>String(x.id)===row.querySelector('.pos-variant').value);sum+=(v?Number(v.price||0):Number(p.price||0))*Math.max(0,Number(row.querySelector('.pos-quantity').value||0));});total.textContent=money(sum);};
+ const makeRow=()=>{
+  const index=rowIndex++,row=document.createElement('div');row.className='pos-line';
+  const wrap=document.createElement('div');wrap.className='pos-product-search';
+  const search=document.createElement('input');search.type='search';search.placeholder='جست‌وجوی نام یا کد محصول';search.autocomplete='off';search.setAttribute('aria-label','جست‌وجوی محصول');
+  const hidden=document.createElement('input');hidden.type='hidden';hidden.name=`items[${index}][product_id]`;
+  const results=document.createElement('div');results.className='pos-search-results';results.hidden=true;
+  const selected=document.createElement('small');selected.className='pos-selected-product';wrap.append(search,hidden,results,selected);
+  const variant=document.createElement('select');variant.className='pos-variant';variant.name=`items[${index}][variant_id]`;variant.add(new Option('ابتدا محصول را انتخاب کن',''));
+  const quantity=document.createElement('input');quantity.className='pos-quantity';quantity.type='number';quantity.name=`items[${index}][quantity]`;quantity.min='1';quantity.max='100';quantity.value='1';quantity.required=true;quantity.setAttribute('aria-label','تعداد');
+  const remove=document.createElement('button');remove.type='button';remove.className='button pos-remove';remove.textContent='حذف';
+  row.append(wrap,variant,quantity,remove);lines.append(row);
+  let timer,controller;
+  const choose=p=>{row._product=p;hidden.value=p.id;search.value=p.name;selected.textContent=p.sku?'کد: '+p.sku:'';results.hidden=true;variant.replaceChildren();if(p.variants.length){variant.add(new Option('انتخاب تنوع',''));p.variants.forEach(v=>variant.add(new Option(v.name+' · موجودی '+v.stock,v.id)));variant.required=true;}else{variant.add(new Option('بدون تنوع',''));variant.required=false;}updateTotal();};
+  search.addEventListener('input',()=>{clearTimeout(timer);if(controller)controller.abort();hidden.value='';row._product=null;selected.textContent='';variant.replaceChildren(new Option('ابتدا محصول را انتخاب کن',''));variant.required=false;updateTotal();const q=search.value.trim();if(!q){results.hidden=true;return;}timer=setTimeout(async()=>{controller=new AbortController();results.hidden=false;results.textContent='در حال جست‌وجو...';try{const url=new URL(endpoint,window.location.origin);url.searchParams.set('q',q);const response=await fetch(url,{headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'},signal:controller.signal});if(!response.ok)throw new Error('Search failed');const products=await response.json();results.replaceChildren();if(!products.length){results.textContent='محصولی پیدا نشد.';return;}products.forEach(p=>{const button=document.createElement('button');button.type='button';button.textContent=p.name+(p.sku?' · '+p.sku:'');button.addEventListener('click',()=>choose(p));results.append(button);});}catch(e){if(e.name!=='AbortError')results.textContent='خطا در جست‌وجو؛ دوباره تلاش کن.';}},220);});
+  variant.addEventListener('change',updateTotal);quantity.addEventListener('input',updateTotal);remove.addEventListener('click',()=>{if(controller)controller.abort();row.remove();updateTotal();});
  };
- const updateTotal = () => {
-  let sum = 0;
-  [...lines.children].forEach(row => {
-   const productId = row.children[0].value;
-   const variantId = row.children[1].value;
-   const qty = Math.max(0, Number(row.children[2].value || 0));
-   const p = catalog.find(item => String(item.id) === productId);
-   if (!p) return;
-   const v = p.variants.find(item => String(item.id) === variantId);
-   const price = v ? Number(v.price || 0) : Number(p.price || 0);
-   sum += price * qty;
-  });
-  total.textContent = money(sum);
- };
- document.getElementById('pos-add-line').addEventListener('click', makeRow);
- makeRow();
+ document.getElementById('pos-add-line').addEventListener('click',makeRow);makeRow();
 })();
 </script>
 @endsection
