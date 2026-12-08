@@ -5,33 +5,65 @@
  @if(session('success'))<p class="notice-success">{{ session('success') }}</p>@endif
  @if($errors->any())<div class="notice-error">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
  <div class="admin-panel">
-  <div class="admin-table">
-   <div class="admin-row"><strong>کاربر</strong><strong>نقش عملیاتی</strong><strong>شناسه عددی بله</strong><strong>وضعیت</strong><strong>ذخیره</strong></div>
-   @foreach($users as $user)
-    <form class="admin-row" method="POST" action="{{ route('admin.staff.update',$user) }}">
-     @csrf @method('PUT')
-     <span>{{ $user->name }}<small>{{ $user->mobile }} · {{ $user->email ?: 'بدون ایمیل' }}</small></span>
-     @if($user->is_super_admin)
-      <strong>سوپرادمین · محافظت‌شده</strong>
-      <span>{{ $user->bale_user_id ?: 'ثبت نشده' }}</span>
-      <span>فعال</span>
-      <span>—</span>
-     @else
-      <select name="role_id">
-       <option value="">بدون دسترسی پنل</option>
-       @foreach($roles as $role)
-       <option value="{{ $role->id }}" @selected($user->roles->contains('id',$role->id))>{{ $role->label }}</option>
-       @endforeach
-      </select>
-      <input name="bale_user_id" value="{{ $user->bale_user_id }}" maxlength="32" inputmode="numeric" pattern="[0-9]{1,32}" placeholder="شناسه عددی بله">
-      <label><input type="hidden" name="is_active" value="0"><input type="checkbox" name="is_active" value="1" @checked($user->is_active)> فعال</label>
-      <button class="button button-dark" type="submit">ذخیره</button>
-     @endif
-    </form>
-   @endforeach
+  <div style="padding:16px 16px 0">
+   <input id="staff-search" type="search" value="{{ request('q') }}" placeholder="جست‌وجو بر اساس نام، نام خانوادگی یا شماره موبایل..." autocomplete="off" style="width:100%;max-width:520px">
+   <small id="staff-search-status" aria-live="polite">با تایپ، فهرست به‌صورت زنده فیلتر می‌شود.</small>
   </div>
-  <div class="pagination-wrap">{{ $users->links() }}</div>
+  <div class="admin-table" id="staff-results">
+   @include('admin.staff.rows')
+  </div>
+  <div class="pagination-wrap" id="staff-pagination">@include('admin.staff.pagination')</div>
  </div>
  <p class="settings-hint">برای اتصال بات، شناسه عددی کاربر بله را در حساب مربوط ثبت کن. ربات فقط به کاربران فعال و دارای نقش، مطابق مجوزهای همان نقش، پاسخ می‌دهد.</p>
 </section>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const input = document.getElementById('staff-search');
+    const results = document.getElementById('staff-results');
+    const pagination = document.getElementById('staff-pagination');
+    const status = document.getElementById('staff-search-status');
+    if (!input || !results || !pagination) return;
+
+    let timer;
+    let controller;
+
+    const loadResults = async (url = null) => {
+        if (controller) controller.abort();
+        controller = new AbortController();
+        const target = url || new URL(@json(route('admin.staff.search')), window.location.origin);
+        if (!url) {
+            const query = input.value.trim();
+            if (query) target.searchParams.set('q', query);
+            else target.searchParams.delete('q');
+        }
+        status.textContent = 'در حال جست‌وجو...';
+        try {
+            const response = await fetch(target, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                signal: controller.signal
+            });
+            if (!response.ok) throw new Error('Search failed');
+            const data = await response.json();
+            results.innerHTML = data.html;
+            pagination.innerHTML = data.pagination;
+            status.textContent = input.value.trim() ? 'نتایج جست‌وجو' : 'نمایش همه کاربران';
+            window.history.replaceState({}, '', target.search ? target.search : window.location.pathname);
+        } catch (error) {
+            if (error.name !== 'AbortError') status.textContent = 'جست‌وجو انجام نشد؛ دوباره تلاش کن.';
+        }
+    };
+
+    input.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => loadResults(), 250);
+    });
+
+    pagination.addEventListener('click', event => {
+        const link = event.target.closest('a');
+        if (!link) return;
+        event.preventDefault();
+        loadResults(link.href);
+    });
+});
+</script>
 @endsection
