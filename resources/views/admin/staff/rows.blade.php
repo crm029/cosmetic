@@ -5,9 +5,9 @@
   <span>{{ $user->name }}<small>{{ $user->mobile }} · {{ $user->email ?: 'بدون ایمیل' }}</small></span>
   @if($user->is_super_admin)
    <strong>سوپرادمین · محافظت‌شده</strong>
-   <span>{{ $user->bale_user_id ?: 'ثبت نشده' }}</span>
+   <input name="bale_user_id" value="{{ $user->bale_user_id }}" maxlength="32" inputmode="numeric" pattern="[0-9]{1,32}" placeholder="شناسه عددی بله">
    <span>فعال</span>
-   <span>—</span>
+   <button class="button button-dark" type="submit">ذخیره شناسه</button>
   @else
    <select name="role_id">
     <option value="">بدون دسترسی پنل</option>
