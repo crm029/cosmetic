@@ -72,8 +72,8 @@ class CouponAndDeliveryTest extends TestCase {
   IntegrationSetting::current()->update(['zarinpal_enabled'=>true,'zarinpal_merchant_id'=>'test-merchant','zarinpal_environment'=>'sandbox']);
   $this->mock(ZarinpalService::class,function($mock){$mock->shouldReceive('requestPayment')->once()->andReturn('https://sandbox.zarinpal.com/StartPay/TEST');});
   $this->withSession(['cart'=>[$product->id=>1]])->post(route('checkout.store'),[
-   'customer_name'=>'مشتری آزمایشی','mobile'=>'09123456789','delivery_option_id'=>$option->id,
-   'shipping_address'=>'تهران، خیابان نمونه، پلاک ۱۰',
+   'customer_name'=>'مشتری آزمایشی','mobile'=>'09123456789','recipient_name'=>'گیرنده آزمایشی','recipient_mobile'=>'09123456780','delivery_option_id'=>$option->id,
+   'shipping_address'=>'تهران، خیابان نمونه، پلاک ۱۰','postal_code'=>'1234567890',
   ])->assertOk()
    ->assertViewIs('payment.redirect')
    ->assertViewHas('paymentUrl', 'https://sandbox.zarinpal.com/StartPay/TEST')
@@ -83,6 +83,10 @@ class CouponAndDeliveryTest extends TestCase {
   $this->assertSame($option->id,$order->delivery_option_id);
   $this->assertSame('ارسال فوری با پیک',$order->delivery_option_name);
   $this->assertSame('تحویل در همان روز',$order->delivery_option_description);
+  $this->assertSame('مشتری آزمایشی',$order->customer_name);
+  $this->assertSame('گیرنده آزمایشی',$order->recipient_name);
+  $this->assertSame('09123456780',$order->recipient_mobile);
+  $this->assertSame('1234567890',$order->postal_code);
   $this->assertSame(45000,(int)$order->shipping_amount);
   $this->assertSame(245000,(int)$order->total);
  }
@@ -94,7 +98,10 @@ class CouponAndDeliveryTest extends TestCase {
    ->get(route('checkout.index'))
    ->assertOk()
    ->assertSee('action="/checkout"',false)
-   ->assertSee('action="/coupon/apply"',false);
+   ->assertSee('action="/coupon/apply"',false)
+   ->assertSee('گیرنده سفارش خودم هستم')
+   ->assertSee('recipient_mobile',false)
+   ->assertDontSee('name="payment_method"',false);
  }
  public function test_checkout_rejects_inactive_delivery_options_and_requires_address_for_shipping(): void {
   $product=$this->product();
