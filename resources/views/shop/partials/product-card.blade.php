@@ -21,7 +21,7 @@
             @if($product->image)
                 <img src="{{ asset('storage/'.$product->image) }}" alt="{{ $product->image_alt ?: $product->name }}" loading="lazy">
             @else
-                <div class="product-placeholder"><span></span></div>
+                <div class="{{ $cardClass === 'taha-product-card' ? 'taha-product-placeholder' : 'product-placeholder' }}"><span></span></div>
             @endif
         </a>
         @if($showFeaturedTag && $product->is_featured)
