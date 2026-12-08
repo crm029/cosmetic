@@ -85,3 +85,229 @@ if(window.gsap&&!reduced){
   card.addEventListener('mouseleave',()=>window.gsap.to(card,{y:0,duration:.25}));
  });
 }
+
+/* Shared product-card add-to-cart dialog */
+(() => {
+    const modal = document.getElementById('taha-cart-modal');
+    if (!modal) return;
+
+    const panel = modal.querySelector('.taha-cart-modal-panel');
+    const title = document.getElementById('taha-cart-modal-title');
+    const description = document.getElementById('taha-cart-modal-description');
+    const variantField = document.getElementById('taha-cart-variant-field');
+    const variantSelect = document.getElementById('taha-cart-variant');
+    const quantityInput = document.getElementById('taha-cart-quantity');
+    const stockNote = document.getElementById('taha-cart-stock-note');
+    const modalFeedback = document.getElementById('taha-cart-modal-feedback');
+    const confirmButton = document.getElementById('taha-cart-confirm');
+    let activeButton = null;
+    let activeCard = null;
+    let variants = [];
+    let selectedVariant = null;
+    let lastFocusedElement = null;
+
+    const checkIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12 4.2 4.2L19 6.8"/></svg>';
+    const cartIcon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 3h2l2.2 11.2a2 2 0 0 0 2 1.6h8.9a2 2 0 0 0 1.9-1.4L22 8H6"/><circle cx="10" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/></svg>';
+
+    function setCardFeedback(type, message) {
+        if (!activeCard) return;
+        const feedback = activeCard.querySelector('[data-cart-feedback]');
+        if (!feedback) return;
+        feedback.hidden = false;
+        feedback.className = 'product-card-feedback ' + (type === 'success' ? 'is-success' : 'is-error');
+        feedback.textContent = message;
+    }
+
+    function updateQuantityLimit() {
+        const stock = selectedVariant
+            ? Number(selectedVariant.stock || 0)
+            : Number(activeButton?.dataset.cartStock || 0);
+        const max = Math.min(20, stock);
+        quantityInput.max = String(Math.max(1, max));
+        if (Number(quantityInput.value) > max && max > 0) quantityInput.value = String(max);
+        stockNote.textContent = stock > 0
+            ? 'موجودی ثبت‌شده: ' + stock.toLocaleString('fa-IR') + ' عدد'
+            : 'این محصول یا تنوع در حال حاضر موجود نیست.';
+        confirmButton.disabled = max < 1 || (variants.length > 0 && (!selectedVariant || selectedVariant.price === null));
+    }
+
+    function openDialog(button) {
+        activeButton = button;
+        activeCard = button.closest('[data-product-card]');
+        variants = [];
+        selectedVariant = null;
+        lastFocusedElement = button;
+
+        try {
+            variants = JSON.parse(button.dataset.cartVariants || '[]');
+        } catch (error) {
+            variants = [];
+        }
+
+        title.textContent = 'افزودن به سبد خرید';
+        description.textContent = button.dataset.cartName || 'محصول انتخاب‌شده';
+        modalFeedback.hidden = true;
+        modalFeedback.textContent = '';
+        quantityInput.value = '1';
+        variantSelect.replaceChildren();
+
+        if (variants.length) {
+            variantField.hidden = false;
+            const placeholder = document.createElement('option');
+            placeholder.value = '';
+            placeholder.textContent = 'ابتدا تنوع محصول را انتخاب کن';
+            variantSelect.append(placeholder);
+
+            variants.forEach(variant => {
+                const option = document.createElement('option');
+                option.value = String(variant.id);
+                option.textContent = variant.name + (variant.price === null ? ' · استعلام قیمت' : '');
+                option.disabled = Number(variant.stock || 0) < 1 || variant.price === null;
+                variantSelect.append(option);
+            });
+            stockNote.textContent = 'برای ادامه، نوع یا حجم محصول را انتخاب کن.';
+            confirmButton.disabled = true;
+        } else {
+            variantField.hidden = true;
+            updateQuantityLimit();
+        }
+
+        modal.hidden = false;
+        document.body.classList.add('taha-cart-modal-open');
+        if (variants.length) variantSelect.focus();
+        else quantityInput.focus();
+    }
+
+    function closeDialog() {
+        modal.hidden = true;
+        document.body.classList.remove('taha-cart-modal-open');
+        if (lastFocusedElement?.isConnected) lastFocusedElement.focus();
+        activeButton = null;
+        activeCard = null;
+    }
+
+    document.addEventListener('click', event => {
+        const openButton = event.target.closest('[data-cart-open]');
+        if (openButton && !openButton.disabled) {
+            event.preventDefault();
+            openDialog(openButton);
+            return;
+        }
+
+        if (event.target.closest('[data-cart-close]')) {
+            if (event.target.closest('.taha-cart-modal-panel') && !event.target.closest('.taha-cart-modal-close') && !event.target.closest('.taha-cart-modal-cancel')) return;
+            closeDialog();
+            return;
+        }
+
+        const quantityButton = event.target.closest('[data-cart-quantity]');
+        if (quantityButton && !modal.hidden) {
+            const delta = Number(quantityButton.dataset.cartQuantity || 0);
+            const current = Number.parseInt(quantityInput.value, 10) || 1;
+            const max = Number.parseInt(quantityInput.max, 10) || 20;
+            quantityInput.value = String(Math.max(1, Math.min(max, current + delta)));
+        }
+    });
+
+    variantSelect.addEventListener('change', () => {
+        selectedVariant = variants.find(variant => String(variant.id) === variantSelect.value) || null;
+        updateQuantityLimit();
+    });
+
+    quantityInput.addEventListener('input', () => {
+        const max = Number.parseInt(quantityInput.max, 10) || 20;
+        const value = Number.parseInt(quantityInput.value, 10);
+        if (Number.isInteger(value) && value > max) quantityInput.value = String(max);
+    });
+
+    modal.addEventListener('click', event => {
+        if (event.target === modal.querySelector('.taha-cart-modal-backdrop')) closeDialog();
+    });
+
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !modal.hidden) closeDialog();
+    });
+
+    confirmButton.addEventListener('click', async () => {
+        if (!activeButton || !activeCard) return;
+        const quantity = Number.parseInt(quantityInput.value, 10);
+        const max = Number.parseInt(quantityInput.max, 10) || 20;
+
+        if (!Number.isInteger(quantity) || quantity < 1 || quantity > max) {
+            const message = 'لطفاً تعداد معتبری در محدوده موجودی انتخاب کن.';
+            modalFeedback.hidden = false;
+            modalFeedback.className = 'taha-cart-modal-feedback is-error';
+            modalFeedback.textContent = message;
+            setCardFeedback('error', '✕ ' + message);
+            return;
+        }
+
+        if (variants.length && !selectedVariant) {
+            const message = 'لطفاً ابتدا نوع یا حجم محصول را انتخاب کن.';
+            modalFeedback.hidden = false;
+            modalFeedback.className = 'taha-cart-modal-feedback is-error';
+            modalFeedback.textContent = message;
+            setCardFeedback('error', '✕ ' + message);
+            return;
+        }
+
+        const button = activeButton;
+        const card = activeCard;
+        const formData = new FormData();
+        formData.append('_token', document.querySelector('meta[name="csrf-token"]')?.content || '');
+        formData.append('quantity', String(quantity));
+        formData.append('intent', 'add');
+        if (selectedVariant) formData.append('variant_id', String(selectedVariant.id));
+
+        confirmButton.disabled = true;
+        confirmButton.textContent = 'در حال افزودن…';
+        modalFeedback.hidden = true;
+        button.disabled = true;
+
+        try {
+            const response = await fetch(button.dataset.cartUrl, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: formData,
+                credentials: 'same-origin'
+            });
+            let result = {};
+            try { result = await response.json(); } catch (error) {}
+            if (!response.ok) {
+                const validationMessage = result.errors ? Object.values(result.errors).flat()[0] : null;
+                throw new Error(result.message || validationMessage || 'افزودن محصول به سبد خرید انجام نشد.');
+            }
+
+            const successMessage = result.message || 'محصول با موفقیت به سبد خرید اضافه شد.';
+            const variantName = selectedVariant ? ' (' + selectedVariant.name + ')' : '';
+            setCardFeedback('success', '✓ ' + quantity.toLocaleString('fa-IR') + ' عدد از «' + (button.dataset.cartName || 'محصول') + variantName + '» با موفقیت به سبد خرید اضافه شد.');
+
+            button.classList.add('is-added');
+            button.innerHTML = checkIcon;
+            button.setAttribute('aria-label', 'محصول با موفقیت به سبد خرید اضافه شد');
+            button.title = 'با موفقیت اضافه شد';
+
+            const cartCount = document.querySelector('.taha-cart span');
+            if (cartCount && Number.isFinite(Number(result.cart_count))) {
+                cartCount.textContent = Number(result.cart_count).toLocaleString('fa-IR');
+            }
+            modalFeedback.hidden = false;
+            modalFeedback.className = 'taha-cart-modal-feedback is-success';
+            modalFeedback.textContent = successMessage;
+            closeDialog();
+        } catch (error) {
+            const message = error.message || 'ارتباط با فروشگاه برقرار نشد؛ دوباره تلاش کن.';
+            setCardFeedback('error', '✕ ' + message);
+            modalFeedback.hidden = false;
+            modalFeedback.className = 'taha-cart-modal-feedback is-error';
+            modalFeedback.textContent = message;
+            button.disabled = false;
+        } finally {
+            confirmButton.textContent = 'تأیید و افزودن به سبد';
+            if (!modal.hidden) updateQuantityLimit();
+        }
+    });
+})();
