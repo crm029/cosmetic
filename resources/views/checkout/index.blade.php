@@ -9,7 +9,7 @@
     $hasPaymentMethod = $integrationSettings->zarinpal_enabled || $integrationSettings->card_to_card_enabled;
     $paymentButtonText = $integrationSettings->zarinpal_enabled
         ? 'ثبت سفارش و ورود به درگاه پرداخت'
-        : 'ثبت سفارش و مشاهده اطلاعات کارت';
+        : 'تأیید اطلاعات و ادامه به پرداخت کارت‌به‌کارت';
 @endphp
 
 @push('head')
