@@ -1278,3 +1278,25 @@ body.taha-cart-modal-open{overflow:hidden}
   body.storefront .cart-line { grid-template-columns:66px minmax(0,1fr);gap:9px; }
   body.storefront .cart-thumb { height:74px; }
 }
+
+/* Mobile fixes for contact, order filters and point of sale */
+@media (max-width: 700px) {
+ body.storefront .contact-layout{display:grid;grid-template-columns:minmax(0,1fr);width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow-wrap:anywhere}
+ body.storefront .contact-layout>*,body.storefront .contact-note,body.storefront .contact-form,body.storefront .contact-form label{min-width:0;max-width:100%;width:100%;box-sizing:border-box}
+ body.storefront .contact-layout input,body.storefront .contact-layout textarea,body.storefront .contact-layout button{max-width:100%;min-width:0;box-sizing:border-box}
+ body.storefront .contact-note p,body.storefront .contact-note h2{overflow-wrap:anywhere}
+ body.admin-shell .admin-filter{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;width:100%;min-width:0;box-sizing:border-box}
+ body.admin-shell .admin-filter>input[name="q"]{grid-column:1/-1;width:100%;min-width:0}
+ body.admin-shell .admin-filter>select{width:100%;min-width:0}
+ body.admin-shell .admin-filter>button,body.admin-shell .admin-filter>a{grid-column:auto;min-width:0;justify-self:start}
+ body.admin-shell #pos-form,body.admin-shell #pos-form .admin-form,body.admin-shell .pos-lines,body.admin-shell .pos-line{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
+ body.admin-shell .pos-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;padding:12px 0;border-bottom:1px solid var(--line,#ddd)}
+ body.admin-shell .pos-product-search{grid-column:1/-1;position:relative;min-width:0;width:100%}
+ body.admin-shell .pos-product-search input,body.admin-shell .pos-line select,body.admin-shell .pos-line>input,body.admin-shell .pos-line>button{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+ body.admin-shell .pos-search-results{position:absolute;z-index:30;inset-inline:0;top:calc(100% + 3px);max-height:230px;overflow-y:auto;background:var(--panel,#fff);border:1px solid var(--line,#ddd);border-radius:10px;box-shadow:0 8px 24px #0002}
+ body.admin-shell .pos-search-results button{display:block;width:100%;padding:11px;text-align:right;border:0;border-bottom:1px solid var(--line,#ddd);background:transparent;color:inherit;white-space:normal}
+ body.admin-shell .pos-selected-product{display:block;margin-top:4px;overflow-wrap:anywhere}
+ body.admin-shell .pos-remove{min-height:42px}
+ body.admin-shell .admin-panel,body.admin-shell .admin-wrap,body.admin-shell .admin-main-content{min-width:0;max-width:100%}
+}
+@media (max-width: 420px){body.admin-shell .admin-filter{gap:7px}body.admin-shell .pos-line{gap:7px}body.admin-shell .pos-line select,body.admin-shell .pos-line input{font-size:13px}}
