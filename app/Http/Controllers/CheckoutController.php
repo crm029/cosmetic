@@ -429,10 +429,6 @@ class CheckoutController extends Controller {
     OrderStatusHistory::create(['order_id'=>$created->id,'from_status'=>null,'to_status'=>'pending','actor_type'=>'customer','note'=>'سفارش توسط مشتری ثبت شد.']);
     $reservations->reserveForOrder($created);return $created;
    });
-   if($data['payment_method']==='card_to_card'){
-    $request->session()->forget('coupon_code');
-    return redirect(URL::temporarySignedRoute('orders.receipt',now()->addDays(3),['order'=>$order->order_number]))->with('success','سفارش ثبت شد. اطلاعات کارت‌به‌کارت و فرم ارسال رسید در فاکتور قرار دارد.');
-   }
    $paymentUrl=$gateway->requestPayment($order);
    $request->session()->forget('coupon_code');
    Log::info('ZARINPAL REDIRECT VIEW: نمایش صفحه واسط پرداخت', [
