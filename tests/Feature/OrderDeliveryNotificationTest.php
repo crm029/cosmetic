@@ -62,8 +62,10 @@ class OrderDeliveryNotificationTest extends TestCase
         ]);
         $order = Order::create([
             'order_number' => 'CS-DELIVERY-SMS-RETRY',
-            'customer_name' => 'مشتری پیامکی',
+            'customer_name' => 'خریدار پیامکی',
             'mobile' => '09123456780',
+            'recipient_name' => 'گیرنده پیامکی',
+            'recipient_mobile' => '09123456783',
             'shipping_address' => 'تهران، نشانی آزمایشی معتبر',
             'subtotal' => 100000,
             'shipping_amount' => 0,
