@@ -123,21 +123,31 @@
             <div class="receipt-info-list">
             @if($order->payment_method === 'card_to_card' && $order->payment_status === 'unpaid')
                 <div class="receipt-info-row"><span>روش پرداخت</span><strong>کارت‌به‌کارت</strong></div>
-                <div class="receipt-info-row"><span>صاحب کارت</span><strong>{{ $integrationSettings->card_to_card_holder }}</strong></div>
-                <div class="receipt-info-row"><span>شماره کارت</span><strong dir="ltr">{{ $integrationSettings->card_to_card_number }}</strong></div>
-                @if($integrationSettings->card_to_card_iban)
-                    <div class="receipt-info-row"><span>شماره شبا</span><strong dir="ltr">{{ $integrationSettings->card_to_card_iban }}</strong></div>
+                @if($integrationSettings->card_to_card_number)
+                    <div class="receipt-info-row"><span>کارت اول · {{ $integrationSettings->card_to_card_holder }}</span><strong dir="ltr">{{ $integrationSettings->card_to_card_number }}</strong></div>
+                    @if($integrationSettings->card_to_card_iban)
+                        <div class="receipt-info-row"><span>شبای کارت اول</span><strong dir="ltr">{{ $integrationSettings->card_to_card_iban }}</strong></div>
+                    @endif
+                @endif
+                @if($integrationSettings->card_to_card2_number)
+                    <div class="receipt-info-row"><span>کارت دوم · {{ $integrationSettings->card_to_card2_holder }}</span><strong dir="ltr">{{ $integrationSettings->card_to_card2_number }}</strong></div>
+                    @if($integrationSettings->card_to_card2_iban)
+                        <div class="receipt-info-row"><span>شبای کارت دوم</span><strong dir="ltr">{{ $integrationSettings->card_to_card2_iban }}</strong></div>
+                    @endif
                 @endif
             @endif
 
-                <div class="receipt-info-row"><span>نام مشتری</span><strong>{{ $order->customer_name }}</strong></div>
-                <div class="receipt-info-row"><span>شماره موبایل</span><strong dir="ltr">{{ $order->mobile }}</strong></div>
+                <div class="receipt-info-row"><span>نام خریدار</span><strong>{{ $order->customer_name }}</strong></div>
+                <div class="receipt-info-row"><span>موبایل خریدار</span><strong dir="ltr">{{ $order->mobile }}</strong></div>
+                <div class="receipt-info-row"><span>نام گیرنده</span><strong>{{ $order->recipient_name ?: $order->customer_name }}</strong></div>
+                <div class="receipt-info-row"><span>موبایل گیرنده</span><strong dir="ltr">{{ $order->recipient_mobile ?: $order->mobile }}</strong></div>
                 <div class="receipt-info-row"><span>روش دریافت</span><strong>{{ $order->delivery_option_name ?: ($isPickup ? 'تحویل حضوری' : 'ارسال با پست / پیک') }}</strong></div>
                 @if($order->delivery_option_description)
                     <div class="receipt-info-row"><span>توضیحات دریافت</span><strong>{{ $order->delivery_option_description }}</strong></div>
                 @endif
                 @if(!$isPickup)
                     <div class="receipt-info-row"><span>نشانی تحویل</span><strong>{{ $order->shipping_address }}</strong></div>
+                    @if($order->postal_code)<div class="receipt-info-row"><span>کد پستی</span><strong dir="ltr">{{ $order->postal_code }}</strong></div>@endif
                 @endif
                 @if($order->shipping_carrier)
                     <div class="receipt-info-row"><span>شرکت حمل</span><strong>{{ $order->shipping_carrier }}</strong></div>
