@@ -64,7 +64,11 @@ class SmsService
 
     private function send(Order $order, string $message): bool
     {
-        return $this->sendMessageToMobile($order->mobile, $message);
+        if (!filled($order->recipient_mobile)) {
+            return false;
+        }
+
+        return $this->sendMessageToMobile($order->recipient_mobile, $message);
     }
 
     private function orderReference(Order $order): string
