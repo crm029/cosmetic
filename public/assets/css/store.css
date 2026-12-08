@@ -907,3 +907,5 @@ body.taha-cart-modal-open{overflow:hidden}
  .taha-product-card .product-card-feedback{margin-inline:10px}
  .taha-cart-modal-panel{padding:30px 20px 22px}
 }
+
+.taha-product-card:hover .taha-product-image .product-card-image-link>img{transform:scale(1.05)}
