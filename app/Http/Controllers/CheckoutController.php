@@ -74,18 +74,6 @@ class CheckoutController extends Controller {
   return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','settings','deliveryOptions','selectedDeliveryOption','integrationSettings'));
  }
  public function store(Request $request,ZarinpalService $gateway,StockReservationService $reservations): Response {
-  $integration=IntegrationSetting::current();
-  if($integration->zarinpal_enabled){
-   if(!$integration->zarinpalReady())return redirect()->route('checkout.index')->withErrors(['checkout'=>'درگاه آنلاین فعال است اما تنظیمات اتصال آن کامل نیست. لطفاً با پشتیبانی تماس بگیرید.']);
-   $paymentMethod='zarinpal';
-  }elseif($integration->card_to_card_enabled){
-   $hasCard=(filled($integration->card_to_card_holder)&&preg_match('/^[0-9 -]{16,24}$/',(string)$integration->card_to_card_number))
-    ||(filled($integration->card_to_card2_holder)&&preg_match('/^[0-9 -]{16,24}$/',(string)$integration->card_to_card2_number));
-   if(!$hasCard)return redirect()->route('checkout.index')->withErrors(['checkout'=>'اطلاعات کارت‌به‌کارت هنوز تنظیم نشده است.']);
-   $paymentMethod='card_to_card';
-  }else{
-   return redirect()->route('checkout.index')->withErrors(['checkout'=>'در حال حاضر روش پرداخت فعالی وجود ندارد.']);
-  }
   $data=$request->validate([
    'customer_name'=>['required','string','max:120'],
    'mobile'=>['required','regex:/^09[0-9]{9}$/'],
@@ -113,6 +101,18 @@ class CheckoutController extends Controller {
   $data['shipping_address']=$addressData['shipping_address']??'';
   $data['postal_code']=$addressData['postal_code']??null;
   $data['shipping_method']=$deliveryOption->type;
+  $integration=IntegrationSetting::current();
+  if($integration->zarinpal_enabled){
+   if(!$integration->zarinpalReady())return redirect()->route('checkout.index')->withErrors(['checkout'=>'درگاه آنلاین فعال است اما تنظیمات اتصال آن کامل نیست. لطفاً با پشتیبانی تماس بگیرید.']);
+   $paymentMethod='zarinpal';
+  }elseif($integration->card_to_card_enabled){
+   $hasCard=(filled($integration->card_to_card_holder)&&preg_match('/^[0-9 -]{16,24}$/',(string)$integration->card_to_card_number))
+    ||(filled($integration->card_to_card2_holder)&&preg_match('/^[0-9 -]{16,24}$/',(string)$integration->card_to_card2_number));
+   if(!$hasCard)return redirect()->route('checkout.index')->withErrors(['checkout'=>'اطلاعات کارت‌به‌کارت هنوز تنظیم نشده است.']);
+   $paymentMethod='card_to_card';
+  }else{
+   return redirect()->route('checkout.index')->withErrors(['checkout'=>'در حال حاضر روش پرداخت فعالی وجود ندارد.']);
+  }
   $cart=$request->session()->get('cart',[]);
   if(!$cart)return redirect()->route('cart.index');
   if(!is_array($cart)||count($cart)>50)return redirect()->route('cart.index')->withErrors(['cart'=>'سبد خرید معتبر نیست.']);
