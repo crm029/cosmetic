@@ -69,6 +69,7 @@ Route::post('/admin/login',[AdminAuthController::class,'login'])->middleware('th
 Route::middleware(['auth','admin','permission:catalog.view'])->prefix('admin')->name('admin.')->group(function(){
  Route::get('/',[AdminController::class,'dashboard'])->middleware('permission:reports.view')->name('dashboard');
  Route::get('/pos',[PosController::class,'index'])->middleware('permission:sales.create')->name('pos');
+ Route::get('/pos/products',[PosController::class,'searchProducts'])->middleware('permission:sales.create')->name('pos.products');
  Route::post('/pos',[PosController::class,'store'])->middleware(['permission:sales.create','throttle:30,1'])->name('pos.store');
 
  Route::get('/categories',[AdminController::class,'categories'])->name('categories');
