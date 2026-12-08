@@ -21,7 +21,7 @@
     </label>
     <button class="button button-dark" type="submit">ارسال کد تأیید پیامکی ←</button>
    </form>
-   @if(session('tracking_otp_sent'))
+   @if(session('tracking_otp_mobile'))
     <form method="POST" action="{{ route('orders.track.verify-code') }}" class="tracking-form">
      @csrf
      <input type="hidden" name="mobile" value="{{ session('tracking_otp_mobile') }}">
