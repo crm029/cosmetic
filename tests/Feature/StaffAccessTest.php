@@ -104,4 +104,26 @@ class StaffAccessTest extends TestCase
             'password' => 'correct-test-password',
         ])->assertRedirect('/admin/login')->assertSessionHasErrors('mobile');
     }
+
+    public function test_superadmin_can_search_staff_users_by_name_and_mobile(): void
+    {
+        $superadmin = User::factory()->create(['is_admin' => true, 'is_super_admin' => true]);
+        User::factory()->create(['name' => 'علی رضایی', 'mobile' => '09121112222']);
+        User::factory()->create(['name' => 'مریم احمدی', 'mobile' => '09123334444']);
+        User::factory()->create(['name' => 'کاربر دیگر', 'mobile' => '09350000000']);
+
+        $nameResponse = $this->actingAsAdmin($superadmin)
+            ->get(route('admin.staff.search', ['q' => 'رضایی']))
+            ->assertOk();
+
+        $this->assertStringContainsString('علی رضایی', $nameResponse->json('html'));
+        $this->assertStringNotContainsString('مریم احمدی', $nameResponse->json('html'));
+
+        $mobileResponse = $this->actingAsAdmin($superadmin)
+            ->get(route('admin.staff.search', ['q' => '0912333']))
+            ->assertOk();
+
+        $this->assertStringContainsString('مریم احمدی', $mobileResponse->json('html'));
+        $this->assertStringNotContainsString('علی رضایی', $mobileResponse->json('html'));
+    }
 }

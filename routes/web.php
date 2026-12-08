@@ -87,6 +87,7 @@ Route::middleware(['auth','admin','permission:catalog.view'])->prefix('admin')->
  Route::put('/integrations/credentials',[AdminController::class,'updateIntegrationCredentials'])->middleware('superadmin')->name('integrations.credentials');
  Route::post('/integrations/bale/register',[BaleWebhookController::class,'register'])->middleware('superadmin')->name('integrations.bale.register');
  Route::get('/staff',[StaffController::class,'index'])->middleware('superadmin')->name('staff');
+ Route::get('/staff/search',[StaffController::class,'search'])->middleware('superadmin')->name('staff.search');
  Route::put('/staff/{user}',[StaffController::class,'update'])->middleware('superadmin')->name('staff.update');
  Route::get('/messages',[AdminController::class,'messages'])->middleware('permission:reports.view')->name('messages');
  Route::patch('/messages/{message}/read',[AdminController::class,'markMessageRead'])->middleware('permission:reports.view')->name('messages.read');
