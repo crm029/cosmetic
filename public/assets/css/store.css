@@ -942,3 +942,261 @@ body.taha-cart-modal-open{overflow:hidden}
 
 .taha-product-card:hover .taha-product-image .product-card-image-link>img{transform:scale(1.05)}
 
+
+
+/* =========================================================
+   TAHA COSMETIC — Mobile-only consistency and layout polish
+   Scope: screens up to 700px. Desktop styles are untouched.
+========================================================= */
+@media (max-width:700px){
+  html,body{max-width:100%;overflow-x:hidden}
+  body.storefront main,body.admin-shell main{min-width:0}
+  body.storefront .page-intro{padding:42px 18px 26px;text-align:center}
+  body.storefront .page-intro h1{font-size:clamp(29px,8vw,38px);line-height:1.55;margin:10px 0}
+  body.storefront .page-intro p{font-size:13px;line-height:2.1;max-width:560px;margin-inline:auto}
+  body.storefront .section-block{padding:38px 18px 54px}
+  body.storefront .section-heading{gap:12px;align-items:flex-start;flex-wrap:wrap}
+  body.storefront .section-heading h2{font-size:24px;line-height:1.6}
+  body.storefront .button,body.storefront button.button{min-height:44px;padding:10px 15px}
+  body.storefront input,body.storefront select,body.storefront textarea{max-width:100%;font-size:16px}
+  body.storefront .global-notice,body.storefront .notice-success,body.storefront .notice-error{max-width:calc(100% - 28px);padding:12px 14px;line-height:2}
+
+  /* Header and home */
+  body.storefront .taha-header{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 14px}
+  body.storefront .taha-brand{gap:8px;min-width:0}
+  body.storefront .taha-brand>span{min-width:0}
+  body.storefront .taha-brand b{font-size:13px;white-space:nowrap}
+  body.storefront .taha-brand small{font-size:8px}
+  body.storefront .taha-actions{margin-right:auto;min-width:0;gap:8px}
+  body.storefront .taha-palettes{max-width:100%;overflow-x:auto;flex-wrap:nowrap;padding:4px 2px}
+  body.storefront .taha-nav{order:3;width:100%;max-width:100%;gap:17px;padding:8px 1px 5px;scrollbar-width:none}
+  body.storefront .taha-nav::-webkit-scrollbar{display:none}
+  body.storefront .taha-nav a{white-space:nowrap;font-size:11px}
+  body.storefront .taha-search{order:4;flex:1 0 100%;width:100%;min-width:0}
+  body.storefront .taha-search input{min-height:43px;font-size:14px}
+  body.storefront .taha-cart{white-space:nowrap}
+  body.storefront .taha-home{padding-inline:14px}
+  body.storefront .taha-hero{gap:8px;padding:32px 0 18px}
+  body.storefront .taha-hero-copy h1{font-size:clamp(34px,10vw,47px);line-height:1.55}
+  body.storefront .taha-hero-copy>p{font-size:13px;line-height:2.15}
+  body.storefront .taha-hero-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  body.storefront .taha-hero-actions a{justify-content:center;text-align:center;padding:11px 8px}
+  body.storefront .taha-hero-art{max-width:100%;height:clamp(245px,72vw,340px)}
+  body.storefront .taha-hero-image{max-width:100%;object-fit:contain}
+  body.storefront .taha-marquee{overflow:hidden}
+  body.storefront .taha-section{padding:42px 0}
+  body.storefront .taha-section-head{gap:7px}
+  body.storefront .taha-section-head h2{font-size:25px;line-height:1.6}
+  body.storefront .taha-section-head>p{font-size:12px;line-height:2}
+  body.storefront .taha-category-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+  body.storefront .taha-category-card{min-width:0}
+  body.storefront .taha-category-art{height:clamp(125px,39vw,165px)}
+  body.storefront .taha-category-meta{padding:10px}
+  body.storefront .taha-category-meta h3{font-size:12px;line-height:1.8}
+  body.storefront .taha-editorial{border-radius:16px}
+  body.storefront .taha-editorial-copy h2,body.storefront .taha-featured-copy h2{font-size:27px;line-height:1.65}
+  body.storefront .taha-editorial-copy p,body.storefront .taha-featured-copy>p,body.storefront .taha-about p{font-size:13px;line-height:2.15}
+  body.storefront .taha-featured{border-radius:16px}
+  body.storefront .taha-values{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  body.storefront .taha-footer{padding:32px 18px 18px}
+  body.storefront .taha-footer-main{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px}
+  body.storefront .taha-footer-main>div{min-width:0}
+  body.storefront .taha-footer-main h3{font-size:14px;margin-bottom:10px}
+  body.storefront .taha-footer-main a,body.storefront .taha-footer-main p{font-size:12px;line-height:2.1;overflow-wrap:anywhere}
+  body.storefront .taha-footer-bottom{font-size:10px;line-height:2;padding-top:16px}
+
+  /* Catalog, category and shared product cards */
+  body.storefront .catalog-hero{min-height:0;padding:30px 20px}
+  body.storefront .catalog-hero h1{font-size:32px;line-height:1.55}
+  body.storefront .catalog-hero p{font-size:12px;line-height:2}
+  body.storefront .catalog-hero-mark{font-size:100px;align-self:center}
+  body.storefront .shop-layout{grid-template-columns:minmax(0,1fr);gap:17px}
+  body.storefront .shop-sidebar{display:block;white-space:normal;overflow:visible}
+  body.storefront .shop-filter-form{position:static;padding:15px;border-radius:13px}
+  body.storefront .filter-heading{padding-bottom:10px}
+  body.storefront .filter-group{padding:12px 0}
+  body.storefront .filter-option{font-size:12px;min-height:34px}
+  body.storefront .price-range-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  body.storefront .price-range-fields input{width:100%;min-width:0}
+  body.storefront .filter-apply-button{width:100%;justify-content:center}
+  body.storefront .catalog-toolbar{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+  body.storefront .catalog-search-wrap,body.storefront .catalog-search{width:100%;min-width:0}
+  body.storefront .catalog-results-meta{font-size:11px;line-height:1.9}
+  body.storefront .product-grid,body.storefront .shop-results .product-grid,
+  body.storefront .related-products .product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
+  body.storefront .product-card-item,body.storefront .product-card{min-width:0}
+  body.storefront .product-card-item h3,body.storefront .product-card h3{font-size:12px;line-height:1.85;overflow-wrap:anywhere}
+  body.storefront .product-card-item .product-price-line strong{font-size:12px}
+  body.storefront .pagination-wrap{overflow-x:auto;padding:5px 0}
+  body.storefront .pagination-wrap nav{justify-content:flex-start;flex-wrap:nowrap;min-width:max-content}
+
+  /* Product details */
+  body.storefront .product-detail{grid-template-columns:minmax(0,1fr);gap:20px}
+  body.storefront .detail-image{height:auto;min-height:0;aspect-ratio:1/1;max-height:440px;border-radius:16px}
+  body.storefront .detail-image>img{width:100%;height:100%;object-fit:contain}
+  body.storefront .detail-image>.product-3d-viewer{height:100%;min-height:0}
+  body.storefront .product-3d-viewer{min-height:0}
+  body.storefront .product-gallery{display:flex;gap:8px;overflow-x:auto;padding:3px 1px 8px}
+  body.storefront .product-gallery img{flex:0 0 66px;width:66px;height:66px}
+  body.storefront .detail-copy{min-width:0}
+  body.storefront .detail-copy h1{font-size:25px;line-height:1.7}
+  body.storefront .detail-copy>p,body.storefront .detail-description{font-size:13px;line-height:2.15}
+  body.storefront .detail-price{font-size:21px}
+  body.storefront .variant-picker{gap:14px;margin:17px 0}
+  body.storefront .variant-option-list{gap:8px}
+  body.storefront .variant-choice{min-height:42px;padding:9px 12px;font-size:12px}
+  body.storefront .purchase-actions{display:grid;grid-template-columns:1fr;gap:9px}
+  body.storefront .purchase-actions .button{width:100%;justify-content:center}
+  body.storefront .product-purchase-form,body.storefront .add-cart-form{width:100%}
+
+  /* Cart and checkout */
+  body.storefront .cart-page{padding-inline:14px}
+  body.storefront .cart-line{grid-template-columns:76px minmax(0,1fr);gap:11px;padding:15px 0}
+  body.storefront .cart-thumb{height:82px;border-radius:9px;overflow:hidden}
+  body.storefront .cart-line-info{min-width:0}
+  body.storefront .cart-line-info h3{font-size:12px;line-height:1.8;margin:0 0 6px}
+  body.storefront .cart-line-info strong,body.storefront .cart-line>b{font-size:12px}
+  body.storefront .cart-line>b{grid-column:2;justify-self:start}
+  body.storefront .cart-line form{display:inline-flex;flex-wrap:wrap;gap:7px;margin:8px 0 0}
+  body.storefront .cart-line input{width:58px;min-height:40px}
+  body.storefront .cart-summary{max-width:none;width:100%;margin:22px 0 0;gap:13px}
+  body.storefront .cart-summary .button{width:100%}
+  body.storefront .checkout-page{margin:0 auto;padding:36px 14px 58px}
+  body.storefront .checkout-heading{margin-bottom:22px}
+  body.storefront .checkout-heading h1{font-size:31px;line-height:1.6}
+  body.storefront .checkout-heading>p{font-size:12px;line-height:2}
+  body.storefront .checkout-steps,body.storefront .card-transfer-steps{gap:6px;flex-wrap:wrap;font-size:9px}
+  body.storefront .checkout-steps b,body.storefront .card-transfer-steps b{width:14px}
+  body.storefront .checkout-modern-layout,body.storefront .checkout-layout{grid-template-columns:minmax(0,1fr)!important;gap:15px!important}
+  body.storefront .checkout-summary-card{position:static;grid-row:1;padding:18px!important}
+  body.storefront .checkout-card,body.storefront .checkout-coupon-outside{padding:17px!important;border-radius:14px}
+  body.storefront .checkout-card-heading{gap:9px;margin-bottom:15px}
+  body.storefront .checkout-card-heading h2{font-size:15px}
+  body.storefront .checkout-fields-grid,body.storefront .checkout-details-grid,
+  body.storefront .checkout-address-fields{grid-template-columns:minmax(0,1fr)!important;gap:12px}
+  body.storefront .checkout-field-wide{grid-column:auto}
+  body.storefront .checkout-field input,body.storefront .checkout-field textarea,
+  body.storefront .checkout-form input,body.storefront .checkout-form textarea,
+  body.storefront .checkout-form select{width:100%;min-height:45px;padding:11px 12px}
+  body.storefront .delivery-choice{grid-template-columns:18px 34px minmax(0,1fr);gap:9px;padding:12px 10px}
+  body.storefront .delivery-choice-price{grid-column:3;justify-self:start}
+  body.storefront .checkout-product-row{gap:9px}
+  body.storefront .checkout-product-row>div{min-width:0}
+  body.storefront .checkout-total-row>strong{font-size:16px}
+  body.storefront .checkout-submit-button{min-height:49px;padding:13px 14px}
+  body.storefront .checkout-coupon-outside{display:grid;gap:12px}
+  body.storefront .checkout-coupon-row,body.storefront .checkout-coupon-row form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+  body.storefront .checkout-coupon-row input{width:100%;min-width:0}
+  body.storefront .checkout-coupon-row button{white-space:nowrap}
+  body.storefront .card-transfer-page{margin:0 auto;padding:35px 14px 60px}
+  body.storefront .card-transfer-heading{margin-bottom:22px}
+  body.storefront .card-transfer-heading h1{font-size:28px;line-height:1.6}
+  body.storefront .ct-panel{padding:16px;border-radius:14px}
+  body.storefront .ct-review-grid,body.storefront .ct-payment-grid{grid-template-columns:minmax(0,1fr)!important;gap:9px}
+  body.storefront .ct-review-item{padding:11px 12px}
+  body.storefront .ct-bank-option{grid-template-columns:20px minmax(0,1fr);gap:9px}
+  body.storefront .ct-bank-copy{grid-column:2}
+  body.storefront .ct-upload-box{padding:17px}
+  body.storefront .ct-final-action{display:grid;gap:9px}
+  body.storefront .ct-submit-button{width:100%;justify-content:center}
+
+  /* Contact, account, FAQ and policy pages */
+  body.storefront .contact-layout{grid-template-columns:minmax(0,1fr);gap:18px}
+  body.storefront .contact-note h2{font-size:27px;line-height:1.6}
+  body.storefront .contact-form{padding:17px;border-radius:14px}
+  body.storefront .contact-form input,body.storefront .contact-form textarea{width:100%;min-height:45px}
+  body.storefront .account-panel{width:100%;max-width:100%;padding:18px}
+  body.storefront .admin-stats,body.storefront .customer-detail-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  body.storefront .account-order{grid-template-columns:minmax(0,1fr);gap:8px;padding:15px}
+  body.storefront .review-form{padding:15px}
+  body.storefront .faq-list details{padding:17px 0}
+  body.storefront .faq-list summary{font-size:13px;line-height:1.9}
+  body.storefront .faq-list details p,body.storefront .policy-content p{font-size:12px;line-height:2.2}
+  body.storefront .policy-content h2{font-size:16px;line-height:1.8}
+  body.storefront .about-story{gap:16px}
+  body.storefront .about-mark{max-width:230px}
+  body.storefront .about-story h2{font-size:29px;line-height:1.6}
+
+  /* Tracking, payment result and order receipt */
+  body.storefront .tracking-wrap{padding-inline:14px}
+  body.storefront .tracking-form{width:100%;max-width:none;padding:17px;border-radius:14px}
+  body.storefront .tracking-result{padding:16px;margin-top:20px;border-radius:14px}
+  body.storefront .tracking-verified{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  body.storefront .tracking-items{overflow-wrap:anywhere}
+  body.storefront .shipment-tracking{padding:13px}
+  body.storefront .payment-result-page{padding:28px 14px 48px}
+  body.storefront .payment-result-card{width:100%;max-width:100%;padding:22px 16px;border-radius:16px}
+  body.storefront .payment-result-card h1{font-size:25px;line-height:1.6}
+  body.storefront .payment-result-details{grid-template-columns:minmax(0,1fr)!important;gap:9px}
+  body.storefront .payment-result-actions{display:grid;grid-template-columns:1fr;gap:9px}
+  body.storefront .payment-result-actions a,body.storefront .payment-result-actions button{width:100%;justify-content:center}
+  body.storefront .order-receipt-page .page{padding:18px 13px 42px}
+  body.storefront .order-receipt-page .hero{min-height:0;height:auto;padding:22px 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:13px}
+  body.storefront .order-receipt-page .hero h1{font-size:25px;line-height:1.6}
+  body.storefront .order-receipt-page .total{font-size:20px}
+  body.storefront .order-receipt-page .grid{grid-template-columns:minmax(0,1fr)!important;gap:13px}
+  body.storefront .order-receipt-page .panel{min-width:0;padding:15px;border-radius:13px}
+  body.storefront .order-receipt-page .info-row{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:9px 0}
+  body.storefront .order-receipt-page .info-row strong{overflow-wrap:anywhere}
+  body.storefront .order-receipt-page .item{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+  body.storefront .order-receipt-page .item-price{text-align:right}
+  body.storefront .order-receipt-page .payment{grid-template-columns:minmax(0,1fr)!important}
+  body.storefront .order-receipt-page .actions{display:grid;grid-template-columns:1fr;gap:9px}
+  body.storefront .order-receipt-page .actions a{width:100%;text-align:center}
+  body.storefront .receipt-print-document{overflow-x:auto}
+  body.storefront .receipt-print-table{min-width:560px}
+  body.storefront .receipt-print-grid{grid-template-columns:minmax(0,1fr)!important}
+  body.storefront .receipt-print-head{gap:12px;flex-wrap:wrap}
+  body.storefront .receipt-print-section{overflow-x:auto}
+
+  /* Admin: keep the dark sidebar and make every workspace usable on touch screens */
+  body.admin-shell .admin-main-content .admin-wrap{padding:28px 13px 45px}
+  body.admin-shell .admin-top{align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+  body.admin-shell .admin-top h1{font-size:22px;line-height:1.55}
+  body.admin-shell .admin-top>.button,body.admin-shell .admin-top>a{max-width:100%}
+  body.admin-shell .admin-stats,body.admin-shell .admin-dashboard-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  body.admin-shell .admin-stats>div,body.admin-shell .admin-stats>a,
+  body.admin-shell .admin-dashboard-stats>a{min-width:0;padding:13px}
+  body.admin-shell .admin-stats b,body.admin-shell .admin-dashboard-stats b{font-size:22px}
+  body.admin-shell .admin-priority-grid{grid-template-columns:1fr;gap:10px;margin:15px 0}
+  body.admin-shell .admin-priority-card{min-height:105px;padding:15px}
+  body.admin-shell .admin-panel{padding:14px;margin:15px 0;border-radius:12px;min-width:0}
+  body.admin-shell .admin-panel-heading{align-items:flex-start;gap:9px;flex-wrap:wrap}
+  body.admin-shell .admin-panel-heading h2{font-size:16px}
+  body.admin-shell .admin-filter{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;padding:12px}
+  body.admin-shell .admin-filter input,body.admin-shell .admin-filter select{width:100%;min-width:0;min-height:43px}
+  body.admin-shell .admin-filter .button{width:100%;justify-content:center}
+  body.admin-shell .admin-table{display:block;width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  body.admin-shell .admin-row{min-width:690px}
+  body.admin-shell .order-admin-head,body.admin-shell .order-admin-row{min-width:760px}
+  body.admin-shell .category-admin-head,body.admin-shell .category-admin-row{min-width:650px}
+  body.admin-shell .admin-form{width:100%;max-width:100%;grid-template-columns:minmax(0,1fr);padding:15px;gap:13px}
+  body.admin-shell .admin-form>*{min-width:0;grid-column:1/-1}
+  body.admin-shell .admin-form input,body.admin-shell .admin-form textarea,body.admin-shell .admin-form select{width:100%;min-height:44px}
+  body.admin-shell .admin-form .admin-checks{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  body.admin-shell .admin-form .admin-checks label{display:flex;align-items:center;gap:7px}
+  body.admin-shell .order-status-form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+  body.admin-shell .order-status-form select{width:100%;min-width:0}
+  body.admin-shell .admin-shortcuts{gap:10px}
+  body.admin-shell .admin-chart{overflow-x:auto}
+  body.admin-shell .admin-chart-column{min-width:24px}
+  body.admin-shell .admin-login{width:calc(100% - 28px);padding:22px;margin:8vh auto}
+  body.admin-shell .admin-login input{width:100%;min-height:45px}
+}
+@media (max-width:420px){
+  body.storefront .taha-brand b{font-size:12px}
+  body.storefront .taha-brand small{font-size:7px}
+  body.storefront .taha-cart{font-size:9px;padding:8px}
+  body.storefront .taha-palettes button{width:13px;height:13px}
+  body.storefront .taha-hero-actions{grid-template-columns:1fr}
+  body.storefront .taha-category-grid{gap:8px}
+  body.storefront .product-grid,body.storefront .shop-results .product-grid,
+  body.storefront .related-products .product-grid{gap:11px 8px}
+  body.storefront .product-card-item .product-card-actions{gap:5px;margin-inline:8px}
+  body.storefront .product-card-view{font-size:9px;padding-inline:5px}
+  body.storefront .product-card-cart{flex-basis:35px;width:35px}
+  body.storefront .checkout-steps,body.storefront .card-transfer-steps{font-size:8px}
+  body.storefront .admin-stats,body.storefront .customer-detail-stats{grid-template-columns:1fr}
+  body.admin-shell .admin-stats,body.admin-shell .admin-dashboard-stats{grid-template-columns:1fr 1fr}
+  body.admin-shell .admin-form .admin-checks{grid-template-columns:1fr}
+}
