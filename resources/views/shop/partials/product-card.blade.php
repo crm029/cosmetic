@@ -35,7 +35,7 @@
 
     <div class="product-meta taha-product-meta">
         <span>{{ $categoryLabel }}</span>
-        @if($product->brand)<span>{{ $product->brand }}</span>@endif
+        @if($secondaryLabel)<span>{{ $secondaryLabel }}</span>@endif
     </div>
 
     <h3><a href="{{ route('products.show', $product) }}">{{ $product->name }}</a></h3>
