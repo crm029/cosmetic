@@ -77,6 +77,275 @@ class CheckoutController extends Controller {
   $integrationSettings=IntegrationSetting::current();
   return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','settings','deliveryOptions','shippingOptions','pickupBranches','selectedDeliveryOption','integrationSettings'));
  }
+
+ private function cardDestinationOptions(IntegrationSetting $integration): array {
+  $cards=[];
+  $definitions=[
+   'card1'=>['label'=>'کارت اول','holder'=>$integration->card_to_card_holder,'number'=>$integration->card_to_card_number,'iban'=>$integration->card_to_card_iban],
+   'card2'=>['label'=>'کارت دوم','holder'=>$integration->card_to_card2_holder,'number'=>$integration->card_to_card2_number,'iban'=>$integration->card_to_card2_iban],
+  ];
+  foreach($definitions as $key=>$card){
+   $number=(string)($card['number']??'');
+   if(!filled($card['holder'])||preg_match('/^[0-9 -]{16,24}$/',$number)!==1)continue;
+   $digits=preg_replace('/\D+/','',$number);
+   $cards[$key]=[
+    'key'=>$key,
+    'label'=>$card['label'],
+    'holder'=>$card['holder'],
+    'number'=>implode(' - ',str_split($digits,4)),
+    'digits'=>$digits,
+    'iban'=>$card['iban']??null,
+   ];
+  }
+  return $cards;
+ }
+
+ public function cardTransferReview(Request $request): View|RedirectResponse {
+  $checkout=$request->session()->get('card_transfer_checkout');
+  if(!is_array($checkout)||empty($checkout['customer_name'])||empty($checkout['mobile'])||empty($checkout['delivery_option_id'])){
+   return redirect()->route('checkout.index')->withErrors(['checkout'=>'اطلاعات سفارش برای ادامه پرداخت پیدا نشد. لطفاً سفارش را دوباره نهایی کنید.']);
+  }
+
+  $integration=IntegrationSetting::current();
+  $cards=$integration->card_to_card_enabled?$this->cardDestinationOptions($integration):[];
+  if(empty($cards)){
+   $request->session()->forget('card_transfer_checkout');
+   return redirect()->route('checkout.index')->withErrors(['checkout'=>'روش کارت‌به‌کارت یا اطلاعات کارت مقصد در حال حاضر فعال نیست.']);
+  }
+
+  $cart=$request->session()->get('cart',[]);
+  if(!is_array($cart)||empty($cart)||count($cart)>50){
+   return redirect()->route('cart.index')->withErrors(['cart'=>'سبد خرید معتبر نیست یا خالی شده است.']);
+  }
+
+  $subtotal=0;$validCart=[];$removedUnavailable=false;
+  foreach($cart as $key=>$quantity){
+   [$productId,$variantId]=$this->parseCartKey($key);
+   $product=Product::with('variants')->find($productId);
+   if(!$product||!$product->is_active){$removedUnavailable=true;continue;}
+   $variant=$variantId?ProductVariant::where('product_id',$productId)->where('is_active',true)->find($variantId):null;
+   if(($variantId&&!$variant)||($product->variants->isNotEmpty()&&!$variant)){$removedUnavailable=true;continue;}
+   $price=$variant?$variant->price:$product->price;
+   if($price===null){$removedUnavailable=true;continue;}
+   $qty=(int)$quantity;$stock=$variant?(int)$variant->stock:(int)$product->stock;
+   if($qty<1||$qty>20)return redirect()->route('cart.index')->withErrors(['cart'=>'تعداد انتخاب‌شده برای '.$product->name.' معتبر نیست.']);
+   if($qty>$stock-$this->reserved($productId,$variant?->id))return redirect()->route('cart.index')->withErrors(['cart'=>'موجودی آزاد '.$product->name.' برای تنوع انتخاب‌شده کافی نیست.']);
+   $validCart[$key]=$qty;
+   $subtotal+=$price*$qty;
+  }
+  if($removedUnavailable||$validCart!==$cart){
+   $request->session()->put('cart',$validCart);
+   $request->session()->forget('card_transfer_checkout');
+   return redirect()->route('cart.index')->withErrors(['cart'=>'یکی از محصولات یا تنوع‌های سبد دیگر در دسترس نیست. لطفاً سبد خرید را بررسی کنید.']);
+  }
+  if(empty($validCart))return redirect()->route('cart.index')->withErrors(['cart'=>'سبد خرید خالی است.']);
+
+  $deliveryOption=DeliveryOption::whereKey($checkout['delivery_option_id'])->where('is_active',true)->first();
+  if(!$deliveryOption){
+   $request->session()->forget('card_transfer_checkout');
+   return redirect()->route('checkout.index')->withErrors(['delivery_option_id'=>'روش دریافت انتخاب‌شده دیگر فعال نیست؛ لطفاً دوباره انتخاب کنید.']);
+  }
+
+  $settings=StoreSetting::current();
+  $shipping=($deliveryOption->type==='shipping'&&$settings->free_shipping_threshold_toman>0&&$subtotal>=$settings->free_shipping_threshold_toman)?0:(int)$deliveryOption->price_toman;
+  $coupon=\App\Models\Coupon::where('code',$request->session()->get('coupon_code'))->first();
+  $discount=$coupon&&$coupon->isAvailable()?$coupon->discountFor($subtotal):0;
+  $total=max(0,$subtotal+$shipping-$discount);
+
+  return view('checkout.card-transfer',[
+   'checkout'=>$checkout,
+   'deliveryOption'=>$deliveryOption,
+   'cards'=>$cards,
+   'subtotal'=>$subtotal,
+   'shipping'=>$shipping,
+   'discount'=>$discount,
+   'total'=>$total,
+   'seoTitle'=>'تأیید اطلاعات و پرداخت | طاها کازمتیک',
+   'seoDescription'=>'مرور اطلاعات سفارش، انتخاب کارت مقصد و بارگذاری رسید پرداخت در طاها کازمتیک.',
+   'noIndex'=>true,
+   'canonicalUrl'=>route('checkout.index'),
+   'socialImage'=>null,
+  ]);
+ }
+
+ public function completeCardTransfer(Request $request, StockReservationService $reservations): RedirectResponse {
+  $validated=$request->validate([
+   'destination_card'=>['required','in:card1,card2'],
+   'receipt'=>['required','file','image','mimes:jpg,jpeg,png,webp','max:5120'],
+  ]);
+
+  $data=$request->session()->get('card_transfer_checkout');
+  if(!is_array($data)||empty($data['customer_name'])||empty($data['mobile'])){
+   return redirect()->route('checkout.index')->withErrors(['checkout'=>'اطلاعات تأیید سفارش منقضی شده است. لطفاً دوباره سفارش را نهایی کنید.']);
+  }
+
+  $integration=IntegrationSetting::current();
+  if(!$integration->card_to_card_enabled){
+   return redirect()->route('checkout.index')->withErrors(['checkout'=>'پرداخت کارت‌به‌کارت در حال حاضر غیرفعال است.']);
+  }
+  $cards=$this->cardDestinationOptions($integration);
+  $destination=$cards[$validated['destination_card']]??null;
+  if(!$destination){
+   return redirect()->route('checkout.card-transfer')->withErrors(['destination_card'=>'کارت مقصد انتخاب‌شده دیگر فعال نیست.']);
+  }
+
+  $cart=$request->session()->get('cart',[]);
+  if(!is_array($cart)||empty($cart)||count($cart)>50){
+   return redirect()->route('cart.index')->withErrors(['cart'=>'سبد خرید معتبر نیست یا خالی شده است.']);
+  }
+  foreach($cart as $quantity){
+   if(!is_numeric($quantity)||(int)$quantity<1||(int)$quantity>20){
+    return redirect()->route('cart.index')->withErrors(['cart'=>'تعداد هر تنوع باید بین ۱ تا ۲۰ عدد باشد.']);
+   }
+  }
+
+  $deliveryOption=DeliveryOption::whereKey($data['delivery_option_id']??null)->where('is_active',true)->first();
+  if(!$deliveryOption){
+   $request->session()->forget('card_transfer_checkout');
+   return redirect()->route('checkout.index')->withErrors(['delivery_option_id'=>'روش دریافت انتخاب‌شده دیگر فعال نیست؛ لطفاً دوباره انتخاب کنید.']);
+  }
+
+  $file=$validated['receipt'];
+  $extension=strtolower($file->guessExtension()?:$file->getClientOriginalExtension());
+  $receiptPath=$file->storeAs('payment-receipts/pending',Str::uuid()->toString().'.'.$extension,'local');
+  if(!$receiptPath){
+   return redirect()->route('checkout.card-transfer')->withErrors(['receipt'=>'بارگذاری رسید انجام نشد. لطفاً دوباره تلاش کنید.']);
+  }
+
+  $couponCode=$request->session()->get('coupon_code');
+  try {
+   $order=DB::transaction(function()use($cart,$data,$reservations,$couponCode,$deliveryOption,$receiptPath,$destination){
+    $parsed=[];$productIds=[];
+    foreach($cart as $key=>$qty){
+     [$pid,$vid]=$this->parseCartKey($key);
+     $parsed[]=['product_id'=>$pid,'variant_id'=>$vid?:null,'quantity'=>(int)$qty];
+     $productIds[]=$pid;
+    }
+
+    $products=Product::whereIn('id',array_unique($productIds))->where('is_active',true)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+    if($products->count()!==count(array_unique($productIds)))throw new RuntimeException('یکی از محصولات دیگر در دسترس نیست.');
+
+    $variantIds=collect($parsed)->pluck('variant_id')->filter()->unique()->sort()->values();
+    $variants=ProductVariant::whereIn('id',$variantIds)->where('is_active',true)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+    $subtotal=0;$orderLines=[];
+
+    foreach($parsed as $line){
+     $product=$products->get($line['product_id']);
+     $variant=$line['variant_id']?$variants->get($line['variant_id']):null;
+     if($line['variant_id']&&!$variant)throw new RuntimeException('یکی از تنوع‌های انتخاب‌شده دیگر فعال نیست.');
+     if(!$variant&&$product->variants()->exists())throw new RuntimeException('لطفاً تنوع محصول '.$product->name.' را انتخاب کنید.');
+     $price=$variant?$variant->price:$product->price;
+     if($price===null)throw new RuntimeException('قیمت '.$product->name.' نیازمند استعلام است و امکان پرداخت وجود ندارد.');
+     $stock=$variant?(int)$variant->stock:(int)$product->stock;
+     $reserved=$this->reserved($product->id,$variant?->id);
+     if($stock-$reserved<$line['quantity'])throw new RuntimeException('موجودی آزاد '.$product->name.' برای تنوع انتخاب‌شده کافی نیست.');
+     $subtotal+=$price*$line['quantity'];
+     $orderLines[]=['product'=>$product,'variant'=>$variant,'quantity'=>$line['quantity'],'price'=>$price];
+    }
+
+    $settings=StoreSetting::current();
+    $lockedDeliveryOption=DeliveryOption::whereKey($deliveryOption->id)->where('is_active',true)->lockForUpdate()->first();
+    if(!$lockedDeliveryOption)throw new RuntimeException('روش دریافت انتخاب‌شده دیگر در دسترس نیست؛ لطفاً دوباره انتخاب کنید.');
+
+    $shipping=($lockedDeliveryOption->type==='shipping'&&$settings->free_shipping_threshold_toman>0&&$subtotal>=$settings->free_shipping_threshold_toman)?0:(int)$lockedDeliveryOption->price_toman;
+    $coupon=null;$discount=0;
+    if($couponCode){
+     $coupon=\App\Models\Coupon::where('code',$couponCode)->lockForUpdate()->first();
+     if(!$coupon||!$coupon->isAvailable())throw new RuntimeException('کد تخفیف دیگر معتبر نیست؛ لطفاً آن را دوباره بررسی کنید.');
+     $discount=$coupon->discountFor($subtotal);
+     if($discount<1)throw new RuntimeException('حداقل مبلغ خرید برای استفاده از کد تخفیف فراهم نیست.');
+     $coupon->increment('used_count');
+    }
+
+    $total=max(0,$subtotal+$shipping-$discount);
+    $created=Order::create([
+     'user_id'=>auth()->check()&&!auth()->user()->isStaffAccount()?auth()->id():null,
+     'coupon_id'=>$coupon?->id,
+     'coupon_code'=>$coupon?->code,
+     'discount_amount'=>$discount,
+     'shipping_method'=>$lockedDeliveryOption->type,
+     'delivery_option_id'=>$lockedDeliveryOption->id,
+     'delivery_option_name'=>$lockedDeliveryOption->name,
+     'delivery_option_description'=>$lockedDeliveryOption->description,
+     'order_number'=>'CS-'.now()->format('ymd').'-'.Str::upper(Str::random(6)),
+     'customer_name'=>$data['customer_name'],
+     'recipient_name'=>$data['recipient_name']??$data['customer_name'],
+     'mobile'=>$data['mobile'],
+     'recipient_mobile'=>$data['recipient_mobile']??$data['mobile'],
+     'recipient_is_customer'=>(bool)($data['recipient_is_customer']??false),
+     'email'=>$data['email']??null,
+     'shipping_address'=>$data['shipping_address']??'',
+     'postal_code'=>$data['postal_code']??null,
+     'subtotal'=>$subtotal,
+     'shipping_amount'=>$shipping,
+     'total'=>$total,
+     'status'=>'pending',
+     'payment_status'=>'unpaid',
+     'payment_method'=>'card_to_card',
+     'payment_channel'=>'online',
+     'card_to_card_destination'=>$destination['key'],
+     'receipt_path'=>$receiptPath,
+     'receipt_status'=>'pending',
+     'notes'=>$data['notes']??null,
+    ]);
+
+    foreach($orderLines as $line){
+     $product=$line['product'];$variant=$line['variant'];
+     OrderItem::create([
+      'order_id'=>$created->id,
+      'product_id'=>$product->id,
+      'product_variant_id'=>$variant?->id,
+      'product_name'=>$product->name,
+      'variant_name'=>$variant?->name,
+      'variant_sku'=>$variant?->sku,
+      'variant_attributes'=>$variant?->attributes,
+      'unit_price'=>$line['price'],
+      'quantity'=>$line['quantity'],
+      'line_total'=>$line['price']*$line['quantity'],
+     ]);
+    }
+
+    OrderStatusHistory::create([
+     'order_id'=>$created->id,
+     'from_status'=>null,
+     'to_status'=>'pending',
+     'actor_type'=>'customer',
+     'note'=>'سفارش پس از بارگذاری رسید کارت‌به‌کارت ثبت شد.',
+    ]);
+
+    $reservations->reserveForOrder($created);
+
+    AdminAuditLog::create([
+     'user_id'=>$created->user_id,
+     'source'=>'web',
+     'action'=>'payment_receipt.uploaded',
+     'subject_type'=>Order::class,
+     'subject_id'=>$created->id,
+     'metadata'=>[
+      'order_number'=>$created->order_number,
+      'destination_card'=>$destination['key'],
+      'destination_last_four'=>substr($destination['digits'],-4),
+     ],
+     'ip_address'=>$request->ip(),
+    ]);
+
+    return $created;
+   });
+
+   $request->session()->forget(['cart','coupon_code','card_transfer_checkout']);
+   $receiptUrl=URL::temporarySignedRoute('orders.receipt',now()->addDays(3),['order'=>$order->order_number]);
+
+   return redirect($receiptUrl)->with('success','رسید دریافت شد و سفارش شما برای بررسی پرداخت ثبت گردید.');
+  }catch(RuntimeException $exception){
+   Storage::disk('local')->delete($receiptPath);
+   return redirect()->route('checkout.card-transfer')->withErrors(['checkout'=>$exception->getMessage()]);
+  }catch(\Throwable $exception){
+   Storage::disk('local')->delete($receiptPath);
+   report($exception);
+   return redirect()->route('checkout.card-transfer')->withErrors(['checkout'=>'ثبت سفارش با خطا روبه‌رو شد. رسید ذخیره نشد؛ لطفاً دوباره تلاش کنید.']);
+  }
+ }
+
  public function store(Request $request,ZarinpalService $gateway,StockReservationService $reservations): Response {
   $data=$request->validate([
    'customer_name'=>['required','string','max:120'],
@@ -115,6 +384,10 @@ class CheckoutController extends Controller {
    return redirect()->route('checkout.index')->withErrors(['checkout'=>'در حال حاضر روش پرداخت فعالی وجود ندارد.']);
   }
   $data['payment_method']=$paymentMethod;
+  if($paymentMethod==='card_to_card'){
+   $request->session()->put('card_transfer_checkout',$data);
+   return redirect()->route('checkout.card-transfer');
+  }
   $cart=$request->session()->get('cart',[]);
   if(!$cart)return redirect()->route('cart.index');
   if(!is_array($cart)||count($cart)>50)return redirect()->route('cart.index')->withErrors(['cart'=>'سبد خرید معتبر نیست.']);
