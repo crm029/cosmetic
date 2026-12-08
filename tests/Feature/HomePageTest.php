@@ -89,6 +89,7 @@ class HomePageTest extends TestCase
             'order_number' => 'CS-SMS-ERROR-01',
             'customer_name' => 'مشتری خطای پیامک',
             'mobile' => '09123456789',
+            'recipient_mobile' => '09123456789',
             'shipping_address' => 'تهران، نشانی تست',
             'subtotal' => 100000,
             'shipping_amount' => 0,
