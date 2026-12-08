@@ -1,0 +1,78 @@
+<?php
+
+namespace App\Services\Bale;
+
+use App\Models\AdminAuditLog;
+use App\Models\User;
+use App\Services\BaleBotService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+
+class BaleUpdateDispatcher
+{
+    public function dispatch(Request $request, array $update, BaleBotService $bot): void
+    {
+        $message = $update['message'] ?? null;
+        $callback = $update['callback_query'] ?? null;
+        $senderId = data_get($message, 'from.id', data_get($callback, 'from.id'));
+        $chatId = data_get($message, 'chat.id', data_get($callback, 'message.chat.id'));
+
+        if (!$senderId || !$chatId) return;
+
+        $chatType = data_get($message, 'chat.type', data_get($callback, 'message.chat.type'));
+        if ($chatType !== 'private' || (string) $chatId !== (string) $senderId) return;
+
+        $user = User::where('bale_user_id', (string) $senderId)->first();
+        if (!$user || !$user->is_active) {
+            try {
+                $bot->sendMessage($chatId, 'حساب شما به پنل فروشگاه متصل نیست یا غیرفعال است. برای دسترسی با مدیر سیستم تماس بگیرید.');
+            } catch (\Throwable $exception) {
+                Log::warning('Bale bot could not reply to an unlinked user.');
+            }
+            return;
+        }
+
+        $text = trim((string) data_get($message, 'text', ''));
+        $action = (string) data_get($callback, 'data', '');
+
+        try {
+            if ($callback) $bot->answerCallback((string) data_get($callback, 'id'));
+
+            if ($text === '/start' || $action === 'menu') {
+                app(BaleMenuService::class)->send($bot, $user, $chatId);
+            } elseif ($action === 'orders.pending') {
+                app(BaleOrderService::class)->pending($bot, $user, $chatId);
+            } elseif ($action === 'receipts.pending') {
+                app(BaleReceiptService::class)->pending($bot, $user, $chatId);
+            } elseif ($action === 'inventory.low') {
+                app(BaleInventoryService::class)->lowStock($bot, $user, $chatId);
+            } elseif ($action === 'reports.today') {
+                app(BaleReportService::class)->today($bot, $user, $chatId);
+            } elseif ($action === 'products.search') {
+                app(BaleProductService::class)->prompt($bot, $user, $chatId);
+            } elseif ($text !== '' && !str_starts_with($text, '/')) {
+                app(BaleProductService::class)->search($bot, $user, $chatId, $text);
+            } else {
+                app(BaleMenuService::class)->send($bot, $user, $chatId);
+            }
+
+            AdminAuditLog::create([
+                'user_id' => $user->id,
+                'source' => 'bale',
+                'action' => 'bot.command',
+                'metadata' => ['action' => $action ?: ($text === '/start' ? 'start' : 'message')],
+                'ip_address' => $request->ip(),
+            ]);
+        } catch (\Throwable $exception) {
+            Log::warning('Bale bot command failed.', [
+                'user_id' => $user->id,
+                'exception' => get_class($exception),
+            ]);
+            try {
+                $bot->sendMessage($chatId, 'در اجرای این فرمان مشکلی پیش آمد. لطفاً دوباره تلاش کن.');
+            } catch (\Throwable $ignored) {
+                // Keep webhook response successful so Bale does not retry indefinitely.
+            }
+        }
+    }
+}
