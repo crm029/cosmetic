@@ -68,26 +68,26 @@
             <section class="checkout-card">
                 <div class="checkout-card-heading"><span class="checkout-card-number">01</span><div><h2>اطلاعات خریدار</h2><p>مشخصات شخصی که سفارش را ثبت می‌کند.</p></div></div>
                 <div class="checkout-fields-grid">
-                    <label class="checkout-field"><span>نام و نام خانوادگی <b>*</b></span><input id="buyer-name" name="customer_name" value="{{ old('customer_name') }}" required maxlength="120" autocomplete="name" placeholder="نام کامل خریدار"></label>
-                    <label class="checkout-field"><span>شماره موبایل <b>*</b></span><input id="buyer-mobile" name="mobile" value="{{ old('mobile') }}" inputmode="numeric" placeholder="09xxxxxxxxx" pattern="09[0-9]{9}" required maxlength="11" autocomplete="tel"></label>
-                    <label class="checkout-field"><span>ایمیل <small>اختیاری</small></span><input type="email" name="email" value="{{ old('email') }}" maxlength="190" autocomplete="email" placeholder="example@email.com"></label>
+                    <label class="checkout-field"><span>نام و نام خانوادگی <b>*</b></span><input id="buyer-name" name="customer_name" value="{{ old('customer_name', $cardTransferCheckout['customer_name'] ?? '') }}" required maxlength="120" autocomplete="name" placeholder="نام کامل خریدار"></label>
+                    <label class="checkout-field"><span>شماره موبایل <b>*</b></span><input id="buyer-mobile" name="mobile" value="{{ old('mobile', $cardTransferCheckout['mobile'] ?? '') }}" inputmode="numeric" placeholder="09xxxxxxxxx" pattern="09[0-9]{9}" required maxlength="11" autocomplete="tel"></label>
+                    <label class="checkout-field"><span>ایمیل <small>اختیاری</small></span><input type="email" name="email" value="{{ old('email', $cardTransferCheckout['email'] ?? '') }}" maxlength="190" autocomplete="email" placeholder="example@email.com"></label>
                 </div>
             </section>
 
             <section class="checkout-card">
                 <div class="checkout-card-heading"><span class="checkout-card-number">02</span><div><h2>اطلاعات گیرنده</h2><p>پیامک‌های وضعیت سفارش به این شماره ارسال می‌شود.</p></div></div>
-                <label class="recipient-same"><input type="checkbox" id="recipient-is-customer" name="recipient_is_customer" value="1" @checked(old('recipient_is_customer'))> گیرنده سفارش خودم هستم</label>
+                <label class="recipient-same"><input type="checkbox" id="recipient-is-customer" name="recipient_is_customer" value="1" @checked(old('recipient_is_customer', $cardTransferCheckout['recipient_is_customer'] ?? false))> گیرنده سفارش خودم هستم</label>
                 <div class="checkout-fields-grid">
-                    <label class="checkout-field"><span>نام و نام خانوادگی گیرنده <b>*</b></span><input id="recipient-name" name="recipient_name" value="{{ old('recipient_name') }}" required maxlength="120" placeholder="نام کامل گیرنده"></label>
-                    <label class="checkout-field"><span>شماره موبایل گیرنده <b>*</b></span><input id="recipient-mobile" name="recipient_mobile" value="{{ old('recipient_mobile') }}" inputmode="numeric" pattern="09[0-9]{9}" required maxlength="11" placeholder="09xxxxxxxxx"></label>
+                    <label class="checkout-field"><span>نام و نام خانوادگی گیرنده <b>*</b></span><input id="recipient-name" name="recipient_name" value="{{ old('recipient_name', $cardTransferCheckout['recipient_name'] ?? '') }}" required maxlength="120" placeholder="نام کامل گیرنده"></label>
+                    <label class="checkout-field"><span>شماره موبایل گیرنده <b>*</b></span><input id="recipient-mobile" name="recipient_mobile" value="{{ old('recipient_mobile', $cardTransferCheckout['recipient_mobile'] ?? '') }}" inputmode="numeric" pattern="09[0-9]{9}" required maxlength="11" placeholder="09xxxxxxxxx"></label>
                 </div>
             </section>
 
             <section class="checkout-card checkout-address-card">
                 <div class="checkout-card-heading"><span class="checkout-card-number">03</span><div><h2>نشانی و کد پستی</h2><p>اطلاعات تحویل سفارش را وارد کنید.</p></div></div>
                 <div class="checkout-address-fields" id="checkout-shipping-fields">
-                    <label class="checkout-field" id="checkout-address-field"><span>نشانی کامل تحویل <b id="address-required-mark">*</b></span><textarea name="shipping_address" id="shipping-address" rows="3" maxlength="1500" placeholder="استان، شهر، خیابان، کوچه، پلاک و واحد">{{ old('shipping_address') }}</textarea><small id="checkout-address-hint">لطفاً نشانی دقیق برای تحویل سفارش را وارد کنید.</small></label>
-                    <label class="checkout-field" id="checkout-postal-field"><span>کد پستی <small>۱۰ رقم</small></span><input name="postal_code" id="postal-code" value="{{ old('postal_code') }}" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" placeholder="کد پستی ۱۰ رقمی"></label>
+                    <label class="checkout-field" id="checkout-address-field"><span>نشانی کامل تحویل <b id="address-required-mark">*</b></span><textarea name="shipping_address" id="shipping-address" rows="3" maxlength="1500" placeholder="استان، شهر، خیابان، کوچه، پلاک و واحد">{{ old('shipping_address', $cardTransferCheckout['shipping_address'] ?? '') }}</textarea><small id="checkout-address-hint">لطفاً نشانی دقیق برای تحویل سفارش را وارد کنید.</small></label>
+                    <label class="checkout-field" id="checkout-postal-field"><span>کد پستی <small>۱۰ رقم</small></span><input name="postal_code" id="postal-code" value="{{ old('postal_code', $cardTransferCheckout['postal_code'] ?? '') }}" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" placeholder="کد پستی ۱۰ رقمی"></label>
                 </div>
                 <div class="checkout-field checkout-pickup-branch" id="checkout-pickup-branch" hidden>
                     <span>انتخاب شعبه جهت دریافت سفارش <b>*</b></span>
@@ -125,7 +125,7 @@
             @if($freeShippingThreshold > 0)
                 <p class="delivery-free-note">با خرید بالای {{ number_format($freeShippingThreshold) }} تومان، هزینه روش‌های ارسال مشمول طرح رایگان می‌شود.</p>
             @endif
-            <label class="checkout-field checkout-notes-field" style="margin-top:16px"><span>توضیحات سفارش <small>اختیاری</small></span><textarea name="notes" rows="2" maxlength="1000" placeholder="اگر نکته‌ای درباره سفارش دارید بنویسید.">{{ old('notes') }}</textarea></label>
+            <label class="checkout-field checkout-notes-field" style="margin-top:16px"><span>توضیحات سفارش <small>اختیاری</small></span><textarea name="notes" rows="2" maxlength="1000" placeholder="اگر نکته‌ای درباره سفارش دارید بنویسید.">{{ old('notes', $cardTransferCheckout['notes'] ?? '') }}</textarea></label>
         </section>
     </form>
 
