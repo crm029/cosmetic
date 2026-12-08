@@ -52,7 +52,6 @@
 <button class="button button-dark" type="submit">ذخیره تنظیمات ←</button>
 </div>
 </form>
-</div>
 <div class="settings-tab-panel" id="settings-panel-delivery" role="tabpanel" hidden>
 <section class="admin-panel delivery-admin-panel">
  <div class="delivery-admin-heading"><div><span class="eyebrow">DELIVERY CONFIGURATION</span><h2>مدیریت روش‌های دریافت</h2><p class="settings-hint">روش‌های فعال در صفحه تسویه‌حساب مشتری نمایش داده می‌شوند. قیمت هر روش مستقل است و با انتخاب آن در مبلغ سفارش محاسبه می‌شود.</p></div></div>
@@ -146,6 +145,7 @@
  </form>
 </section>
 @endif
+</div>
 </div>
 </div>
 </div>
