@@ -112,14 +112,18 @@ class StaffAccessTest extends TestCase
         User::factory()->create(['name' => 'مریم احمدی', 'mobile' => '09123334444']);
         User::factory()->create(['name' => 'کاربر دیگر', 'mobile' => '09350000000']);
 
-        $this->actingAsAdmin($superadmin)
+        $nameResponse = $this->actingAsAdmin($superadmin)
             ->get(route('admin.staff.search', ['q' => 'رضایی']))
-            ->assertOk()
-            ->assertJsonPath('html', fn ($html) => str_contains($html, 'علی رضایی') && !str_contains($html, 'مریم احمدی'));
+            ->assertOk();
 
-        $this->actingAsAdmin($superadmin)
+        $this->assertStringContainsString('علی رضایی', $nameResponse->json('html'));
+        $this->assertStringNotContainsString('مریم احمدی', $nameResponse->json('html'));
+
+        $mobileResponse = $this->actingAsAdmin($superadmin)
             ->get(route('admin.staff.search', ['q' => '0912333']))
-            ->assertOk()
-            ->assertJsonPath('html', fn ($html) => str_contains($html, 'مریم احمدی') && !str_contains($html, 'علی رضایی'));
+            ->assertOk();
+
+        $this->assertStringContainsString('مریم احمدی', $mobileResponse->json('html'));
+        $this->assertStringNotContainsString('علی رضایی', $mobileResponse->json('html'));
     }
 }
