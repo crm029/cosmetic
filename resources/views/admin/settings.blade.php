@@ -4,6 +4,15 @@
 <div class="admin-top"><div><span class="eyebrow">STORE CONFIGURATION</span><h1>تنظیمات فروشگاه</h1></div><a class="text-link" href="{{ route('admin.dashboard') }}">بازگشت به مدیریت ←</a></div>
 @if(session('success'))<p class="notice-success">{{ session('success') }}</p>@endif
 @if($errors->any())<div class="notice-error">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
+<div class="settings-workspace" data-settings-tabs>
+<nav class="settings-tabs" role="tablist" aria-label="بخش‌های تنظیمات فروشگاه">
+<button type="button" class="settings-tab is-active" role="tab" aria-selected="true" aria-controls="settings-panel-store" data-settings-tab="settings-panel-store"><span>01</span> مشخصات فروشگاه</button>
+<button type="button" class="settings-tab" role="tab" aria-selected="false" aria-controls="settings-panel-delivery" data-settings-tab="settings-panel-delivery"><span>02</span> روش‌های دریافت</button>
+<button type="button" class="settings-tab" role="tab" aria-selected="false" aria-controls="settings-panel-services" data-settings-tab="settings-panel-services"><span>03</span> سرویس‌های آنلاین</button>
+<button type="button" class="settings-tab" role="tab" aria-selected="false" aria-controls="settings-panel-credentials" data-settings-tab="settings-panel-credentials"><span>04</span> اطلاعات اتصال</button>
+</nav>
+<div class="settings-tab-content">
+<div class="settings-tab-panel is-active" id="settings-panel-store" role="tabpanel">
 <form class="admin-form settings-form" method="POST" enctype="multipart/form-data" action="{{ route('admin.settings.update') }}">@csrf @method('PUT')
 <h3>مشخصات فروشگاه</h3>
 <label>نام فروشگاه<input name="store_name" value="{{ old('store_name',$settings->store_name) }}" maxlength="150" required></label>
@@ -33,7 +42,8 @@
 <label>رنگ تأکیدی<input type="color" name="accent_color" value="{{ old('accent_color',$settings->accent_color) }}" required></label>
 <button class="button button-dark" type="submit">ذخیره تنظیمات ←</button>
 </form>
-
+</div>
+<div class="settings-tab-panel" id="settings-panel-delivery" role="tabpanel" hidden>
 <section class="admin-panel delivery-admin-panel">
  <div class="delivery-admin-heading"><div><span class="eyebrow">DELIVERY CONFIGURATION</span><h2>مدیریت روش‌های دریافت</h2><p class="settings-hint">روش‌های فعال در صفحه تسویه‌حساب مشتری نمایش داده می‌شوند. قیمت هر روش مستقل است و با انتخاب آن در مبلغ سفارش محاسبه می‌شود.</p></div></div>
  @foreach($deliveryOptions as $option)
@@ -68,7 +78,8 @@
   <button class="button button-dark" type="submit">افزودن روش دریافت</button>
  </form>
 </section>
-
+</div>
+<div class="settings-tab-panel" id="settings-panel-services" role="tabpanel" hidden>
 <section class="admin-panel integration-settings-panel">
  <h2>وضعیت سرویس‌های آنلاین</h2>
  <p class="settings-hint">مدیران فروشگاه فقط می‌توانند سرویس‌ها را روشن یا خاموش کنند. اطلاعات محرمانه فقط در اختیار سوپرادمین است.</p>
@@ -86,6 +97,8 @@
  </form>
 </section>
 
+</div>
+<div class="settings-tab-panel" id="settings-panel-credentials" role="tabpanel" hidden>
 @if(auth()->user()->is_super_admin)
 <section class="admin-panel integration-settings-panel">
  <h2>اطلاعات اتصال سرویس‌ها · ویژه سوپرادمین</h2>
@@ -123,5 +136,39 @@
  </form>
 </section>
 @endif
-</section>
+</div>
+</div>
+</div>
+<script nonce="{{ request()->attributes->get('csp_nonce') }}">
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('[data-settings-tabs]').forEach(function (workspace) {
+        const tabs = Array.from(workspace.querySelectorAll('[data-settings-tab]'));
+        const panels = Array.from(workspace.querySelectorAll('.settings-tab-panel'));
+        function activate(id, moveFocus) {
+            tabs.forEach(function (tab) {
+                const active = tab.dataset.settingsTab === id;
+                tab.classList.toggle('is-active', active);
+                tab.setAttribute('aria-selected', active ? 'true' : 'false');
+                tab.tabIndex = active ? 0 : -1;
+                if (active && moveFocus) tab.focus();
+            });
+            panels.forEach(function (panel) {
+                const active = panel.id === id;
+                panel.classList.toggle('is-active', active);
+                panel.hidden = !active;
+            });
+        }
+        tabs.forEach(function (tab, index) {
+            tab.addEventListener('click', function () { activate(tab.dataset.settingsTab, false); });
+            tab.addEventListener('keydown', function (event) {
+                if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+                event.preventDefault();
+                const next = (index + (event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+                activate(tabs[next].dataset.settingsTab, true);
+            });
+        });
+        activate(tabs.find(tab => tab.classList.contains('is-active'))?.dataset.settingsTab || tabs[0]?.dataset.settingsTab, false);
+    });
+});
+</script>
 @endsection
