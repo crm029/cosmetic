@@ -13,6 +13,31 @@ class BaleWebhookTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_superadmin_can_register_webhook_before_enabling_message_processing(): void
+    {
+        Http::fake([
+            'https://tapi.bale.ai/*' => Http::response(['ok' => true, 'result' => []], 200),
+        ]);
+
+        IntegrationSetting::current()->update([
+            'bale_bot_enabled' => false,
+            'bale_bot_token' => 'test-token',
+            'bale_webhook_secret' => str_repeat('a', 40),
+        ]);
+
+        $superadmin = User::factory()->create(['is_admin' => true, 'is_super_admin' => true]);
+
+        $this->actingAsAdmin($superadmin)
+            ->post(route('admin.integrations.bale.register'))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        Http::assertSent(fn ($request) =>
+            str_ends_with($request->url(), '/setWebhook')
+            && str_contains($request['url'], '/integrations/bale/webhook/')
+        );
+    }
+
     public function test_webhook_rejects_an_incorrect_secret(): void
     {
         IntegrationSetting::current()->update([
