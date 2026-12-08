@@ -1202,6 +1202,7 @@ body.taha-cart-modal-open{overflow:hidden}
 }
 
 
+.account-mobile-label{display:none}
 /* Focused mobile refinements: contact, cart, account access and admin workflows */
 @media (max-width: 620px) {
   body.storefront .taha-header { flex-wrap:wrap; }
@@ -1214,6 +1215,8 @@ body.taha-cart-modal-open{overflow:hidden}
     gap:9px;
     min-width:0;
   }
+  body.storefront .account-desktop-label { display:none; }
+  body.storefront .account-mobile-label { display:inline; }
   body.storefront .taha-account {
     display:inline-flex;
     align-items:center;
