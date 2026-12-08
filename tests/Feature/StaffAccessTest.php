@@ -31,6 +31,24 @@ class StaffAccessTest extends TestCase
         $this->assertTrue($staff->fresh()->hasRole('warehouse'));
     }
 
+    public function test_superadmin_can_link_own_bale_identity_without_changing_protected_access(): void
+    {
+        $superadmin = User::factory()->create([
+            'is_admin' => true,
+            'is_super_admin' => true,
+            'is_active' => true,
+        ]);
+
+        $this->actingAsAdmin($superadmin)
+            ->put(route('admin.staff.update', $superadmin), [
+                'bale_user_id' => '123456789',
+            ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame('123456789', $superadmin->fresh()->bale_user_id);
+        $this->assertTrue($superadmin->fresh()->is_super_admin);
+        $this->assertTrue($superadmin->fresh()->is_active);
+    }
+
     public function test_role_based_staff_can_login_to_admin_panel(): void
     {
         $staff = User::factory()->create([
