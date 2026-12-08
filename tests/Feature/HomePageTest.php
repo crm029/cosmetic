@@ -218,6 +218,7 @@ class HomePageTest extends TestCase
             ->post(route('checkout.store'), [
                 'customer_name' => 'مشتری آزمایشی',
                 'mobile' => '09123456789',
+                'recipient_is_customer' => 1,
                 'delivery_option_id' => $pickup->id,
             ])
             ->assertRedirect(route('cart.index'))
