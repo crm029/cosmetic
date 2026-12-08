@@ -69,7 +69,8 @@ class CheckoutController extends Controller {
   $shippingOptions=$deliveryOptions->where('type','shipping')->values();
   $pickupBranches=$deliveryOptions->where('type','pickup')->values();
   if($deliveryOptions->isEmpty())return redirect()->route('cart.index')->withErrors(['checkout'=>'در حال حاضر روش دریافت فعالی برای سفارش‌ها تعریف نشده است.']);
-  $requestedOptionId=$request->query('delivery_option_id',$request->session()->getOldInput('delivery_option_id',$request->session()->get('checkout_delivery_option_id')));
+  $cardTransferCheckout=$request->session()->get('card_transfer_checkout',[]);
+  $requestedOptionId=$request->query('delivery_option_id',$request->session()->getOldInput('delivery_option_id',$request->session()->get('checkout_delivery_option_id',$cardTransferCheckout['delivery_option_id']??null)));
   $selectedDeliveryOption=$deliveryOptions->firstWhere('id',(int)$requestedOptionId)
    ?? $shippingOptions->first()
    ?? $pickupBranches->first();
@@ -77,7 +78,7 @@ class CheckoutController extends Controller {
   $coupon=\App\Models\Coupon::where('code',$request->session()->get('coupon_code'))->first();
   $discount=$coupon&&$coupon->isAvailable()?$coupon->discountFor($subtotal):0;$total=max(0,$subtotal+$shipping-$discount);
   $integrationSettings=IntegrationSetting::current();
-  return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','settings','deliveryOptions','shippingOptions','pickupBranches','selectedDeliveryOption','integrationSettings'));
+  return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','settings','deliveryOptions','shippingOptions','pickupBranches','selectedDeliveryOption','integrationSettings','cardTransferCheckout'));
  }
 
  private function cardDestinationOptions(IntegrationSetting $integration): array {
