@@ -107,11 +107,11 @@ class CouponAndDeliveryTest extends TestCase {
   $product=$this->product();
   $inactive=DeliveryOption::create(['name'=>'ارسال غیرفعال','type'=>'shipping','price_toman'=>10000,'is_active'=>false]);
   $this->withSession(['cart'=>[$product->id=>1]])->post(route('checkout.store'),[
-   'customer_name'=>'مشتری آزمایشی','mobile'=>'09123456789','delivery_option_id'=>$inactive->id,
+   'customer_name'=>'مشتری آزمایشی','mobile'=>'09123456789','recipient_is_customer'=>1,'delivery_option_id'=>$inactive->id,
   ])->assertRedirect(route('checkout.index'))->assertSessionHasErrors('delivery_option_id');
   $shipping=DeliveryOption::where('type','shipping')->where('is_active',true)->firstOrFail();
   $this->withSession(['cart'=>[$product->id=>1]])->post(route('checkout.store'),[
-   'customer_name'=>'مشتری آزمایشی','mobile'=>'09123456789','delivery_option_id'=>$shipping->id,
+   'customer_name'=>'مشتری آزمایشی','mobile'=>'09123456789','recipient_is_customer'=>1,'delivery_option_id'=>$shipping->id,
   ])->assertSessionHasErrors('shipping_address');
  }
  public function test_admin_can_add_and_disable_a_delivery_option_without_disabling_the_last_active_option(): void {
