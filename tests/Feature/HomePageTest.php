@@ -638,6 +638,7 @@ class HomePageTest extends TestCase
             'order_number' => 'CS-SHIP-TRACK01',
             'customer_name' => 'مشتری ارسال',
             'mobile' => '09123456789',
+            'recipient_mobile' => '09123456789',
             'shipping_address' => 'تهران، خیابان نمونه',
             'subtotal' => 100000,
             'shipping_amount' => 0,
