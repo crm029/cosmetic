@@ -327,7 +327,7 @@ class AdminController extends Controller {
   $hasPrimaryCard=filled($settings->card_to_card_holder)&&preg_match('/^[0-9 -]{16,24}$/',(string)$settings->card_to_card_number);
   $hasSecondaryCard=filled($settings->card_to_card2_holder)&&preg_match('/^[0-9 -]{16,24}$/',(string)$settings->card_to_card2_number);
   if($request->boolean('card_to_card_enabled')&&!$hasPrimaryCard&&!$hasSecondaryCard) {
-   $errors['card_to_card']='برای فعال‌سازی کارت‌به‌کارت، نام صاحب حساب و شماره کارت معتبر را سوپرادمین ثبت کند.';
+   $errors['card_to_card']='برای فعال‌سازی کارت‌به‌کارت، حداقل یک نام صاحب کارت و شماره کارت معتبر را در تنظیمات فروشگاه ثبت کنید.';
   }
   if($request->boolean('bale_bot_enabled')&&(!filled($settings->bale_bot_token)||!filled($settings->bale_webhook_secret))) {
    $errors['bale_bot']='برای فعال‌سازی ربات بله، توکن و کلید وب‌هوک را ابتدا سوپرادمین ثبت کند.';
