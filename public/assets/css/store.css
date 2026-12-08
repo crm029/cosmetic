@@ -1200,3 +1200,78 @@ body.taha-cart-modal-open{overflow:hidden}
   body.admin-shell .admin-stats,body.admin-shell .admin-dashboard-stats{grid-template-columns:1fr 1fr}
   body.admin-shell .admin-form .admin-checks{grid-template-columns:1fr}
 }
+
+
+/* Focused mobile refinements: contact, cart, account access and admin workflows */
+@media (max-width: 620px) {
+  body.storefront .taha-header { flex-wrap:wrap; }
+  body.storefront .taha-actions {
+    order:3;
+    flex:1 0 100%;
+    width:100%;
+    margin:0;
+    justify-content:flex-end;
+    gap:9px;
+    min-width:0;
+  }
+  body.storefront .taha-account {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-height:38px;
+    padding:8px 13px;
+    border-radius:22px;
+    border:1px solid var(--taha-line);
+    font-size:12px;
+    white-space:nowrap;
+  }
+  body.storefront .taha-cart { display:inline-flex;align-items:center;gap:4px;min-height:38px;white-space:nowrap; }
+  body.storefront .taha-palettes { margin-inline-start:auto; }
+  body.storefront .contact-layout { padding-top:30px;padding-bottom:42px; }
+  body.storefront .contact-note,
+  body.storefront .contact-form { min-width:0;width:100%; }
+  body.storefront .contact-form { gap:13px; }
+  body.storefront .contact-form label { font-size:12px; }
+  body.storefront .contact-form input,
+  body.storefront .contact-form textarea { box-sizing:border-box;width:100%;max-width:100%;font:14px "Vazirmatn"; }
+  body.storefront .contact-form textarea { min-height:145px;resize:vertical; }
+  body.storefront .contact-form .button { width:100%;justify-content:center;min-height:47px; }
+  body.storefront .cart-line { grid-template-columns:76px minmax(0,1fr); }
+  body.storefront .cart-line>b { grid-column:2; }
+  body.storefront .cart-line-info form button { min-height:39px;padding:8px 12px; }
+  body.storefront .cart-summary { position:static;display:grid;grid-template-columns:1fr auto;align-items:center; }
+  body.storefront .cart-summary .button { grid-column:1/-1; }
+
+  body.admin-shell .admin-main-content .admin-wrap { overflow:hidden; }
+  body.admin-shell .admin-filter { width:100%; }
+  body.admin-shell .order-admin-head,
+  body.admin-shell .order-admin-row { min-width:760px; }
+  body.admin-shell .settings-form { grid-template-columns:minmax(0,1fr); }
+  body.admin-shell .settings-form h3,
+  body.admin-shell .settings-form .settings-hint,
+  body.admin-shell .settings-form .full-field,
+  body.admin-shell .settings-form button { grid-column:1/-1; }
+  body.admin-shell .delivery-admin-item { padding:13px;border-radius:12px; }
+  body.admin-shell .delivery-admin-fields { grid-template-columns:minmax(0,1fr);gap:11px; }
+  body.admin-shell .delivery-admin-fields>* { min-width:0;width:100%; }
+  body.admin-shell .delivery-admin-actions,
+  body.admin-shell .delivery-admin-secondary { display:flex;flex-wrap:wrap;gap:8px; }
+  body.admin-shell .delivery-admin-actions .button,
+  body.admin-shell .delivery-admin-secondary button { min-height:40px; }
+  body.admin-shell #pos-form .admin-table { overflow-x:auto; }
+  body.admin-shell #pos-form .admin-row { min-width:650px; }
+  body.admin-shell #pos-lines .admin-row { align-items:center; }
+  body.admin-shell #pos-lines select,
+  body.admin-shell #pos-lines input { min-height:42px;max-width:100%; }
+  body.admin-shell #staff-search { width:100%;max-width:none;min-height:44px; }
+  body.admin-shell #staff-results { overflow-x:auto; }
+}
+@media (max-width: 380px) {
+  body.storefront .taha-actions { gap:6px; }
+  body.storefront .taha-account { padding-inline:10px;font-size:11px; }
+  body.storefront .taha-cart { padding:8px 9px;font-size:9px; }
+  body.storefront .taha-palettes { gap:5px; }
+  body.storefront .taha-palettes button { width:12px;height:12px; }
+  body.storefront .cart-line { grid-template-columns:66px minmax(0,1fr);gap:9px; }
+  body.storefront .cart-thumb { height:74px; }
+}
