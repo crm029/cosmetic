@@ -15,9 +15,12 @@ return new class extends Migration {
         });
 
         Schema::table('integration_settings', function (Blueprint $table) {
-            $table->string('card_to_card2_holder', 160)->nullable()->after('card_to_card_iban');
-            $table->string('card_to_card2_number', 24)->nullable()->after('card_to_card2_holder');
-            $table->string('card_to_card2_iban', 26)->nullable()->after('card_to_card2_number');
+            $table->string('card_to_card_holder', 160)->nullable();
+            $table->string('card_to_card_number', 24)->nullable();
+            $table->string('card_to_card_iban', 26)->nullable();
+            $table->string('card_to_card2_holder', 160)->nullable();
+            $table->string('card_to_card2_number', 24)->nullable();
+            $table->string('card_to_card2_iban', 26)->nullable();
         });
     }
 
@@ -28,7 +31,7 @@ return new class extends Migration {
         });
 
         Schema::table('integration_settings', function (Blueprint $table) {
-            $table->dropColumn(['card_to_card2_holder', 'card_to_card2_number', 'card_to_card2_iban']);
+            $table->dropColumn(['card_to_card_holder', 'card_to_card_number', 'card_to_card_iban', 'card_to_card2_holder', 'card_to_card2_number', 'card_to_card2_iban']);
         });
     }
 };
