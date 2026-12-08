@@ -149,6 +149,11 @@ class CardTransferFlowTest extends TestCase
             ->assertSee('250,000');
 
         $this->assertDatabaseCount('orders', 0);
+
+        $this->get(route('checkout.index'))
+            ->assertOk()
+            ->assertSee('value="مشتری آزمایشی"', false)
+            ->assertSee('value="09123456789"', false);
     }
 
     public function test_card_transfer_order_is_created_only_after_receipt_upload_succeeds(): void
