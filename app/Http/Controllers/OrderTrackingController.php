@@ -11,7 +11,43 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 class OrderTrackingController extends Controller {
- public function index(): View { return view('orders.track',['order'=>null]); }
+ public function index(Request $request): View {
+  $mobile = $request->session()->get('tracking_verified_mobile');
+  $orders = $mobile ? Order::with('items')->where('mobile',$mobile)->latest()->get() : collect();
+  if (auth()->check() && !auth()->user()->isStaffAccount()) {
+   $orders = Order::with('items')->where('mobile',auth()->user()->mobile)->latest()->get();
+  }
+  return view('orders.track',['order'=>null,'orders'=>$orders,'verifiedMobile'=>$mobile]);
+ }
+ public function sendTrackingCode(Request $request, SmsService $sms): RedirectResponse {
+  $data=$request->validate(['mobile'=>['required','regex:/^09[0-9]{9}$/']]);
+  $mobile=$data['mobile'];
+  $last=PhoneVerification::where('mobile',$mobile)->latest()->first();
+  if($last&&$last->created_at->gt(now()->subSeconds(60))) return back()->withErrors(['mobile'=>'برای دریافت کد جدید کمی صبر کنید.'])->withInput();
+  $code=(string)random_int(100000,999999);
+  if(!$sms->sendMessageToMobile($mobile,'کد تأیید پیگیری سفارش: '.$code)) return back()->withErrors(['mobile'=>'ارسال کد تأیید ناموفق بود. لطفاً دوباره تلاش کنید.'])->withInput();
+  PhoneVerification::where('mobile',$mobile)->whereNull('consumed_at')->delete();
+  PhoneVerification::create(['mobile'=>$mobile,'code_hash'=>Hash::make($code),'expires_at'=>now()->addMinutes(5)]);
+  $request->session()->put('tracking_otp_mobile',$mobile);
+  $request->session()->forget('tracking_verified_mobile');
+  return back()->with('tracking_otp_sent','کد تأیید برای شماره شما ارسال شد.');
+ }
+ public function verifyTrackingCode(Request $request): RedirectResponse {
+  $data=$request->validate(['mobile'=>['required','regex:/^09[0-9]{9}$/'],'code'=>['required','digits:6']]);
+  if($request->session()->get('tracking_otp_mobile')!==$data['mobile']) return back()->withErrors(['code'=>'ابتدا برای همین شماره درخواست کد تأیید کنید.'])->withInput();
+  $result=DB::transaction(function()use($data){
+   $verification=PhoneVerification::where('mobile',$data['mobile'])->whereNull('consumed_at')->latest()->lockForUpdate()->first();
+   if(!$verification) return 'کد تأیید پیدا نشد؛ دوباره درخواست کد کنید.';
+   if($verification->expires_at->isPast()||$verification->attempts>=5) return 'کد تأیید منقضی شده یا تعداد تلاش‌ها بیش از حد مجاز است.';
+   if(!Hash::check($data['code'],$verification->code_hash)){ $verification->increment('attempts'); return 'کد تأیید نادرست است.'; }
+   $verification->update(['consumed_at'=>now()]);
+   return null;
+  });
+  if($result) return back()->withErrors(['code'=>$result])->withInput(['mobile'=>$data['mobile']]);
+  $request->session()->put('tracking_verified_mobile',$data['mobile']);
+  $request->session()->forget('tracking_otp_mobile');
+  return redirect()->route('orders.track')->with('success','شماره موبایل با موفقیت تأیید شد.');
+ }
  public function lookup(Request $request): View|RedirectResponse {
   $data=$request->validate(['order_number'=>['required','string','max:40'],'mobile'=>['required','regex:/^09[0-9]{9}$/']]);
   abort_unless($request->user() && !$request->user()->isStaffAccount() && hash_equals((string)$request->user()->mobile, $data['mobile']), 404);
