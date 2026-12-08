@@ -245,18 +245,7 @@
     </div>
     <div class="product-grid">
         @foreach($relatedProducts as $relatedProduct)
-            <a class="product-card" href="{{ route('products.show',$relatedProduct) }}">
-                <div class="product-image">
-                    @if($relatedProduct->image)
-                        <img src="{{ asset('storage/'.$relatedProduct->image) }}" alt="{{ $relatedProduct->name }}" loading="lazy">
-                    @else
-                        <div class="product-placeholder"><span></span></div>
-                    @endif
-                </div>
-                <div class="product-meta"><span>{{ $relatedProduct->category?->name ?? 'THE BEAUTY EDIT' }}</span></div>
-                <h3>{{ $relatedProduct->name }}</h3>
-                @include('components.product-price',['product'=>$relatedProduct])
-            </a>
+            @include('shop.partials.product-card', ['product' => $relatedProduct, 'cardClass' => 'product-card', 'categoryLabel' => $relatedProduct->category?->name ?? 'THE BEAUTY EDIT'])
         @endforeach
     </div>
 </section>
