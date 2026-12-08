@@ -225,7 +225,22 @@ class AdminController extends Controller {
  }
  public function settings(): View { return view('admin.settings', ['settings'=>StoreSetting::current(),'integrationSettings'=>IntegrationSetting::current(),'deliveryOptions'=>DeliveryOption::orderBy('sort_order')->orderBy('id')->get()]); }
  public function updateSettings(Request $request) {
-  $data=$request->validate(['store_name'=>['required','string','max:150'],'tagline'=>['nullable','string','max:255'],'free_shipping_threshold_toman'=>['required','integer','min:0','max:100000000'],'support_mobile'=>['nullable','regex:/^09[0-9]{9}$/'],'support_email'=>['nullable','email','max:190'],'address'=>['nullable','string','max:1500'],'ink_color'=>['required','regex:/^#[0-9A-Fa-f]{6}$/'],'accent_color'=>['required','regex:/^#[0-9A-Fa-f]{6}$/'],'logo'=>['nullable','image','mimes:jpg,jpeg,png,webp,avif','max:2048'],'remove_logo'=>['nullable','boolean'],'hero_image'=>['nullable','image','mimes:png','max:5120'],'remove_hero_image'=>['nullable','boolean']]);
+  $data=$request->validate(['store_name'=>['required','string','max:150'],'tagline'=>['nullable','string','max:255'],'free_shipping_threshold_toman'=>['required','integer','min:0','max:100000000'],'support_mobile'=>['nullable','regex:/^09[0-9]{9}$/'],'support_email'=>['nullable','email','max:190'],'address'=>['nullable','string','max:1500'],'ink_color'=>['required','regex:/^#[0-9A-Fa-f]{6}$/'],'accent_color'=>['required','regex:/^#[0-9A-Fa-f]{6}$/'],'logo'=>['nullable','image','mimes:jpg,jpeg,png,webp,avif','max:2048'],'remove_logo'=>['nullable','boolean'],'hero_image'=>['nullable','image','mimes:png','max:5120'],'remove_hero_image'=>['nullable','boolean'],
+   'card_to_card_holder'=>['nullable','string','max:160','required_with:card_to_card_number'],
+   'card_to_card_number'=>['nullable','regex:/^[0-9 -]{16,24}$/','required_with:card_to_card_holder'],
+   'card_to_card_iban'=>['nullable','regex:/^(IR)?[0-9]{24}$/'],
+   'card_to_card2_holder'=>['nullable','string','max:160','required_with:card_to_card2_number'],
+   'card_to_card2_number'=>['nullable','regex:/^[0-9 -]{16,24}$/','required_with:card_to_card2_holder'],
+   'card_to_card2_iban'=>['nullable','regex:/^(IR)?[0-9]{24}$/']]);
+  $cardFields=['card_to_card_holder','card_to_card_number','card_to_card_iban','card_to_card2_holder','card_to_card2_number','card_to_card2_iban'];
+  $integrationSettings=IntegrationSetting::current();
+  foreach($cardFields as $field){
+   if(array_key_exists($field,$data)){
+    $integrationSettings->{$field}=filled($data[$field]??null)?$data[$field]:null;
+    unset($data[$field]);
+   }
+  }
+  $integrationSettings->save();
   $settings=StoreSetting::current();$oldLogo=$settings->logo_path;$newLogo=null;$oldHero=$settings->hero_image_path;$newHero=null;
   $removeLogo=$request->boolean('remove_logo')&&!$request->hasFile('logo');
   $removeHero=$request->boolean('remove_hero_image')&&!$request->hasFile('hero_image');
@@ -309,7 +324,9 @@ class AdminController extends Controller {
   if($request->boolean('zarinpal_enabled')&&!$settings->zarinpalReady()) {
    $errors['zarinpal']='برای فعال‌سازی زرین‌پال، مرچنت‌آیدی معتبر را ابتدا سوپرادمین ثبت کند.';
   }
-  if($request->boolean('card_to_card_enabled')&&(!filled($settings->card_to_card_holder)||!preg_match('/^[0-9 -]{16,24}$/',(string)$settings->card_to_card_number))) {
+  $hasPrimaryCard=filled($settings->card_to_card_holder)&&preg_match('/^[0-9 -]{16,24}$/',(string)$settings->card_to_card_number);
+  $hasSecondaryCard=filled($settings->card_to_card2_holder)&&preg_match('/^[0-9 -]{16,24}$/',(string)$settings->card_to_card2_number);
+  if($request->boolean('card_to_card_enabled')&&!$hasPrimaryCard&&!$hasSecondaryCard) {
    $errors['card_to_card']='برای فعال‌سازی کارت‌به‌کارت، نام صاحب حساب و شماره کارت معتبر را سوپرادمین ثبت کند.';
   }
   if($request->boolean('bale_bot_enabled')&&(!filled($settings->bale_bot_token)||!filled($settings->bale_webhook_secret))) {
