@@ -1,6 +1,7 @@
 @php
     $cardClass = $cardClass ?? 'product-card';
     $categoryLabel = $categoryLabel ?? ($product->category?->name ?? 'THE BEAUTY EDIT');
+    $secondaryLabel = $secondaryLabel ?? ($product->brand && $product->brand !== $categoryLabel ? $product->brand : null);
     $showDescription = $showDescription ?? false;
     $showFeaturedTag = $showFeaturedTag ?? false;
     $activeVariants = $product->variants->where('is_active', true)->values();
