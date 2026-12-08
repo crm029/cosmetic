@@ -181,6 +181,7 @@ class HomePageTest extends TestCase
         $response = $this->withSession(['cart' => [$product->id => 2]])->post('/checkout', [
             'customer_name' => 'مشتری آزمایشی',
             'mobile' => '09123456789',
+            'recipient_is_customer' => 1,
             'delivery_option_id' => $pickup->id,
         ])->assertOk()->assertViewIs('payment.result');
 
@@ -976,6 +977,7 @@ class HomePageTest extends TestCase
         $response = $this->withSession(['cart' => [$product->id => 1]])->post('/checkout', [
             'customer_name' => 'مشتری درگاه',
             'mobile' => '09123456789',
+            'recipient_is_customer' => 1,
             'delivery_option_id' => $shipping->id,
             'shipping_address' => 'تهران، خیابان نمونه، پلاک ۱',
         ])->assertOk()->assertViewIs('payment.result');
