@@ -21,8 +21,10 @@ class OrderDeliveryNotificationTest extends TestCase
 
         $order = Order::create([
             'order_number' => 'CS-DELIVERY-SMS-001',
-            'customer_name' => 'مشتری پیامکی',
+            'customer_name' => 'خریدار پیامکی',
             'mobile' => '09123456780',
+            'recipient_name' => 'گیرنده پیامکی',
+            'recipient_mobile' => '09123456783',
             'shipping_address' => 'تهران، نشانی آزمایشی معتبر',
             'subtotal' => 100000,
             'shipping_amount' => 0,
@@ -36,6 +38,10 @@ class OrderDeliveryNotificationTest extends TestCase
         $this->assertTrue($service->sendDeliveryUpdateOnce($order));
         $this->assertFalse($service->sendDeliveryUpdateOnce($order->fresh()));
         Http::assertSentCount(1);
+        Http::assertSent(function ($request) {
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+            return ($query['TO'] ?? null) === '09123456783';
+        });
         $this->assertNotNull($order->fresh()->delivery_sms_sent_at);
         $this->assertNull($order->fresh()->delivery_sms_claimed_at);
     }
@@ -82,6 +88,28 @@ class OrderDeliveryNotificationTest extends TestCase
             ->post(route('admin.orders.sms.retry', [$order, 'delivery']))
             ->assertSessionHas('success');
         Http::assertSentCount(2);
+    }
+
+    public function test_status_sms_is_not_sent_to_buyer_when_recipient_mobile_is_missing(): void
+    {
+        IntegrationSetting::current()->update(['sms_enabled'=>true,'sms_endpoint'=>'https://www.0098vip.com/sendsmslink.aspx','sms_username'=>'test-user','sms_password'=>'test-password','sms_sender'=>'1000','sms_domain'=>'0098']);
+        Http::fake(['www.0098vip.com/*' => Http::response('0', 200)]);
+
+        $order = Order::create([
+            'order_number' => 'CS-RECIPIENT-SMS-ONLY',
+            'customer_name' => 'خریدار بدون گیرنده',
+            'mobile' => '09123456780',
+            'shipping_address' => 'تهران، نشانی آزمایشی معتبر',
+            'subtotal' => 100000,
+            'shipping_amount' => 0,
+            'total' => 100000,
+            'status' => 'delivered',
+            'payment_status' => 'paid',
+        ]);
+
+        $this->assertFalse(app(SmsService::class)->sendDeliveryUpdateOnce($order));
+        Http::assertNothingSent();
+        $this->assertNull($order->fresh()->delivery_sms_sent_at);
     }
 
     public function test_admin_cannot_retry_a_shipment_sms_before_order_is_shipped(): void
