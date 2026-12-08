@@ -768,7 +768,7 @@ html[data-theme="pomegranate"] body.storefront .taha-cart span{
 .order-receipt-page .brand{font-size:17px;font-weight:800;letter-spacing:2px;color:#76583e;text-decoration:none}
 .order-receipt-page .brand span{color:#bd965f}
 .order-receipt-page .print{border:0;background:#594333;color:#fff;padding:11px 20px;border-radius:5px;cursor:pointer;font:inherit;font-size:12px}
-.order-receipt-page .hero{background:#fffdf9;border:1px solid #e8dfd3;border-radius:12px;padding:24px 28px;display:flex;justify-content:space-between;align-items:center;gap:20px;box-shadow:0 8px 30px #493e3210}
+.order-receipt-page .hero{min-height:0;height:auto;background:#fffdf9;border:1px solid #e8dfd3;border-radius:12px;padding:24px 28px;display:flex;justify-content:space-between;align-items:center;gap:20px;box-shadow:0 8px 30px #493e3210}
 .order-receipt-page .eyebrow{color:#b18b5c;font-size:10px;letter-spacing:3px}
 .order-receipt-page .hero h1{font-size:23px;margin:7px 0;color:#40352d}
 .order-receipt-page .hero p{font-size:11px;color:#82776c;margin:4px 0;line-height:1.9}
