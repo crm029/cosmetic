@@ -1306,3 +1306,248 @@ body.taha-cart-modal-open{overflow:hidden}
  body.admin-shell .admin-wrap:has(#pos-form) .pos-recent-sales .admin-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-width:0;width:100%;gap:8px;padding:12px 0;overflow-wrap:anywhere}
  body.admin-shell .admin-wrap:has(#pos-form) .pos-recent-sales .admin-row>*{min-width:0;overflow-wrap:anywhere}
 }
+
+
+/* Premium unified filters + contact page layout correction */
+body.storefront main:has(> .contact-page) {
+  display:block;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  margin:0;
+  padding:0;
+  overflow-x:clip;
+}
+body.storefront .contact-page {
+  display:block;
+  position:relative;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  margin:0 auto;
+  padding:0;
+  box-sizing:border-box;
+  overflow-x:clip;
+  isolation:isolate;
+}
+body.storefront .contact-page .page-intro,
+body.storefront .contact-page .contact-layout {
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  margin-inline:auto;
+  box-sizing:border-box;
+}
+body.storefront .contact-page .contact-layout {
+  display:grid;
+  grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);
+  gap:clamp(20px,5vw,72px);
+  align-items:start;
+}
+body.storefront .contact-page .contact-layout > *,
+body.storefront .contact-page .contact-note,
+body.storefront .contact-page .contact-form,
+body.storefront .contact-page .contact-form label {
+  min-width:0;
+  max-width:100%;
+  box-sizing:border-box;
+}
+body.storefront .contact-page .contact-form input,
+body.storefront .contact-page .contact-form textarea {
+  display:block;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+}
+body.storefront .contact-page .contact-note h2,
+body.storefront .contact-page .contact-note p {
+  overflow-wrap:anywhere;
+}
+@media(max-width:760px) {
+  body.storefront .contact-page .page-intro {
+    padding:48px 16px 28px;
+  }
+  body.storefront .contact-page .page-intro h1 {
+    font-size:clamp(29px,8vw,38px);
+    overflow-wrap:anywhere;
+  }
+  body.storefront .contact-page .contact-layout {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    gap:22px;
+    padding:28px 16px 42px;
+  }
+  body.storefront .contact-page .contact-note,
+  body.storefront .contact-page .contact-form {
+    width:100%;
+    min-width:0;
+    max-width:100%;
+  }
+  body.storefront .contact-page .contact-form {
+    padding:clamp(15px,4vw,22px);
+  }
+}
+
+/* Shared champagne filter treatment across admin list pages */
+body.admin-shell .admin-filter,
+body.admin-shell .message-filter-form {
+  display:flex;
+  align-items:end;
+  flex-wrap:wrap;
+  gap:12px;
+  width:100%;
+  min-width:0;
+  margin:0 0 22px;
+  padding:18px;
+  border:1px solid rgba(126,96,59,.15);
+  border-radius:17px;
+  background:linear-gradient(135deg,#fffdfa 0%,#f2e9dd 100%);
+  box-shadow:0 12px 30px rgba(67,49,31,.07),inset 0 1px 0 rgba(255,255,255,.9);
+  box-sizing:border-box;
+}
+body.admin-shell .admin-filter input,
+body.admin-shell .admin-filter select,
+body.admin-shell .message-filter-form input,
+body.admin-shell .message-filter-form select,
+body.admin-shell #staff-search {
+  min-width:0;
+  min-height:46px;
+  flex:1 1 175px;
+  width:auto;
+  padding:11px 14px;
+  border:1px solid #ded1c1;
+  border-radius:11px;
+  outline:none;
+  background:rgba(255,255,255,.9);
+  color:#40352b;
+  font:12px "Vazirmatn",sans-serif;
+  box-shadow:0 2px 6px rgba(61,45,29,.035);
+  transition:border-color .2s,box-shadow .2s,background .2s;
+}
+body.admin-shell .admin-filter input:focus,
+body.admin-shell .admin-filter select:focus,
+body.admin-shell .message-filter-form input:focus,
+body.admin-shell .message-filter-form select:focus,
+body.admin-shell #staff-search:focus {
+  border-color:#b58a54;
+  background:#fff;
+  box-shadow:0 0 0 3px rgba(181,138,84,.14),0 5px 15px rgba(61,45,29,.05);
+}
+body.admin-shell .admin-filter input::placeholder,
+body.admin-shell .message-filter-form input::placeholder,
+body.admin-shell #staff-search::placeholder {
+  color:#998b7b;
+  opacity:1;
+}
+body.admin-shell .admin-filter .button,
+body.admin-shell .message-filter-form .button {
+  min-height:46px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  margin:0;
+  padding:10px 22px;
+  border:1px solid #a77c49;
+  border-radius:11px;
+  background:linear-gradient(135deg,#59432f,#30261d);
+  color:#fffaf2;
+  box-shadow:0 7px 16px rgba(55,40,25,.15);
+  font-size:12px;
+  white-space:nowrap;
+  transition:transform .2s,box-shadow .2s;
+}
+body.admin-shell .admin-filter .button:hover,
+body.admin-shell .message-filter-form .button:hover {
+  transform:translateY(-1px);
+  box-shadow:0 10px 20px rgba(55,40,25,.2);
+}
+body.admin-shell .admin-filter .text-link,
+body.admin-shell .message-filter-form .text-link {
+  min-height:44px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:8px 13px;
+  border:1px solid #ddcdb9;
+  border-radius:10px;
+  background:#fffaf4;
+  color:#80613f;
+  font-size:11px;
+  white-space:nowrap;
+}
+body.admin-shell .message-filter-form label {
+  display:grid;
+  flex:1 1 190px;
+  min-width:0;
+  gap:7px;
+  color:#776858;
+  font-size:11px;
+}
+body.admin-shell #staff-search {
+  display:block;
+  width:100%;
+  max-width:560px;
+  margin:0 0 9px;
+}
+body.admin-shell #staff-search-status {
+  display:block;
+  color:#8b7b69;
+  font-size:10px;
+  padding:2px 3px 8px;
+}
+@media(max-width:700px) {
+  body.admin-shell .admin-filter {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    align-items:stretch;
+    gap:9px;
+    padding:13px;
+  }
+  body.admin-shell .admin-filter input[name="q"] {
+    grid-column:1/-1;
+  }
+  body.admin-shell .admin-filter input,
+  body.admin-shell .admin-filter select {
+    width:100%;
+    min-width:0;
+    flex:initial;
+  }
+  body.admin-shell .admin-filter .button,
+  body.admin-shell .admin-filter .text-link {
+    width:100%;
+    min-width:0;
+    padding-inline:8px;
+  }
+  body.admin-shell .message-filter-form {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:10px;
+    padding:13px;
+  }
+  body.admin-shell .message-filter-form label:first-child {
+    grid-column:1/-1;
+  }
+  body.admin-shell .message-filter-form label {
+    min-width:0;
+    width:100%;
+  }
+  body.admin-shell .message-filter-form input,
+  body.admin-shell .message-filter-form select {
+    width:100%;
+    min-width:0;
+  }
+  body.admin-shell .message-filter-form .button,
+  body.admin-shell .message-filter-form .text-link {
+    width:100%;
+    min-width:0;
+    padding-inline:7px;
+    white-space:normal;
+    text-align:center;
+  }
+  body.admin-shell #staff-search {
+    max-width:none;
+    min-height:47px;
+    border-radius:12px;
+  }
+}
