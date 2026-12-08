@@ -46,17 +46,7 @@
  <div class="taha-section-head"><div><span class="taha-kicker">THE CURRENT EDIT</span><h2>انتخاب‌های تازه</h2></div><a class="taha-text-link" href="{{ route('shop') }}">مشاهده همه محصولات ←</a></div>
  <div class="taha-product-grid">
  @forelse($products as $product)
- <a class="taha-product-card" href="{{ route('products.show',$product) }}">
-  <div class="taha-product-image">
-   @if($product->image)<img src="{{ asset('storage/'.$product->image) }}" alt="{{ $product->name }}" loading="lazy">@else<div class="taha-product-placeholder"><span></span></div>@endif
-   @if($product->is_featured)<b class="taha-product-tag">منتخب طاها</b>@endif
-   @if($product->stock < 1)<b class="taha-stock-tag">ناموجود</b>@endif
-  </div>
-  <div class="taha-product-meta"><span>{{ $product->category?->name ?? 'مجموعه زیبایی' }}</span><span>مشاهده محصول ↗</span></div>
-  <h3>{{ $product->name }}</h3>
-  @if($product->short_description)<p>{{ \Illuminate\Support\Str::limit($product->short_description,78) }}</p>@endif
-  @include('components.product-price',['product'=>$product])
- </a>
+  @include('shop.partials.product-card', ['product' => $product, 'cardClass' => 'taha-product-card', 'categoryLabel' => $product->category?->name ?? 'مجموعه زیبایی', 'showDescription' => true, 'showFeaturedTag' => true])
  @empty<div class="taha-empty">محصولات فروشگاه پس از ثبت توسط مدیر، در این بخش نمایش داده می‌شوند.</div>@endforelse
  </div>
 </section>
