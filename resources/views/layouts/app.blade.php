@@ -88,7 +88,7 @@
         <section class="taha-cart-modal-panel" role="dialog" aria-modal="true" aria-labelledby="taha-cart-modal-title" aria-describedby="taha-cart-modal-description">
             <button class="taha-cart-modal-close" type="button" data-cart-close aria-label="بستن پنجره">×</button>
             <span class="taha-cart-modal-kicker">TAHA COSMETIC · YOUR SELECTION</span>
-            <h2 id="taha-cart-modal-title">افزودن به سبد خرید</h2>
+            <h2 id="taha-cart-modal-title">انتخاب تعداد محصول</h2>
             <p id="taha-cart-modal-description" class="taha-cart-modal-product"></p>
             <div class="taha-cart-modal-field" id="taha-cart-variant-field" hidden>
                 <label for="taha-cart-variant">انتخاب نوع یا حجم محصول</label>
