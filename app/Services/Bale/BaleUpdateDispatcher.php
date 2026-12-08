@@ -10,6 +10,16 @@ use Illuminate\Support\Facades\Log;
 
 class BaleUpdateDispatcher
 {
+    public function __construct(
+        private readonly BaleMenuService $menu,
+        private readonly BaleOrderService $orders,
+        private readonly BaleReceiptService $receipts,
+        private readonly BaleInventoryService $inventory,
+        private readonly BaleReportService $reports,
+        private readonly BaleProductService $products,
+    ) {
+    }
+
     public function dispatch(Request $request, array $update, BaleBotService $bot): void
     {
         $message = $update['message'] ?? null;
@@ -39,19 +49,19 @@ class BaleUpdateDispatcher
             if ($callback) $bot->answerCallback((string) data_get($callback, 'id'));
 
             if ($text === '/start' || $action === 'menu') {
-                app(BaleMenuService::class)->send($bot, $user, $chatId);
+                $this->menu->send($bot, $user, $chatId);
             } elseif ($action === 'orders.pending') {
-                app(BaleOrderService::class)->pending($bot, $user, $chatId);
+                $this->orders->pending($bot, $user, $chatId);
             } elseif ($action === 'receipts.pending') {
-                app(BaleReceiptService::class)->pending($bot, $user, $chatId);
+                $this->receipts->pending($bot, $user, $chatId);
             } elseif ($action === 'inventory.low') {
-                app(BaleInventoryService::class)->lowStock($bot, $user, $chatId);
+                $this->inventory->lowStock($bot, $user, $chatId);
             } elseif ($action === 'reports.today') {
-                app(BaleReportService::class)->today($bot, $user, $chatId);
+                $this->reports->today($bot, $user, $chatId);
             } elseif ($action === 'products.search') {
-                app(BaleProductService::class)->prompt($bot, $user, $chatId);
+                $this->products->prompt($bot, $user, $chatId);
             } elseif ($text !== '' && !str_starts_with($text, '/')) {
-                app(BaleProductService::class)->search($bot, $user, $chatId, $text);
+                $this->products->search($bot, $user, $chatId, $text);
             } else {
                 app(BaleMenuService::class)->send($bot, $user, $chatId);
             }
