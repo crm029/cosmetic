@@ -64,14 +64,18 @@ class CheckoutController extends Controller {
   if(empty($validCart))return redirect()->route('cart.index')->withErrors(['cart'=>'سبد خرید خالی است یا محصولات آن دیگر در دسترس نیستند.']);
   $settings=StoreSetting::current();
   $deliveryOptions=DeliveryOption::where('is_active',true)->orderBy('sort_order')->orderBy('id')->get();
+  $shippingOptions=$deliveryOptions->where('type','shipping')->values();
+  $pickupBranches=$deliveryOptions->where('type','pickup')->values();
   if($deliveryOptions->isEmpty())return redirect()->route('cart.index')->withErrors(['checkout'=>'در حال حاضر روش دریافت فعالی برای سفارش‌ها تعریف نشده است.']);
   $requestedOptionId=$request->query('delivery_option_id',$request->session()->getOldInput('delivery_option_id',$request->session()->get('checkout_delivery_option_id')));
-  $selectedDeliveryOption=$deliveryOptions->firstWhere('id',(int)$requestedOptionId) ?? $deliveryOptions->first();
+  $selectedDeliveryOption=$deliveryOptions->firstWhere('id',(int)$requestedOptionId)
+   ?? $shippingOptions->first()
+   ?? $pickupBranches->first();
   $shipping=($selectedDeliveryOption->type==='shipping'&&$settings->free_shipping_threshold_toman>0&&$subtotal>=$settings->free_shipping_threshold_toman)?0:(int)$selectedDeliveryOption->price_toman;
   $coupon=\App\Models\Coupon::where('code',$request->session()->get('coupon_code'))->first();
   $discount=$coupon&&$coupon->isAvailable()?$coupon->discountFor($subtotal):0;$total=max(0,$subtotal+$shipping-$discount);
   $integrationSettings=IntegrationSetting::current();
-  return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','settings','deliveryOptions','selectedDeliveryOption','integrationSettings'));
+  return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','settings','deliveryOptions','shippingOptions','pickupBranches','selectedDeliveryOption','integrationSettings'));
  }
  public function store(Request $request,ZarinpalService $gateway,StockReservationService $reservations): Response {
   $data=$request->validate([
