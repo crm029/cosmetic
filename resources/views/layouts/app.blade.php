@@ -81,4 +81,37 @@
 (()=>{const root=document.documentElement;const themes={champagne:{bg:'#29251f',surface:'#383027',surface2:'#453a30',text:'#f7f2e9',muted:'#c5b7a4',accent:'#b99a70',accent2:'#e8d7bd',line:'#ffffff22',glow:'#b99a7030'},burgundy:{bg:'#171216',surface:'#301a25',surface2:'#452532',text:'#f3e7e8',muted:'#c9aeb7',accent:'#a94b65',accent2:'#e8d7d2',line:'#ffffff22',glow:'#8e344a45'},botanical:{bg:'#20271f',surface:'#303a30',surface2:'#414b3d',text:'#f2efe6',muted:'#c4c8b8',accent:'#89977a',accent2:'#d9d6c5',line:'#ffffff22',glow:'#89977a40'},pearl:{bg:'#171620',surface:'#302e3c',surface2:'#403d4c',text:'#f1eff8',muted:'#c5c2d2',accent:'#b9b2d1',accent2:'#e9e6f2',line:'#ffffff25',glow:'#b9b2d140'},'soft-neutral':{bg:'#E8DFD3',surface:'#F0E9E1',surface2:'#DCD0C2',text:'#40372F',muted:'#75685D',accent:'#A77F55',accent2:'#76583E',line:'#40372F30',glow:'#A77F5528'},'blush-lilac':{bg:'#E5D9E0',surface:'#EEE5EB',surface2:'#D8C8D2',text:'#40353F',muted:'#756775',accent:'#AD8298',accent2:'#805E75',line:'#40353F30',glow:'#AD829830'},'pomegranate':{bg:'#F4EDE5',surface:'#FFFAF5',surface2:'#E9DED2',text:'#40332D',muted:'#796B61',accent:'#7B263D',accent2:'#C9A45C',line:'#40332D2A',glow:'#7B263D24'}};const buttons=[...document.querySelectorAll('.taha-palettes button')];function setTheme(name){const theme=themes[name];if(!theme)return;root.dataset.theme=name;Object.entries(theme).forEach(([key,value])=>{root.style.setProperty('--taha-'+key,value,'important');document.body.style.setProperty('--taha-'+key,value,'important')});const themeColor=document.querySelector('meta[name="theme-color"]');if(themeColor)themeColor.setAttribute('content',theme.bg);buttons.forEach(button=>{const active=button.dataset.theme===name;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));});try{localStorage.setItem('taha-theme',name)}catch(e){}}let saved='champagne';try{saved=localStorage.getItem('taha-theme')||'champagne'}catch(e){}if(!Object.prototype.hasOwnProperty.call(themes,saved))saved='champagne';setTheme(saved);const palette=document.querySelector('.taha-palettes');if(palette){palette.addEventListener('click',event=>{const button=event.target.closest('button[data-theme]');if(!button||!palette.contains(button))return;event.preventDefault();setTheme(button.dataset.theme)});palette.querySelectorAll('button[data-theme]').forEach(button=>{button.setAttribute('aria-pressed',String(button.dataset.theme===root.dataset.theme));});}const shippingMethod=document.querySelector('#shipping-method');if(shippingMethod){shippingMethod.addEventListener('change',()=>{const url=new URL(window.location.href);url.searchParams.set('shipping_method',shippingMethod.value==='pickup'?'pickup':'post');window.location.assign(url.toString())})}document.querySelectorAll('.taha-marquee-track').forEach(track=>{if(track.scrollWidth<track.parentElement.clientWidth*2)track.setAttribute('aria-hidden','true')});if(window.gsap&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){const heroCopy=document.querySelector('.taha-hero-copy');const scene=document.querySelector('.taha-hero-art');if(heroCopy&&heroCopy.children.length)window.gsap.from([...heroCopy.children],{y:24,opacity:0,duration:.8,stagger:.1,ease:'power2.out'});if(scene)window.gsap.from(scene,{opacity:0,scale:.94,duration:1.1,ease:'power2.out',delay:.15})}})();
 </script>
 @endif
+
+@if(!request()->is('admin*'))
+<div class="taha-cart-modal" id="taha-cart-modal" hidden>
+    <div class="taha-cart-modal-backdrop" data-cart-close>
+        <section class="taha-cart-modal-panel" role="dialog" aria-modal="true" aria-labelledby="taha-cart-modal-title" aria-describedby="taha-cart-modal-description">
+            <button class="taha-cart-modal-close" type="button" data-cart-close aria-label="بستن پنجره">×</button>
+            <span class="taha-cart-modal-kicker">TAHA COSMETIC · YOUR SELECTION</span>
+            <h2 id="taha-cart-modal-title">افزودن به سبد خرید</h2>
+            <p id="taha-cart-modal-description" class="taha-cart-modal-product"></p>
+            <div class="taha-cart-modal-field" id="taha-cart-variant-field" hidden>
+                <label for="taha-cart-variant">انتخاب نوع یا حجم محصول</label>
+                <select id="taha-cart-variant">
+                    <option value="">ابتدا تنوع محصول را انتخاب کن</option>
+                </select>
+            </div>
+            <div class="taha-cart-modal-field">
+                <label for="taha-cart-quantity">تعداد موردنظر</label>
+                <div class="taha-cart-quantity-control">
+                    <button type="button" data-cart-quantity="-1" aria-label="کاهش تعداد">−</button>
+                    <input id="taha-cart-quantity" type="number" min="1" max="20" value="1" inputmode="numeric">
+                    <button type="button" data-cart-quantity="1" aria-label="افزایش تعداد">+</button>
+                </div>
+                <small id="taha-cart-stock-note"></small>
+            </div>
+            <p class="taha-cart-modal-feedback" id="taha-cart-modal-feedback" role="status" aria-live="polite" hidden></p>
+            <div class="taha-cart-modal-actions">
+                <button class="taha-cart-modal-confirm" type="button" id="taha-cart-confirm">تأیید و افزودن به سبد</button>
+                <button class="taha-cart-modal-cancel" type="button" data-cart-close>انصراف</button>
+            </div>
+        </section>
+    </div>
+</div>
+@endif
 </body></html>
