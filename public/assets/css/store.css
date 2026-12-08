@@ -941,3 +941,6 @@ body.taha-cart-modal-open{overflow:hidden}
 }
 
 .taha-product-card:hover .taha-product-image .product-card-image-link>img{transform:scale(1.05)}
+
+/* Receipt: keep the first timeline panel at its natural content height */
+@media(min-width:701px){.order-receipt-page .grid>.panel:first-child{align-self:start}}
