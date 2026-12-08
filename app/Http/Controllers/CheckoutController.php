@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use App\Models\Order;
+use App\Models\AdminAuditLog;
 use App\Models\DeliveryOption;
 use App\Models\IntegrationSetting;
 use App\Models\OrderStatusHistory;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 use RuntimeException;
@@ -214,7 +216,7 @@ class CheckoutController extends Controller {
 
   $couponCode=$request->session()->get('coupon_code');
   try {
-   $order=DB::transaction(function()use($cart,$data,$reservations,$couponCode,$deliveryOption,$receiptPath,$destination){
+   $order=DB::transaction(function()use($request,$cart,$data,$reservations,$couponCode,$deliveryOption,$receiptPath,$destination){
     $parsed=[];$productIds=[];
     foreach($cart as $key=>$qty){
      [$pid,$vid]=$this->parseCartKey($key);
