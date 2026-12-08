@@ -19,10 +19,39 @@ class PosController extends Controller
     public function index(): View
     {
         return view('admin.pos.index', [
-            'products' => Product::where('is_active', true)->with(['variants' => fn ($query) => $query->where('is_active', true)])
-                ->orderBy('name')->get(),
             'sales' => PosSale::with('seller')->latest()->limit(20)->get(),
         ]);
+    }
+
+    public function searchProducts(Request $request)
+    {
+        $data = $request->validate(['q' => ['required', 'string', 'min:1', 'max:100']]);
+        $term = trim($data['q']);
+
+        $products = Product::query()
+            ->where('is_active', true)
+            ->where(function ($query) use ($term) {
+                $query->where('name', 'like', '%'.$term.'%')
+                    ->orWhere('sku', 'like', '%'.$term.'%');
+            })
+            ->with(['variants' => fn ($query) => $query->where('is_active', true)])
+            ->orderBy('name')
+            ->limit(25)
+            ->get();
+
+        return response()->json($products->map(fn ($product) => [
+            'id' => $product->id,
+            'name' => $product->name,
+            'sku' => $product->sku,
+            'price' => $product->price,
+            'variants' => $product->variants->map(fn ($variant) => [
+                'id' => $variant->id,
+                'name' => $variant->name,
+                'sku' => $variant->sku,
+                'price' => $variant->price,
+                'stock' => $variant->stock,
+            ])->values(),
+        ])->values());
     }
 
     public function store(Request $request)
