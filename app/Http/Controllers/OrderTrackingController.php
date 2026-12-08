@@ -1,6 +1,9 @@
 <?php
 namespace App\Http\Controllers;
 use App\Models\Order;
+use App\Models\PhoneVerification;
+use App\Services\SmsService;
+use Illuminate\Support\Facades\Hash;
 use App\Models\IntegrationSetting;
 use App\Services\ZarinpalService;
 use App\Services\StockReservationService;
@@ -48,6 +51,7 @@ class OrderTrackingController extends Controller {
   $request->session()->forget('tracking_otp_mobile');
   return redirect()->route('orders.track')->with('success','شماره موبایل با موفقیت تأیید شد.');
  }
+ public function logoutTracking(Request $request): RedirectResponse { $request->session()->forget(['tracking_verified_mobile','tracking_otp_mobile']); return redirect()->route('orders.track'); }
  public function lookup(Request $request): View|RedirectResponse {
   $data=$request->validate(['order_number'=>['required','string','max:40'],'mobile'=>['required','regex:/^09[0-9]{9}$/']]);
   abort_unless($request->user() && !$request->user()->isStaffAccount() && hash_equals((string)$request->user()->mobile, $data['mobile']), 404);
