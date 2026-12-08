@@ -20,7 +20,7 @@
    <button class="button button-dark" type="submit">ثبت فروش و کسر موجودی</button>
   </form>
  </div>
- <div class="admin-panel">
+ <div class="admin-panel pos-recent-sales">
   <h2>۲۰ فروش حضوری اخیر</h2>
   <div class="admin-table">
    <div class="admin-row"><strong>شماره رسید</strong><strong>فروشنده</strong><strong>پرداخت</strong><strong>مبلغ</strong><strong>تاریخ</strong></div>
