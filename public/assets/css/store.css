@@ -1875,3 +1875,65 @@ body.admin-shell .settings-main-form .settings-tab-panel .settings-hero-preview 
   }
   body.admin-shell .settings-main-form .settings-tab-panel>* {grid-column:1/-1}
 }
+
+
+/* Desktop alignment fix for the complex settings tabs */
+@media(min-width:851px) {
+  body.admin-shell .settings-workspace {
+    grid-template-columns:230px minmax(0,1fr);
+    width:100%;
+  }
+  body.admin-shell .settings-tab-content,
+  body.admin-shell .settings-tab-panel {
+    width:100%;
+    min-width:0;
+    max-width:100%;
+  }
+  body.admin-shell #settings-panel-delivery>.delivery-admin-panel,
+  body.admin-shell #settings-panel-services>.integration-settings-panel,
+  body.admin-shell #settings-panel-credentials>.integration-settings-panel {
+    display:block;
+    width:100%;
+    min-width:0;
+    max-width:100%;
+    margin:0;
+    padding:26px;
+    overflow:hidden;
+    box-sizing:border-box;
+  }
+  body.admin-shell #settings-panel-delivery .delivery-admin-fields {
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    min-width:0;
+  }
+  body.admin-shell #settings-panel-delivery .delivery-admin-fields>*,
+  body.admin-shell #settings-panel-delivery .delivery-admin-item,
+  body.admin-shell #settings-panel-delivery .delivery-admin-create {
+    min-width:0;
+    max-width:100%;
+    box-sizing:border-box;
+  }
+  body.admin-shell #settings-panel-delivery .delivery-admin-create,
+  body.admin-shell #settings-panel-services .integration-settings-panel>.admin-form,
+  body.admin-shell #settings-panel-credentials .integration-settings-panel>.admin-form {
+    width:100%;
+    max-width:none;
+    min-width:0;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    box-sizing:border-box;
+  }
+  body.admin-shell #settings-panel-services .integration-settings-panel>.admin-form>*,
+  body.admin-shell #settings-panel-credentials .integration-settings-panel>.admin-form>* {
+    min-width:0;
+  }
+  body.admin-shell #settings-panel-services .integration-settings-panel>.admin-form .full-field,
+  body.admin-shell #settings-panel-credentials .integration-settings-panel>.admin-form .full-field,
+  body.admin-shell #settings-panel-credentials .integration-settings-panel>.admin-form h3,
+  body.admin-shell #settings-panel-services .integration-settings-panel>.admin-form h3,
+  body.admin-shell #settings-panel-services .integration-settings-panel>.admin-form button,
+  body.admin-shell #settings-panel-credentials .integration-settings-panel>.admin-form button {
+    grid-column:1/-1;
+  }
+  body.admin-shell #settings-panel-credentials .integration-settings-panel>.admin-form+ .admin-form {
+    margin-top:20px;
+  }
+}
