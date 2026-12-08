@@ -72,20 +72,20 @@
     $timeline = [
         [
             'title' => 'ثبت سفارش',
-            'description' => 'سفارش شما با موفقیت در طاها کازمتیک ثبت شد.',
+            'description' => 'سفارش شما با موفقیت ثبت شد.',
             'done' => true,
             'date' => $order->created_at,
         ],
         [
             'title' => 'تأیید پرداخت',
-            'description' => $paid ? 'پرداخت توسط درگاه تأیید شده است.' : ($order->status === 'cancelled' ? 'این سفارش بدون پرداخت لغو شده است.' : 'پس از تکمیل پرداخت، این مرحله ثبت می‌شود.'),
+            'description' => $paid ? 'پرداخت شما با موفقیت تأیید شد.' : ($order->status === 'cancelled' ? 'سفارش بدون پرداخت لغو شد.' : 'پس از پرداخت ثبت می‌شود.'),
             'done' => $paid,
             'date' => $order->paid_at,
             'cancelled' => !$paid && $order->status === 'cancelled',
         ],
         [
             'title' => 'آماده‌سازی و بسته‌بندی',
-            'description' => 'سفارش برای ارسال یا تحویل حضوری آماده می‌شود.',
+            'description' => 'سفارش در حال آماده‌سازی است.',
             'done' => $hasStatus(['processing', 'handed_to_shipping', 'shipped', 'delivered']),
             'date' => $historyAt('processing')?->created_at,
         ],
@@ -93,20 +93,20 @@
     if (!$isPickup) {
         $timeline[] = [
             'title' => 'تحویل به واحد ارسال',
-            'description' => 'بسته به واحد ارسال تحویل داده می‌شود.',
+            'description' => 'پس از آماده‌سازی به واحد ارسال تحویل می‌شود.',
             'done' => $hasStatus(['handed_to_shipping', 'shipped', 'delivered']),
             'date' => $historyAt('handed_to_shipping')?->created_at,
         ];
         $timeline[] = [
             'title' => 'ارسال سفارش',
-            'description' => $order->tracking_code ? 'کد رهگیری مرسوله در اطلاعات ارسال درج شده است.' : 'پس از تحویل مرسوله به شرکت حمل، این مرحله ثبت می‌شود.',
+            'description' => $order->tracking_code ? 'کد رهگیری در اطلاعات مرسوله درج شده است.' : 'پس از تحویل به شرکت حمل ثبت می‌شود.',
             'done' => $hasStatus(['shipped', 'delivered']),
             'date' => $order->shipped_at ?? $historyAt('shipped')?->created_at,
         ];
     }
     $timeline[] = [
         'title' => $isPickup ? 'تحویل حضوری' : 'تحویل به مشتری',
-        'description' => 'با ثبت تحویل سفارش، این مرحله تکمیل می‌شود.',
+        'description' => 'منتظر تکمیل این مرحله باشید.',
         'done' => $order->status === 'delivered' || $hasStatus(['delivered']),
         'date' => $order->delivered_at ?? $historyAt('delivered')?->created_at,
     ];
