@@ -1,5 +1,5 @@
 @forelse($products as $product)
-    @include('shop.partials.product-card', ['product' => $product, 'cardClass' => 'product-card', 'categoryLabel' => $product->brand ?: ($product->category?->name ?? 'زیبایی')])
+    @include('shop.partials.product-card', ['product' => $product, 'cardClass' => 'product-card', 'categoryLabel' => $product->brand ?: ($product->category?->name ?? 'زیبایی'), 'secondaryLabel' => $product->category?->name])
 @empty
     <div class="catalog-empty">
         <span>✧</span>
