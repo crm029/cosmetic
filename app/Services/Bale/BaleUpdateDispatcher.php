@@ -25,7 +25,7 @@ class BaleUpdateDispatcher
         $user = User::where('bale_user_id', (string) $senderId)->first();
         if (!$user || !$user->is_active) {
             try {
-                $bot->sendMessage($chatId, 'حساب شما به پنل فروشگاه متصل نیست یا غیرفعال است. برای دسترسی با مدیر سیستم تماس بگیرید.');
+                $bot->sendMessage($chatId, 'حساب شما هنوز به پنل فروشگاه متصل نشده یا غیرفعال است.\nشناسه عددی بله شما: '.(string) $senderId.'\nاین شناسه را برای سوپرادمین فروشگاه بفرستید تا در بخش مدیریت کارکنان به حساب شما متصل کند.');
             } catch (\Throwable $exception) {
                 Log::warning('Bale bot could not reply to an unlinked user.');
             }
