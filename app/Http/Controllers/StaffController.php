@@ -51,7 +51,25 @@ class StaffController extends Controller
 
     public function update(Request $request, User $user)
     {
-        abort_if($user->is_super_admin, 403, 'حساب سوپرادمین از این بخش قابل تغییر نیست.');
+        if ($user->is_super_admin) {
+            $data = $request->validate([
+                'bale_user_id' => ['nullable', 'string', 'max:32', 'regex:/^[0-9]{1,32}$/', Rule::unique('users', 'bale_user_id')->ignore($user->id)],
+            ]);
+
+            $user->forceFill(['bale_user_id' => $data['bale_user_id'] ?: null])->save();
+
+            AdminAuditLog::create([
+                'user_id' => $request->user()->id,
+                'source' => 'web',
+                'action' => 'staff.bale_link.updated',
+                'subject_type' => User::class,
+                'subject_id' => $user->id,
+                'metadata' => ['bale_user_id' => $data['bale_user_id'] ?: null],
+                'ip_address' => $request->ip(),
+            ]);
+
+            return back()->with('success', 'شناسه بله سوپرادمین ذخیره شد.');
+        }
 
         $data = $request->validate([
             'role_id' => ['nullable', 'integer', Rule::exists('roles', 'id')->whereIn('name', ['admin', 'warehouse', 'seller'])],
