@@ -74,22 +74,49 @@ class CheckoutController extends Controller {
   return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','settings','deliveryOptions','selectedDeliveryOption','integrationSettings'));
  }
  public function store(Request $request,ZarinpalService $gateway,StockReservationService $reservations): Response {
-  // Preserve the historical checkout contract: omitted method means Zarinpal.
-  $request->merge(['payment_method'=>$request->input('payment_method','zarinpal')]);
-  $data=$request->validate(['customer_name'=>['required','string','max:120'],'mobile'=>['required','regex:/^09[0-9]{9}$/'],'email'=>['nullable','email','max:190'],'delivery_option_id'=>['required','integer','exists:delivery_options,id'],'payment_method'=>['required','in:zarinpal,card_to_card'],'notes'=>['nullable','string','max:1000']]);
+  $integration=IntegrationSetting::current();
+  if($integration->zarinpal_enabled){
+   if(!$integration->zarinpalReady())return redirect()->route('checkout.index')->withErrors(['checkout'=>'درگاه آنلاین فعال است اما تنظیمات اتصال آن کامل نیست. لطفاً با پشتیبانی تماس بگیرید.']);
+   $paymentMethod='zarinpal';
+  }elseif($integration->card_to_card_enabled){
+   $hasCard=(filled($integration->card_to_card_holder)&&preg_match('/^[0-9 -]{16,24}$/',(string)$integration->card_to_card_number))
+    ||(filled($integration->card_to_card2_holder)&&preg_match('/^[0-9 -]{16,24}$/',(string)$integration->card_to_card2_number));
+   if(!$hasCard)return redirect()->route('checkout.index')->withErrors(['checkout'=>'اطلاعات کارت‌به‌کارت هنوز تنظیم نشده است.']);
+   $paymentMethod='card_to_card';
+  }else{
+   return redirect()->route('checkout.index')->withErrors(['checkout'=>'در حال حاضر روش پرداخت فعالی وجود ندارد.']);
+  }
+  $data=$request->validate([
+   'customer_name'=>['required','string','max:120'],
+   'mobile'=>['required','regex:/^09[0-9]{9}$/'],
+   'recipient_name'=>['nullable','string','max:120'],
+   'recipient_mobile'=>['nullable','regex:/^09[0-9]{9}$/'],
+   'email'=>['nullable','email','max:190'],
+   'delivery_option_id'=>['required','integer','exists:delivery_options,id'],
+   'notes'=>['nullable','string','max:1000'],
+  ]);
+  $recipientIsCustomer=$request->boolean('recipient_is_customer');
+  $legacyRecipientMissing=!$request->exists('recipient_name')&&!$request->exists('recipient_mobile');
+  if($recipientIsCustomer||$legacyRecipientMissing){
+   $data['recipient_name']=$data['customer_name'];
+   $data['recipient_mobile']=$data['mobile'];
+   $recipientIsCustomer=true;
+  }elseif(blank($data['recipient_name']??null)||blank($data['recipient_mobile']??null)){
+   return redirect()->route('checkout.index')->withErrors(['recipient_name'=>'نام و شماره موبایل گیرنده را کامل وارد کنید.'])->withInput();
+  }
+  $data['recipient_is_customer']=$recipientIsCustomer;
+  $data['payment_method']=$paymentMethod;
   $deliveryOption=DeliveryOption::whereKey($data['delivery_option_id'])->where('is_active',true)->first();
   if(!$deliveryOption)return redirect()->route('checkout.index')->withErrors(['delivery_option_id'=>'روش دریافت انتخاب‌شده دیگر فعال نیست؛ لطفاً روش دیگری انتخاب کنید.'])->withInput();
   $addressRules=$deliveryOption->type==='shipping'?['required','string','min:10','max:1500']:['nullable','string','max:1500'];
-  $addressData=$request->validate(['shipping_address'=>$addressRules]);
+  $addressData=$request->validate(['shipping_address'=>$addressRules,'postal_code'=>['nullable','regex:/^[0-9]{10}$/']]);
   $data['shipping_address']=$addressData['shipping_address']??'';
+  $data['postal_code']=$addressData['postal_code']??null;
   $data['shipping_method']=$deliveryOption->type;
   $cart=$request->session()->get('cart',[]);
   if(!$cart)return redirect()->route('cart.index');
   if(!is_array($cart)||count($cart)>50)return redirect()->route('cart.index')->withErrors(['cart'=>'سبد خرید معتبر نیست.']);
   foreach($cart as $quantity)if(!is_numeric($quantity)||(int)$quantity<1||(int)$quantity>20)return redirect()->route('cart.index')->withErrors(['cart'=>'تعداد هر تنوع باید بین ۱ تا ۲۰ عدد باشد.']);
-  $integration=IntegrationSetting::current();
-  if($data['payment_method']==='zarinpal'&&!$integration->zarinpal_enabled)return redirect()->route('checkout.index')->withErrors(['checkout'=>'درگاه پرداخت آنلاین در حال حاضر غیرفعال است.'])->withInput();
-  if($data['payment_method']==='card_to_card'&&!$integration->card_to_card_enabled)return redirect()->route('checkout.index')->withErrors(['checkout'=>'پرداخت کارت‌به‌کارت در حال حاضر فعال نیست.'])->withInput();
   $order=null;$couponCode=$request->session()->get('coupon_code');
   try {
    $order=DB::transaction(function()use($cart,$data,$reservations,$couponCode,$deliveryOption){
@@ -116,7 +143,7 @@ class CheckoutController extends Controller {
     $coupon=null;$discount=0;
     if($couponCode){$coupon=\App\Models\Coupon::where('code',$couponCode)->lockForUpdate()->first();if(!$coupon||!$coupon->isAvailable())throw new RuntimeException('کد تخفیف دیگر معتبر نیست؛ لطفاً آن را دوباره بررسی کنید.');$discount=$coupon->discountFor($subtotal);if($discount<1)throw new RuntimeException('حداقل مبلغ خرید برای استفاده از کد تخفیف فراهم نیست.');$coupon->increment('used_count');}
     $total=max(0,$subtotal+$shipping-$discount);
-    $created=Order::create(['user_id'=>auth()->check()&&!auth()->user()->isStaffAccount()?auth()->id():null,'coupon_id'=>$coupon?->id,'coupon_code'=>$coupon?->code,'discount_amount'=>$discount,'shipping_method'=>$lockedDeliveryOption->type,'delivery_option_id'=>$lockedDeliveryOption->id,'delivery_option_name'=>$lockedDeliveryOption->name,'delivery_option_description'=>$lockedDeliveryOption->description,'order_number'=>'CS-'.now()->format('ymd').'-'.Str::upper(Str::random(6)),'customer_name'=>$data['customer_name'],'mobile'=>$data['mobile'],'email'=>$data['email']??null,'shipping_address'=>$data['shipping_address'],'subtotal'=>$subtotal,'shipping_amount'=>$shipping,'total'=>$total,'status'=>'pending','payment_status'=>'unpaid','payment_method'=>$data['payment_method'],'payment_channel'=>'online','notes'=>$data['notes']??null]);
+    $created=Order::create(['user_id'=>auth()->check()&&!auth()->user()->isStaffAccount()?auth()->id():null,'coupon_id'=>$coupon?->id,'coupon_code'=>$coupon?->code,'discount_amount'=>$discount,'shipping_method'=>$lockedDeliveryOption->type,'delivery_option_id'=>$lockedDeliveryOption->id,'delivery_option_name'=>$lockedDeliveryOption->name,'delivery_option_description'=>$lockedDeliveryOption->description,'order_number'=>'CS-'.now()->format('ymd').'-'.Str::upper(Str::random(6)),'customer_name'=>$data['customer_name'],'recipient_name'=>$data['recipient_name'],'mobile'=>$data['mobile'],'recipient_mobile'=>$data['recipient_mobile'],'recipient_is_customer'=>$data['recipient_is_customer'],'email'=>$data['email']??null,'shipping_address'=>$data['shipping_address'],'postal_code'=>$data['postal_code'],'subtotal'=>$subtotal,'shipping_amount'=>$shipping,'total'=>$total,'status'=>'pending','payment_status'=>'unpaid','payment_method'=>$data['payment_method'],'payment_channel'=>'online','notes'=>$data['notes']??null]);
     foreach($orderLines as $line){$p=$line['product'];$v=$line['variant'];OrderItem::create(['order_id'=>$created->id,'product_id'=>$p->id,'product_variant_id'=>$v?->id,'product_name'=>$p->name,'variant_name'=>$v?->name,'variant_sku'=>$v?->sku,'variant_attributes'=>$v?->attributes,'unit_price'=>$line['price'],'quantity'=>$line['quantity'],'line_total'=>$line['price']*$line['quantity']]);}
     OrderStatusHistory::create(['order_id'=>$created->id,'from_status'=>null,'to_status'=>'pending','actor_type'=>'customer','note'=>'سفارش توسط مشتری ثبت شد.']);
     $reservations->reserveForOrder($created);return $created;
