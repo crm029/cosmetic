@@ -30,7 +30,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const loadResults = async (url = null) => {
         if (controller) controller.abort();
         controller = new AbortController();
-        const target = url || new URL(@json(route('admin.staff.search')), window.location.origin);
+        const target = new URL(url || @json(route('admin.staff.search')), window.location.origin);
         if (!url) {
             const query = input.value.trim();
             if (query) target.searchParams.set('q', query);
