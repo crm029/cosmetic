@@ -30,6 +30,8 @@ Route::patch('/cart/{product}',[CartController::class,'update'])->name('cart.upd
 Route::delete('/cart/{product}',[CartController::class,'remove'])->name('cart.remove');
 Route::get('/checkout',[CheckoutController::class,'index'])->name('checkout.index');
 Route::post('/checkout',[CheckoutController::class,'store'])->middleware('throttle:10,1')->name('checkout.store');
+Route::get('/checkout/card-transfer',[CheckoutController::class,'cardTransferReview'])->name('checkout.card-transfer');
+Route::post('/checkout/card-transfer',[CheckoutController::class,'completeCardTransfer'])->middleware('throttle:5,1')->name('checkout.card-transfer.store');
 Route::post('/coupon/apply',[CouponController::class,'apply'])->middleware('throttle:10,1')->name('coupon.apply');
 Route::delete('/coupon',[CouponController::class,'remove'])->name('coupon.remove');
 Route::get('/payment/callback',[PaymentController::class,'callback'])->middleware('throttle:60,1')->name('payment.callback');
