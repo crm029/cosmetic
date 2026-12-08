@@ -8,9 +8,16 @@ use RuntimeException;
 
 class BaleBotService
 {
+    private ?IntegrationSetting $settings = null;
+
+    private function settings(): IntegrationSetting
+    {
+        return $this->settings ??= IntegrationSetting::current();
+    }
+
     private function request(string $method, array $payload, bool $requireEnabled = true): array
     {
-        $settings = IntegrationSetting::current();
+        $settings = $this->settings();
 
         if (($requireEnabled && !$settings->bale_bot_enabled) || !filled($settings->bale_bot_token)) {
             throw new RuntimeException('ربات بله فعال یا پیکربندی نشده است.');
