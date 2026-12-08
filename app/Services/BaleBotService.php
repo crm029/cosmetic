@@ -8,16 +8,18 @@ use RuntimeException;
 
 class BaleBotService
 {
-    private function request(string $method, array $payload): array
+    private function request(string $method, array $payload, bool $requireEnabled = true): array
     {
         $settings = IntegrationSetting::current();
-        if (!$settings->bale_bot_enabled || !filled($settings->bale_bot_token)) {
+
+        if (($requireEnabled && !$settings->bale_bot_enabled) || !filled($settings->bale_bot_token)) {
             throw new RuntimeException('ربات بله فعال یا پیکربندی نشده است.');
         }
 
         $response = Http::acceptJson()
             ->asJson()
-            ->timeout(10)
+            ->connectTimeout(3)
+            ->timeout(7)
             ->post('https://tapi.bale.ai/bot'.$settings->bale_bot_token.'/'.$method, $payload);
 
         if (!$response->successful() || !$response->json('ok')) {
@@ -29,15 +31,14 @@ class BaleBotService
 
     public function setWebhook(string $url): array
     {
-        return $this->request('setWebhook', ['url' => $url]);
+        // Registering the endpoint is allowed before enabling message processing.
+        return $this->request('setWebhook', ['url' => $url], false);
     }
 
     public function sendMessage(string|int $chatId, string $text, array $replyMarkup = []): array
     {
         $payload = ['chat_id' => $chatId, 'text' => mb_substr($text, 0, 4000)];
-        if ($replyMarkup) {
-            $payload['reply_markup'] = $replyMarkup;
-        }
+        if ($replyMarkup) $payload['reply_markup'] = $replyMarkup;
 
         return $this->request('sendMessage', $payload);
     }
@@ -45,9 +46,7 @@ class BaleBotService
     public function answerCallback(string $callbackId, string $text = ''): void
     {
         $payload = ['callback_query_id' => $callbackId];
-        if ($text !== '') {
-            $payload['text'] = mb_substr($text, 0, 180);
-        }
+        if ($text !== '') $payload['text'] = mb_substr($text, 0, 180);
 
         $this->request('answerCallbackQuery', $payload);
     }
