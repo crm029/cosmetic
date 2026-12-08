@@ -1666,3 +1666,35 @@ body.storefront .shop-filter-form .filter-option input {
   }
   body.storefront .shop-filter-form {width:100%;min-width:0}
 }
+
+
+/* Admin filters follow the admin's own configured palette, not the storefront picker */
+body.admin-shell .admin-filter input,
+body.admin-shell .admin-filter select,
+body.admin-shell .message-filter-form input,
+body.admin-shell .message-filter-form select,
+body.admin-shell #staff-search,
+body.admin-shell .pos-product-search input,
+body.admin-shell .report-filter input {
+  color:var(--ink);
+  border-color:var(--line);
+}
+body.admin-shell .admin-filter input:focus,
+body.admin-shell .admin-filter select:focus,
+body.admin-shell .message-filter-form input:focus,
+body.admin-shell .message-filter-form select:focus,
+body.admin-shell #staff-search:focus,
+body.admin-shell .pos-product-search input:focus {
+  border-color:var(--clay);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--clay) 18%,transparent);
+}
+body.admin-shell .admin-filter input::placeholder,
+body.admin-shell .message-filter-form input::placeholder,
+body.admin-shell #staff-search::placeholder,
+body.admin-shell .pos-product-search input::placeholder {
+  color:var(--muted);
+}
+body.admin-shell .admin-filter .text-link,
+body.admin-shell .message-filter-form .text-link {
+  color:var(--clay);
+}
