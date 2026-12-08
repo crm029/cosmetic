@@ -45,6 +45,9 @@ Route::post('/integrations/bale/webhook/{secret}',[BaleWebhookController::class,
 Route::get('/order/{order:order_number}/receipt',[OrderReceiptController::class,'show'])->middleware('signed')->name('orders.receipt');
 Route::post('/order/{order:order_number}/card-transfer/receipt',[CardTransferController::class,'upload'])->middleware(['signed','throttle:5,10'])->name('orders.card-transfer.receipt');
 Route::get('/order/track',[OrderTrackingController::class,'index'])->name('orders.track');
+Route::post('/order/track/send-code',[OrderTrackingController::class,'sendTrackingCode'])->middleware('throttle:customer-otp-send')->name('orders.track.send-code');
+Route::post('/order/track/verify-code',[OrderTrackingController::class,'verifyTrackingCode'])->middleware('throttle:customer-otp-verify')->name('orders.track.verify-code');
+Route::post('/order/track/logout',function(\\Illuminate\\Http\\Request $request){$request->session()->forget(['tracking_verified_mobile','tracking_otp_mobile']);return redirect()->route('orders.track');})->name('orders.track.logout');
 Route::post('/order/track',[OrderTrackingController::class,'lookup'])->middleware(['customer','throttle:order-track'])->name('orders.track.lookup');
 Route::post('/order/{order}/pay',[OrderTrackingController::class,'retryPayment'])->middleware(['customer','throttle:order-payment-retry'])->name('orders.pay.retry');
 Route::post('/order/{order:order_number}/retry-payment',[OrderTrackingController::class,'retryPaymentWithSignedLink'])->middleware(['signed','throttle:10,1'])->name('orders.guest-retry');
