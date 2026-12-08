@@ -84,13 +84,11 @@ class CheckoutController extends Controller {
    'notes'=>['nullable','string','max:1000'],
   ]);
   $recipientIsCustomer=$request->boolean('recipient_is_customer');
-  $legacyRecipientMissing=!$request->exists('recipient_name')&&!$request->exists('recipient_mobile');
-  if($recipientIsCustomer||$legacyRecipientMissing){
+  if($recipientIsCustomer){
    $data['recipient_name']=$data['customer_name'];
    $data['recipient_mobile']=$data['mobile'];
-   $recipientIsCustomer=true;
   }elseif(blank($data['recipient_name']??null)||blank($data['recipient_mobile']??null)){
-   return redirect()->route('checkout.index')->withErrors(['recipient_name'=>'نام و شماره موبایل گیرنده را کامل وارد کنید.'])->withInput();
+   return redirect()->route('checkout.index')->withErrors(['recipient_name'=>'نام و شماره موبایل گیرنده را وارد کنید یا گزینه «گیرنده سفارش خودم هستم» را فعال کنید.'])->withInput();
   }
   $data['recipient_is_customer']=$recipientIsCustomer;
   $deliveryOption=DeliveryOption::whereKey($data['delivery_option_id'])->where('is_active',true)->first();
