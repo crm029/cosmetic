@@ -7,13 +7,16 @@
 <div class="settings-workspace" data-settings-tabs>
 <nav class="settings-tabs" role="tablist" aria-label="بخش‌های تنظیمات فروشگاه">
 <button type="button" class="settings-tab is-active" role="tab" aria-selected="true" aria-controls="settings-panel-store" data-settings-tab="settings-panel-store"><span>01</span> مشخصات فروشگاه</button>
-<button type="button" class="settings-tab" role="tab" aria-selected="false" aria-controls="settings-panel-delivery" data-settings-tab="settings-panel-delivery"><span>02</span> روش‌های دریافت</button>
-<button type="button" class="settings-tab" role="tab" aria-selected="false" aria-controls="settings-panel-services" data-settings-tab="settings-panel-services"><span>03</span> سرویس‌های آنلاین</button>
-<button type="button" class="settings-tab" role="tab" aria-selected="false" aria-controls="settings-panel-credentials" data-settings-tab="settings-panel-credentials"><span>04</span> اطلاعات اتصال</button>
+<button type="button" class="settings-tab" role="tab" aria-selected="false" aria-controls="settings-panel-card" data-settings-tab="settings-panel-card"><span>02</span> کارت‌به‌کارت</button>
+<button type="button" class="settings-tab" role="tab" aria-selected="false" aria-controls="settings-panel-shipping" data-settings-tab="settings-panel-shipping"><span>03</span> ارسال رایگان</button>
+<button type="button" class="settings-tab" role="tab" aria-selected="false" aria-controls="settings-panel-theme" data-settings-tab="settings-panel-theme"><span>04</span> رنگ‌بندی قالب</button>
+<button type="button" class="settings-tab" role="tab" aria-selected="false" aria-controls="settings-panel-delivery" data-settings-tab="settings-panel-delivery"><span>05</span> روش‌های دریافت</button>
+<button type="button" class="settings-tab" role="tab" aria-selected="false" aria-controls="settings-panel-services" data-settings-tab="settings-panel-services"><span>06</span> سرویس‌های آنلاین</button>
+@if(auth()->user()->is_super_admin)<button type="button" class="settings-tab" role="tab" aria-selected="false" aria-controls="settings-panel-credentials" data-settings-tab="settings-panel-credentials"><span>07</span> اطلاعات اتصال</button>@endif
 </nav>
 <div class="settings-tab-content">
+<form class="admin-form settings-form settings-main-form" method="POST" enctype="multipart/form-data" action="{{ route('admin.settings.update') }}">@csrf @method('PUT')
 <div class="settings-tab-panel is-active" id="settings-panel-store" role="tabpanel">
-<form class="admin-form settings-form" method="POST" enctype="multipart/form-data" action="{{ route('admin.settings.update') }}">@csrf @method('PUT')
 <h3>مشخصات فروشگاه</h3>
 <label>نام فروشگاه<input name="store_name" value="{{ old('store_name',$settings->store_name) }}" maxlength="150" required></label>
 <label>شعار کوتاه فروشگاه<input name="tagline" value="{{ old('tagline',$settings->tagline) }}" maxlength="255"></label>
@@ -26,6 +29,8 @@
 <label>شماره پشتیبانی<input name="support_mobile" value="{{ old('support_mobile',$settings->support_mobile) }}" placeholder="09xxxxxxxxx"></label>
 <label>ایمیل پشتیبانی<input type="email" name="support_email" value="{{ old('support_email',$settings->support_email) }}"></label>
 <label class="full-field">نشانی فروشگاه<textarea name="address" rows="3">{{ old('address',$settings->address) }}</textarea></label>
+</div>
+<div class="settings-tab-panel" id="settings-panel-card" role="tabpanel" hidden>
 <h3>اطلاعات کارت‌به‌کارت</h3>
 <p class="settings-hint full-field">تا دو کارت بانکی می‌توانی ثبت کنی؛ هر دو در فاکتور پرداخت کارت‌به‌کارت نمایش داده می‌شوند تا در صورت اختلال یکی، مشتری از کارت دیگر استفاده کند.</p>
 <label>نام صاحب کارت اول<input name="card_to_card_holder" value="{{ old('card_to_card_holder',$integrationSettings->card_to_card_holder) }}" maxlength="160"></label>
@@ -34,13 +39,18 @@
 <label>نام صاحب کارت دوم<input name="card_to_card2_holder" value="{{ old('card_to_card2_holder',$integrationSettings->card_to_card2_holder) }}" maxlength="160"></label>
 <label>شماره کارت دوم<input name="card_to_card2_number" value="{{ old('card_to_card2_number',$integrationSettings->card_to_card2_number) }}" maxlength="24" inputmode="numeric" placeholder="۱۶ رقم"></label>
 <label class="full-field">شماره شبا دوم (اختیاری)<input name="card_to_card2_iban" value="{{ old('card_to_card2_iban',$integrationSettings->card_to_card2_iban) }}" maxlength="26"></label>
+</div>
+<div class="settings-tab-panel" id="settings-panel-shipping" role="tabpanel" hidden>
 <h3>ارسال رایگان بر اساس مبلغ خرید</h3>
 <label class="full-field">حداقل مبلغ خرید برای رایگان شدن روش‌های ارسال (تومان)<input type="number" name="free_shipping_threshold_toman" min="0" value="{{ old('free_shipping_threshold_toman',$settings->free_shipping_threshold_toman) }}" required></label>
 <p class="settings-hint full-field">برای غیرفعال‌کردن ارسال رایگان خودکار، مقدار را صفر قرار بده. هزینه هر روش از بخش «مدیریت روش‌های دریافت» تعیین می‌شود.</p>
+</div>
+<div class="settings-tab-panel" id="settings-panel-theme" role="tabpanel" hidden>
 <h3>رنگ‌بندی قالب</h3>
 <label>رنگ اصلی<input type="color" name="ink_color" value="{{ old('ink_color',$settings->ink_color) }}" required></label>
 <label>رنگ تأکیدی<input type="color" name="accent_color" value="{{ old('accent_color',$settings->accent_color) }}" required></label>
 <button class="button button-dark" type="submit">ذخیره تنظیمات ←</button>
+</div>
 </form>
 </div>
 <div class="settings-tab-panel" id="settings-panel-delivery" role="tabpanel" hidden>
