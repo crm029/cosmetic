@@ -144,7 +144,7 @@ if(window.gsap&&!reduced){
             variants = [];
         }
 
-        title.textContent = 'افزودن به سبد خرید';
+        title.textContent = 'انتخاب تعداد محصول';
         description.textContent = button.dataset.cartName || 'محصول انتخاب‌شده';
         modalFeedback.hidden = true;
         modalFeedback.textContent = '';
