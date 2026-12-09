@@ -226,21 +226,7 @@ class AdminController extends Controller {
  public function settings(): View { return view('admin.settings', ['settings'=>StoreSetting::current(),'integrationSettings'=>IntegrationSetting::current(),'deliveryOptions'=>DeliveryOption::orderBy('sort_order')->orderBy('id')->get()]); }
  public function updateSettings(Request $request) {
   $data=$request->validate(['store_name'=>['required','string','max:150'],'tagline'=>['nullable','string','max:255'],'free_shipping_threshold_toman'=>['required','integer','min:0','max:100000000'],'support_mobile'=>['nullable','regex:/^09[0-9]{9}$/'],'support_email'=>['nullable','email','max:190'],'address'=>['nullable','string','max:1500'],'ink_color'=>['required','regex:/^#[0-9A-Fa-f]{6}$/'],'accent_color'=>['required','regex:/^#[0-9A-Fa-f]{6}$/'],'logo'=>['nullable','image','mimes:jpg,jpeg,png,webp,avif','max:2048'],'remove_logo'=>['nullable','boolean'],'hero_image'=>['nullable','image','mimes:png','max:5120'],'remove_hero_image'=>['nullable','boolean'],
-   'card_to_card_holder'=>['nullable','string','max:160','required_with:card_to_card_number'],
-   'card_to_card_number'=>['nullable','regex:/^[0-9 -]{16,24}$/','required_with:card_to_card_holder'],
-   'card_to_card_iban'=>['nullable','regex:/^(IR)?[0-9]{24}$/'],
-   'card_to_card2_holder'=>['nullable','string','max:160','required_with:card_to_card2_number'],
-   'card_to_card2_number'=>['nullable','regex:/^[0-9 -]{16,24}$/','required_with:card_to_card2_holder'],
-   'card_to_card2_iban'=>['nullable','regex:/^(IR)?[0-9]{24}$/']]);
-  $cardFields=['card_to_card_holder','card_to_card_number','card_to_card_iban','card_to_card2_holder','card_to_card2_number','card_to_card2_iban'];
-  $integrationSettings=IntegrationSetting::current();
-  foreach($cardFields as $field){
-   if(array_key_exists($field,$data)){
-    $integrationSettings->{$field}=filled($data[$field]??null)?$data[$field]:null;
-    unset($data[$field]);
-   }
-  }
-  $integrationSettings->save();
+]);
   $settings=StoreSetting::current();$oldLogo=$settings->logo_path;$newLogo=null;$oldHero=$settings->hero_image_path;$newHero=null;
   $removeLogo=$request->boolean('remove_logo')&&!$request->hasFile('logo');
   $removeHero=$request->boolean('remove_hero_image')&&!$request->hasFile('hero_image');
@@ -282,34 +268,53 @@ class AdminController extends Controller {
   $deliveryOption->delete();
   return back()->with('success','روش دریافت حذف شد. اطلاعات سفارش‌های قبلی محفوظ است.');
  }
- public function updateIntegrationCredentials(Request $request) {
+ public function updateCardToCardSettings(Request $request) {
   $data=$request->validate([
-   'sms_endpoint'=>['required','url','max:255','regex:/^https:\/\/(www\.)?(0098vip\.com|0098sms\.com)\/sendsmslink\.aspx$/i'],
-   'sms_sender'=>['nullable','string','max:50'],
-   'sms_username'=>['nullable','string','max:190'],
-   'sms_password'=>['nullable','string','max:500'],
-   'sms_domain'=>['required','string','max:20','regex:/^[A-Za-z0-9.-]+$/'],
-   'zarinpal_merchant_id'=>['nullable','uuid'],
-   'zarinpal_environment'=>['required','in:sandbox,production'],
-   'card_to_card_holder'=>['nullable','string','max:160'],
-   'card_to_card_number'=>['nullable','regex:/^[0-9 -]{16,24}$/'],
+   'card_to_card_holder'=>['nullable','string','max:160','required_with:card_to_card_number'],
+   'card_to_card_number'=>['nullable','regex:/^[0-9 -]{16,24}$/','required_with:card_to_card_holder'],
    'card_to_card_iban'=>['nullable','regex:/^(IR)?[0-9]{24}$/'],
-   'bale_bot_token'=>['nullable','string','max:500'],
-   'bale_webhook_secret'=>['nullable','string','min:32','max:128','regex:/^[A-Za-z0-9_-]+$/'],
+   'card_to_card2_holder'=>['nullable','string','max:160','required_with:card_to_card2_number'],
+   'card_to_card2_number'=>['nullable','regex:/^[0-9 -]{16,24}$/','required_with:card_to_card2_holder'],
+   'card_to_card2_iban'=>['nullable','regex:/^(IR)?[0-9]{24}$/'],
   ]);
   $settings=IntegrationSetting::current();
-  $settings->sms_endpoint=$data['sms_endpoint'];
-  if(filled($data['sms_sender']??null))$settings->sms_sender=$data['sms_sender'];
-  if(filled($data['sms_username']??null))$settings->sms_username=$data['sms_username'];
-  $settings->sms_domain=$data['sms_domain'];
+  foreach(['card_to_card_holder','card_to_card_number','card_to_card_iban','card_to_card2_holder','card_to_card2_number','card_to_card2_iban'] as $field)$settings->{$field}=filled($data[$field]??null)?$data[$field]:null;
+  $settings->save();
+  return back()->with('success','اطلاعات کارت‌به‌کارت ذخیره شد.');
+ }
+ public function updateSmsCredentials(Request $request) {
+  $data=$request->validate([
+   'sms_endpoint'=>['required','url','max:255','regex:/^https:\/\/(www\\.)?(0098vip\\.com|0098sms\\.com)\/sendsmslink\\.aspx$/i'],
+   'sms_sender'=>['required','string','max:50'],'sms_username'=>['required','string','max:190'],
+   'sms_password'=>['nullable','string','max:500'],'sms_domain'=>['required','string','max:20','regex:/^[A-Za-z0-9.-]+$/'],
+  ]);
+  $settings=IntegrationSetting::current();
+  $settings->sms_endpoint=$data['sms_endpoint'];$settings->sms_sender=$data['sms_sender'];
+  $settings->sms_username=$data['sms_username'];$settings->sms_domain=$data['sms_domain'];
   if(filled($data['sms_password']??null))$settings->sms_password=$data['sms_password'];
+  $settings->save();
+  return back()->with('success','اطلاعات اتصال پیامک ذخیره شد.');
+ }
+ public function updateZarinpalCredentials(Request $request) {
+  $data=$request->validate(['zarinpal_merchant_id'=>['nullable','uuid'],'zarinpal_environment'=>['required','in:sandbox,production']]);
+  $settings=IntegrationSetting::current();
   if(filled($data['zarinpal_merchant_id']??null))$settings->zarinpal_merchant_id=$data['zarinpal_merchant_id'];
-  $settings->zarinpal_environment=$data['zarinpal_environment'];
-  foreach(['card_to_card_holder','card_to_card_number','card_to_card_iban'] as $field)if(filled($data[$field]??null))$settings->{$field}=$data[$field];
+  $settings->zarinpal_environment=$data['zarinpal_environment'];$settings->save();
+  return back()->with('success','اطلاعات اتصال زرین‌پال ذخیره شد.');
+ }
+ public function updateBaleCredentials(Request $request) {
+  $data=$request->validate(['bale_bot_token'=>['nullable','string','max:500'],'bale_webhook_secret'=>['nullable','string','min:32','max:128','regex:/^[A-Za-z0-9_-]+$/']]);
+  $settings=IntegrationSetting::current();
   if(filled($data['bale_bot_token']??null))$settings->bale_bot_token=$data['bale_bot_token'];
   if(filled($data['bale_webhook_secret']??null))$settings->bale_webhook_secret=$data['bale_webhook_secret'];
   $settings->save();
-  return back()->with('success','اطلاعات محرمانه سرویس‌ها با رمزنگاری در دیتابیس ذخیره شد.');
+  return back()->with('success','اطلاعات اتصال ربات بله ذخیره شد.');
+ }
+ public function testSms(Request $request, SmsService $sms) {
+  $mobile=(string)auth()->user()->mobile;
+  if(!preg_match('/^09[0-9]{9}$/',$mobile))return back()->withErrors(['sms_test'=>'برای حساب کاربری شما شماره موبایل معتبر در دیتابیس ثبت نشده است.']);
+  if(!$sms->sendMessageToMobile($mobile,'پیامک آزمایشی فروشگاه؛ تنظیمات پیامک فعال است.',false))return back()->withErrors(['sms_test'=>'ارسال پیامک آزمایشی ناموفق بود؛ اطلاعات پنل پیامکی را بررسی کنید.']);
+  return back()->with('success','پیامک آزمایشی به شماره ثبت‌شده حساب شما ارسال شد.');
  }
  public function updateIntegrationToggles(Request $request) {
   $data=$request->validate(['sms_enabled'=>['required','boolean'],'zarinpal_enabled'=>['required','boolean'],'card_to_card_enabled'=>['sometimes','boolean'],'bale_bot_enabled'=>['sometimes','boolean']]);
