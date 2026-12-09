@@ -35,7 +35,7 @@ class SendBaleCampaign implements ShouldQueue
             'updated_at' => now(),
         ]);
 
-        $recipients = DB::table('bale_campaign_recipients')
+        DB::table('bale_campaign_recipients')\n            ->join('bale_subscribers', 'bale_subscribers.id', '=', 'bale_campaign_recipients.subscriber_id')\n            ->where('bale_campaign_recipients.campaign_id', $this->campaignId)\n            ->whereIn('bale_campaign_recipients.status', ['pending', 'retry'])\n            ->where('bale_subscribers.marketing_opt_in', false)\n            ->update(['bale_campaign_recipients.status' => 'skipped', 'bale_campaign_recipients.updated_at' => now()]);\n\n        $recipients = DB::table('bale_campaign_recipients')
             ->join('bale_subscribers', 'bale_subscribers.id', '=', 'bale_campaign_recipients.subscriber_id')
             ->where('bale_campaign_recipients.campaign_id', $this->campaignId)
             ->whereIn('bale_campaign_recipients.status', ['pending', 'retry'])
@@ -75,9 +75,11 @@ class SendBaleCampaign implements ShouldQueue
         }
 
         $remaining = DB::table('bale_campaign_recipients')
-            ->where('campaign_id', $this->campaignId)
-            ->whereIn('status', ['pending', 'retry'])
-            ->where('attempts', '<', 3)
+            ->join('bale_subscribers', 'bale_subscribers.id', '=', 'bale_campaign_recipients.subscriber_id')
+            ->where('bale_campaign_recipients.campaign_id', $this->campaignId)
+            ->whereIn('bale_campaign_recipients.status', ['pending', 'retry'])
+            ->where('bale_campaign_recipients.attempts', '<', 3)
+            ->where('bale_subscribers.marketing_opt_in', true)
             ->exists();
 
         if ($remaining) {
