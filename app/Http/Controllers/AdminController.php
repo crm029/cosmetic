@@ -335,7 +335,7 @@ class AdminController extends Controller {
  public function testSms(Request $request, SmsService $sms) {
   $mobile=(string)auth()->user()->mobile;
   if(!preg_match('/^09[0-9]{9}$/',$mobile))return back()->withErrors(['sms_test'=>'برای حساب کاربری شما شماره موبایل معتبر در دیتابیس ثبت نشده است.']);
-  if(!$sms->sendMessageToMobile($mobile,'پیامک آزمایشی فروشگاه؛ تنظیمات پیامک فعال است.',false))return back()->withErrors(['sms_test'=>'ارسال پیامک آزمایشی ناموفق بود؛ اطلاعات پنل پیامکی را بررسی کنید.']);
+  if(!$sms->sendMessageToMobile($mobile,'پیامک آزمایشی فروشگاه؛ تنظیمات پیامک فعال است.',false))return back()->withErrors(['sms_test'=>$sms->lastErrorMessage()??'ارسال پیامک آزمایشی ناموفق بود؛ اطلاعات پنل پیامکی را بررسی کنید.']);
   return back()->with('success','پیامک آزمایشی به شماره ثبت‌شده حساب شما ارسال شد.');
  }
  public function updateIntegrationCredentials(Request $request) {
