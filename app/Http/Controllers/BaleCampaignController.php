@@ -70,7 +70,7 @@ class BaleCampaignController extends Controller
         } else {
             SendBaleCampaign::dispatch($campaignId)
                 ->onQueue('bale')
-                ->delay($campaign->scheduled_at ? now()->parse($campaign->scheduled_at) : now());
+                ->delay($campaign->scheduled_at ? \Illuminate\Support\Carbon::parse($campaign->scheduled_at) : now());
         }
 
         AdminAuditLog::create([
