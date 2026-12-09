@@ -79,7 +79,7 @@ class BaleLinkController extends Controller
             report($exception);
         }
 
-        return redirect()->route($user->isStaffAccount() ? 'admin.dashboard' : 'account.index')
+        return redirect()->route($user->isStaffAccount() ? 'home' : 'account.index')
             ->with('success', 'حساب بله با موفقیت متصل شد.');
     }
 }
