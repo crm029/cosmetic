@@ -35,12 +35,17 @@ class SendBaleCampaign implements ShouldQueue
             'updated_at' => now(),
         ]);
 
-        DB::table('bale_campaign_recipients')
-            ->join('bale_subscribers', 'bale_subscribers.id', '=', 'bale_campaign_recipients.subscriber_id')
-            ->where('bale_campaign_recipients.campaign_id', $this->campaignId)
-            ->whereIn('bale_campaign_recipients.status', ['pending', 'retry'])
-            ->where('bale_subscribers.marketing_opt_in', false)
-            ->update(['bale_campaign_recipients.status' => 'skipped', 'bale_campaign_recipients.updated_at' => now()]);
+        $optedOutIds = DB::table('bale_subscribers')
+            ->where('marketing_opt_in', false)
+            ->pluck('id');
+
+        if ($optedOutIds->isNotEmpty()) {
+            DB::table('bale_campaign_recipients')
+                ->where('campaign_id', $this->campaignId)
+                ->whereIn('subscriber_id', $optedOutIds)
+                ->whereIn('status', ['pending', 'retry'])
+                ->update(['status' => 'skipped', 'updated_at' => now()]);
+        }
 
         $recipients = DB::table('bale_campaign_recipients')
             ->join('bale_subscribers', 'bale_subscribers.id', '=', 'bale_campaign_recipients.subscriber_id')
@@ -56,6 +61,20 @@ class SendBaleCampaign implements ShouldQueue
 
         foreach ($recipients as $recipient) {
             try {
+                // Re-check consent immediately before each send.
+                $stillSubscribed = DB::table('bale_subscribers')
+                    ->where('id', $recipient->subscriber_id)
+                    ->where('marketing_opt_in', true)
+                    ->exists();
+
+                if (!$stillSubscribed) {
+                    DB::table('bale_campaign_recipients')->where('id', $recipient->id)->update([
+                        'status' => 'skipped',
+                        'updated_at' => now(),
+                    ]);
+                    continue;
+                }
+
                 if ($campaign->image_url) {
                     $bot->sendPhoto($recipient->bale_user_id, $campaign->image_url, $campaign->message);
                 } else {
@@ -63,8 +82,11 @@ class SendBaleCampaign implements ShouldQueue
                 }
 
                 DB::table('bale_campaign_recipients')->where('id', $recipient->id)->update([
-                    'status' => 'sent', 'sent_at' => now(), 'last_error' => null,
-                    'attempts' => $recipient->attempts + 1, 'updated_at' => now(),
+                    'status' => 'sent',
+                    'sent_at' => now(),
+                    'last_error' => null,
+                    'attempts' => $recipient->attempts + 1,
+                    'updated_at' => now(),
                 ]);
                 DB::table('bale_campaigns')->where('id', $this->campaignId)->increment('sent_count');
             } catch (\Throwable $exception) {
