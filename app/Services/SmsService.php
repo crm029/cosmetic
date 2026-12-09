@@ -15,11 +15,11 @@ class SmsService
         return IntegrationSetting::current();
     }
 
-    public function sendMessageToMobile(string $mobile, string $message): bool
+    public function sendMessageToMobile(string $mobile, string $message, bool $requireEnabled = true): bool
     {
         $settings = $this->settings();
 
-        if (!$settings->sms_enabled || !$settings->smsReady()) {
+        if (($requireEnabled && !$settings->sms_enabled) || !$settings->smsReady()) {
             return false;
         }
 
