@@ -92,8 +92,8 @@ class SmsService
 
             $result = trim($response->body());
             // Some gateways prepend a UTF-8 BOM or wrap the numeric result in quotes.
-            $result = preg_replace('/^\\xEF\\xBB\\xBF/', '', $result);
-            $result = trim($result, " \\t\\n\\r\\0\\x0B\\\"'");
+            $result = preg_replace('/^\xEF\xBB\xBF/', '', $result);
+            $result = trim($result, " \t\n\r\0\x0B\"'");
 
             $code = preg_match('/^[0-9]{1,2}$/', $result) ? $result : null;
 
