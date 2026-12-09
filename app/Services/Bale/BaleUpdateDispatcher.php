@@ -111,7 +111,7 @@ class BaleUpdateDispatcher
         $token = Str::random(64);
         DB::table('bale_link_tokens')->insert([
             'bale_user_id' => $baleUserId,
-            'token_hash' => hash('sha256', $token),
+            'token_hash' => hash('sha256', $token),\n            'token_encrypted' => Crypt::encryptString($token),
             'expires_at' => now()->addMinutes(20),
             'created_at' => now(),
             'updated_at' => now(),
