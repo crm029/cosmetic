@@ -113,6 +113,12 @@
   <label class="full-field"><input type="checkbox" name="zarinpal_enabled" value="1" @checked(old('zarinpal_enabled',$integrationSettings->zarinpal_enabled))> فعال‌سازی درگاه زرین‌پال</label>
   <button class="button button-dark" type="submit">ذخیره وضعیت سرویس‌ها</button>
  </form>
+ <form method="POST" action="{{ route('admin.integrations.sms.test') }}" class="admin-form">
+  @csrf
+  <h3>تست ارسال پیامک</h3>
+  <p class="settings-hint">پیامک آزمایشی به شماره موبایل ثبت‌شده برای حساب مدیر فعلی در دیتابیس ارسال می‌شود.</p>
+  <button class="button button-dark" type="submit">ارسال پیامک آزمایشی به شماره من</button>
+ </form>
 </section>
 
 </div>
@@ -130,12 +136,6 @@
   <label>رمز عبور (PASSWORD)<input type="password" name="sms_password" value="" maxlength="500" autocomplete="new-password" placeholder="{{ $integrationSettings->sms_password ? 'رمز ذخیره شده؛ برای تغییر وارد کن' : 'رمز پنل پیامکی' }}"></label>
   <label>پارامتر DOMAIN<input name="sms_domain" value="{{ old('sms_domain',$integrationSettings->sms_domain ?: '0098') }}" maxlength="20" required></label>
   <button class="button button-dark" type="submit">ذخیره اطلاعات پیامک</button>
- </form>
- <form method="POST" action="{{ route('admin.integrations.sms.test') }}" class="admin-form">
-  @csrf
-  <h3>تست ارسال پیامک</h3>
-  <p class="settings-hint">پیامک آزمایشی به شماره موبایل ثبت‌شده برای حساب مدیر فعلی در دیتابیس ارسال می‌شود.</p>
-  <button class="button button-dark" type="submit">ارسال پیامک آزمایشی به شماره من</button>
  </form>
  <form method="POST" action="{{ route('admin.integrations.bale.credentials') }}" class="admin-form">
   @csrf @method('PUT')
