@@ -15,7 +15,7 @@ class BaleBotService
         return $this->settings ??= IntegrationSetting::current();
     }
 
-    private function request(string $method, array $payload, bool $requireEnabled = true): array
+    private function request(string $method, array $payload = [], bool $requireEnabled = true): array
     {
         $settings = $this->settings();
 
@@ -36,9 +36,13 @@ class BaleBotService
         return (array) $response->json('result', []);
     }
 
+    public function getMe(): array
+    {
+        return $this->request('getMe', [], false);
+    }
+
     public function setWebhook(string $url): array
     {
-        // Registering the endpoint is allowed before enabling message processing.
         return $this->request('setWebhook', ['url' => $url], false);
     }
 
