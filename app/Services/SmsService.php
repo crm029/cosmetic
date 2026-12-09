@@ -15,11 +15,27 @@ class SmsService
         return IntegrationSetting::current();
     }
 
+    private ?string $lastErrorMessage = null;
+
+    public function lastErrorMessage(): ?string
+    {
+        return $this->lastErrorMessage;
+    }
+
     public function sendMessageToMobile(string $mobile, string $message, bool $requireEnabled = true): bool
     {
+        $this->lastErrorMessage = null;
         $settings = $this->settings();
 
-        if (($requireEnabled && !$settings->sms_enabled) || !$settings->smsReady()) {
+        if ($requireEnabled && !$settings->sms_enabled) {
+            $this->lastErrorMessage = 'سرویس پیامک در تنظیمات غیرفعال است.';
+            Log::warning('0098SMS is disabled.');
+            return false;
+        }
+
+        if (!$settings->smsReady()) {
+            $this->lastErrorMessage = 'تنظیمات پنل پیامکی ناقص یا نامعتبر است؛ آدرس پنل، فرستنده، نام کاربری، رمز و دامین را بررسی کنید.';
+            Log::warning('0098SMS settings are incomplete or invalid.');
             return false;
         }
 
@@ -27,9 +43,36 @@ class SmsService
             || str_contains($message, "\n")
             || str_contains($message, "\r")
             || mb_strlen($message, 'UTF-8') > 64) {
+            $this->lastErrorMessage = 'شماره گیرنده یا متن پیامک با محدودیت‌های ارسال سازگار نیست.';
             Log::warning('0098SMS message rejected by local validation.');
             return false;
         }
+
+        $providerErrors = [
+            '1' => 'شماره گیرنده اشتباه است.',
+            '2' => 'شماره گیرنده در درخواست پنل تعریف نشده است.',
+            '3' => 'شماره فرستنده در تنظیمات تعریف نشده است.',
+            '4' => 'متن پیامک تنظیم نشده است.',
+            '5' => 'نام کاربری پنل پیامکی تنظیم نشده است.',
+            '6' => 'کلمه عبور پنل پیامکی تنظیم نشده است.',
+            '7' => 'نام دامین تنظیم نشده است.',
+            '8' => 'مجوز پنل پیامکی باطل شده است.',
+            '9' => 'اعتبار پیامک پنل کافی نیست.',
+            '10' => 'برای این شماره لینک تعریف نشده است.',
+            '11' => 'مجوز اتصال لینک وجود ندارد.',
+            '12' => 'نام کاربری یا کلمه عبور پنل اشتباه است.',
+            '13' => 'متن پیامک دارای کاراکتر غیرمجاز است.',
+            '14' => 'سقف ارسال روزانه پنل پر شده است.',
+            '16' => 'ارسال لینک با این شماره مجاز نیست.',
+            '17' => 'خطا در شماره پنل؛ با پشتیبانی 0098 تماس بگیرید.',
+            '18' => 'اعتبار زمانی پنل به پایان رسیده است.',
+            '19' => 'تنظیمات OPT انجام نشده است.',
+            '20' => 'فرمت کد OPT صحیح نیست.',
+            '21' => 'تنظیمات کد OPT هنوز تأیید نشده است.',
+            '22' => 'اطلاعات مالک شماره ثبت و تأیید نشده است.',
+            '23' => 'اجازه ارسال به این شماره پنل صادر نشده است.',
+            '24' => 'IP هاست در پنل پیامکی مجاز نیست؛ IP هاست را در پنل 0098 مجاز کنید.',
+        ];
 
         try {
             $response = Http::timeout(15)->get($settings->sms_endpoint, [
@@ -42,14 +85,20 @@ class SmsService
             ]);
 
             if (!$response->successful()) {
+                $this->lastErrorMessage = 'سرور پنل پیامکی پاسخ HTTP ناموفق داد (کد ' . $response->status() . ').';
                 Log::warning('0098SMS HTTP request failed', ['status' => $response->status()]);
                 return false;
             }
 
             $result = trim($response->body());
             if ($result !== '0') {
+                $code = preg_match('/^[0-9]{1,2}$/', $result) ? $result : null;
+                $this->lastErrorMessage = $code !== null
+                    ? ($providerErrors[$code] ?? 'پنل پیامکی کد خطای ناشناخته‌ای برگرداند: ' . $code)
+                    : 'پاسخ پنل پیامکی قابل تشخیص نیست؛ پاسخ خام برای حفظ امنیت ثبت نمی‌شود.';
+
                 Log::warning('0098SMS provider rejected the message', [
-                    'provider_code' => preg_match('/^([0-9]{1,2})$/', $result) ? $result : 'unknown',
+                    'provider_code' => $code ?? 'unknown',
                 ]);
                 return false;
             }
@@ -57,6 +106,7 @@ class SmsService
             return true;
         } catch (\Throwable $exception) {
             // Never log the exception message: HTTP clients may include the credential-bearing URL.
+            $this->lastErrorMessage = 'ارتباط با پنل پیامکی برقرار نشد؛ اتصال هاست و دسترسی اینترنت را بررسی کنید.';
             Log::warning('0098SMS request failed', ['exception' => $exception::class]);
             return false;
         }
