@@ -54,6 +54,19 @@ class BaleBotService
         return $this->request('sendMessage', $payload);
     }
 
+    public function sendPhoto(string|int $chatId, string $photoUrl, string $caption = ''): array
+    {
+        if (!str_starts_with(strtolower($photoUrl), 'https://')) {
+            throw new RuntimeException('نشانی تصویر باید HTTPS باشد.');
+        }
+
+        return $this->request('sendPhoto', [
+            'chat_id' => $chatId,
+            'photo' => $photoUrl,
+            'caption' => mb_substr($caption, 0, 1000),
+        ]);
+    }
+
     public function answerCallback(string $callbackId, string $text = ''): void
     {
         $payload = ['callback_query_id' => $callbackId];
