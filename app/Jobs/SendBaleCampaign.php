@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\IntegrationSetting;
+use App\Models\Product;
 use App\Services\BaleBotService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -35,6 +36,19 @@ class SendBaleCampaign implements ShouldQueue
             'updated_at' => now(),
         ]);
 
+        $details = '';
+        if ($campaign->discount_label) {
+            $details .= "\nتخفیف ویژه: ".$campaign->discount_label;
+        }
+        if ($campaign->product_id) {
+            $product = Product::where('is_active', true)->find($campaign->product_id);
+            if ($product) {
+                $details .= "\n\n".$product->name
+                    ."\nقیمت: ".number_format($product->price)." تومان"
+                    ."\nمشاهده و خرید: ".route('products.show', $product, true);
+            }
+        }
+
         $optedOutIds = DB::table('bale_subscribers')
             ->where('marketing_opt_in', false)
             ->pluck('id');
@@ -61,7 +75,6 @@ class SendBaleCampaign implements ShouldQueue
 
         foreach ($recipients as $recipient) {
             try {
-                // Re-check consent immediately before each send.
                 $stillSubscribed = DB::table('bale_subscribers')
                     ->where('id', $recipient->subscriber_id)
                     ->where('marketing_opt_in', true)
@@ -76,9 +89,10 @@ class SendBaleCampaign implements ShouldQueue
                 }
 
                 if ($campaign->image_url) {
-                    $bot->sendPhoto($recipient->bale_user_id, $campaign->image_url, $campaign->message);
+                    $bot->sendPhoto($recipient->bale_user_id, $campaign->image_url, mb_substr($campaign->message, 0, 1000));
+                    if ($details !== '') $bot->sendMessage($recipient->bale_user_id, trim($details));
                 } else {
-                    $bot->sendMessage($recipient->bale_user_id, $campaign->message);
+                    $bot->sendMessage($recipient->bale_user_id, trim($campaign->message.$details));
                 }
 
                 DB::table('bale_campaign_recipients')->where('id', $recipient->id)->update([
