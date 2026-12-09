@@ -11,6 +11,7 @@ use App\Services\BaleBotService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class BaleWebhookTest extends TestCase
@@ -20,6 +21,7 @@ class BaleWebhookTest extends TestCase
     public function test_superadmin_can_register_webhook_before_enabling_message_processing(): void
     {
         Http::fake(['https://tapi.bale.ai/*' => Http::response(['ok' => true, 'result' => []], 200)]);
+        URL::forceScheme('https');
 
         IntegrationSetting::current()->update([
             'bale_bot_enabled' => false,
