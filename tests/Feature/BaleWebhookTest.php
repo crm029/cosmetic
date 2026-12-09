@@ -21,7 +21,7 @@ class BaleWebhookTest extends TestCase
     public function test_superadmin_can_register_webhook_before_enabling_message_processing(): void
     {
         Http::fake(['https://tapi.bale.ai/*' => Http::response(['ok' => true, 'result' => []], 200)]);
-        URL::forceScheme('https');
+        config(['app.url' => 'https://localhost']);\n        URL::forceRootUrl('https://localhost');\n        URL::forceScheme('https');
 
         IntegrationSetting::current()->update([
             'bale_bot_enabled' => false,
