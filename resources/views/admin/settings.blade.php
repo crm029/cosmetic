@@ -46,7 +46,7 @@
 </form>
 </div>
 <div class="settings-tab-panel" id="settings-panel-shipping" role="tabpanel" hidden>
-<form class="admin-form settings-form" method="POST" action="{{ route('admin.settings.update') }}">@csrf @method('PUT')
+<form class="admin-form settings-form" method="POST" action="{{ route('admin.settings.shipping') }}">@csrf @method('PUT')
 <h3>ارسال رایگان بر اساس مبلغ خرید</h3>
 <label class="full-field">حداقل مبلغ خرید برای رایگان شدن روش‌های ارسال (تومان)<input type="number" name="free_shipping_threshold_toman" min="0" value="{{ old('free_shipping_threshold_toman',$settings->free_shipping_threshold_toman) }}" required></label>
 <p class="settings-hint full-field">برای غیرفعال‌کردن ارسال رایگان خودکار، مقدار را صفر قرار بده. هزینه هر روش از بخش «مدیریت روش‌های دریافت» تعیین می‌شود.</p>
@@ -54,7 +54,7 @@
 </form>
 </div>
 <div class="settings-tab-panel" id="settings-panel-theme" role="tabpanel" hidden>
-<form class="admin-form settings-form" method="POST" action="{{ route('admin.settings.update') }}">@csrf @method('PUT')
+<form class="admin-form settings-form" method="POST" action="{{ route('admin.settings.theme') }}">@csrf @method('PUT')
 <h3>رنگ‌بندی قالب</h3>
 <label>رنگ اصلی<input type="color" name="ink_color" value="{{ old('ink_color',$settings->ink_color) }}" required></label>
 <label>رنگ تأکیدی<input type="color" name="accent_color" value="{{ old('accent_color',$settings->accent_color) }}" required></label>
