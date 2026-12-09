@@ -91,14 +91,42 @@ class SmsService
             }
 
             $result = trim($response->body());
-            if ($result !== '0') {
-                $code = preg_match('/^[0-9]{1,2}$/', $result) ? $result : null;
-                $this->lastErrorMessage = $code !== null
-                    ? ($providerErrors[$code] ?? 'پنل پیامکی کد خطای ناشناخته‌ای برگرداند: ' . $code)
-                    : 'پاسخ پنل پیامکی قابل تشخیص نیست؛ پاسخ خام برای حفظ امنیت ثبت نمی‌شود.';
+            // Some gateways prepend a UTF-8 BOM or wrap the numeric result in quotes.
+            $result = preg_replace('/^\\xEF\\xBB\\xBF/', '', $result);
+            $result = trim($result, " \\t\\n\\r\\0\\x0B\\\"'");
+
+            $code = preg_match('/^[0-9]{1,2}$/', $result) ? $result : null;
+
+            // Also support JSON responses that expose an explicit provider result code.
+            if ($code === null) {
+                $json = json_decode($result, true);
+                if (is_array($json)) {
+                    foreach (['code', 'error_code', 'return_code'] as $key) {
+                        $candidate = $json[$key] ?? null;
+                        if (is_int($candidate) || (is_string($candidate) && preg_match('/^[0-9]{1,2}$/', $candidate))) {
+                            $code = (string) $candidate;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if ($code !== '0') {
+                if ($code !== null) {
+                    $this->lastErrorMessage = $providerErrors[$code] ?? 'پنل پیامکی کد خطای ناشناخته‌ای برگرداند: ' . $code;
+                } else {
+                    $contentType = strtolower((string) $response->header('Content-Type'));
+                    $format = str_contains($contentType, 'json') || str_starts_with($result, '{') || str_starts_with($result, '[')
+                        ? 'JSON'
+                        : (str_starts_with($result, '<') ? 'HTML/XML' : 'متن غیرعددی');
+                    $this->lastErrorMessage = 'پاسخ پنل عددی نیست (قالب پاسخ: ' . $format . '، نوع محتوا: ' . ($contentType !== '' ? $contentType : 'نامشخص') . '). لطفاً گزارش پشتیبانی پنل 0098 را بررسی کنیم.';
+                }
 
                 Log::warning('0098SMS provider rejected the message', [
                     'provider_code' => $code ?? 'unknown',
+                    'response_format' => $code === null ? $format : 'numeric',
+                    'content_type' => substr((string) $response->header('Content-Type'), 0, 100),
+                    'response_length' => strlen($result),
                 ]);
                 return false;
             }
