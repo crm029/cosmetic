@@ -46,7 +46,11 @@
       <p>تاریخ ثبت: {{ $order->created_at?->format('Y/m/d H:i') }}</p>
       <p>وضعیت سفارش: <strong>{{ ['pending'=>'در انتظار پرداخت','processing'=>'در حال بسته‌بندی','handed_to_shipping'=>'تحویل واحد ارسال','shipped'=>'ارسال‌شده','delivered'=>'تحویل‌شده','cancelled'=>'لغوشده','paid_stock_issue'=>'نیازمند بررسی پشتیبانی','refund_required'=>'پرداخت موفق؛ بازپرداخت در حال بررسی'][$order->status] ?? $order->status }}</strong></p>
       <p>وضعیت پرداخت: {{ ['paid'=>'پرداخت‌شده','unpaid'=>'پرداخت‌نشده','failed'=>'ناموفق','refunded'=>'بازپرداخت‌شده'][$order->payment_status] ?? $order->payment_status }}</p>
-      <p>مبلغ نهایی: <strong>{{ number_format($order->total) }} تومان</strong></p>
+      <div class="tracking-price-breakdown">
+       <p>جمع کالاها: <strong>{{ number_format($order->subtotal) }} تومان</strong></p>
+       <p>هزینه ارسال: <strong>{{ number_format($order->shipping_amount) }} تومان</strong></p>
+       <p>مبلغ نهایی: <strong>{{ number_format($order->total) }} تومان</strong></p>
+      </div>
       @if($order->shipping_carrier || $order->tracking_code)
        <div class="shipment-tracking"><h3>اطلاعات ارسال</h3>
         @if($order->shipping_carrier)<p>روش ارسال: {{ $order->shipping_carrier }}</p>@endif
