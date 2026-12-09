@@ -229,6 +229,10 @@ class AdminController extends Controller {
    'store_name'=>['required','string','max:150'],'tagline'=>['nullable','string','max:255'],
    'support_mobile'=>['nullable','regex:/^09[0-9]{9}$/'],'support_email'=>['nullable','email','max:190'],
    'address'=>['nullable','string','max:1500'],
+   // Optional legacy fields remain accepted for older integrations; current UI saves them independently.
+   'free_shipping_threshold_toman'=>['sometimes','integer','min:0','max:100000000'],
+   'ink_color'=>['sometimes','regex:/^#[0-9A-Fa-f]{6}$/'],
+   'accent_color'=>['sometimes','regex:/^#[0-9A-Fa-f]{6}$/'],
    'logo'=>['nullable','image','mimes:jpg,jpeg,png,webp,avif','max:2048'],'remove_logo'=>['nullable','boolean'],
    'hero_image'=>['nullable','image','mimes:png','max:5120'],'remove_hero_image'=>['nullable','boolean'],
   ]);
@@ -333,6 +337,28 @@ class AdminController extends Controller {
   if(!preg_match('/^09[0-9]{9}$/',$mobile))return back()->withErrors(['sms_test'=>'برای حساب کاربری شما شماره موبایل معتبر در دیتابیس ثبت نشده است.']);
   if(!$sms->sendMessageToMobile($mobile,'پیامک آزمایشی فروشگاه؛ تنظیمات پیامک فعال است.',false))return back()->withErrors(['sms_test'=>'ارسال پیامک آزمایشی ناموفق بود؛ اطلاعات پنل پیامکی را بررسی کنید.']);
   return back()->with('success','پیامک آزمایشی به شماره ثبت‌شده حساب شما ارسال شد.');
+ }
+ public function updateIntegrationCredentials(Request $request) {
+  // Backward-compatible endpoint for existing integrations; the admin UI now uses separate forms.
+  $data=$request->validate([
+   'sms_endpoint'=>['required','url','max:255','regex:/^https:\/\/(www\\.)?(0098vip\\.com|0098sms\\.com)\/sendsmslink\\.aspx$/i'],
+   'sms_sender'=>['nullable','string','max:50'],'sms_username'=>['nullable','string','max:190'],
+   'sms_password'=>['nullable','string','max:500'],'sms_domain'=>['required','string','max:20','regex:/^[A-Za-z0-9.-]+$/'],
+   'zarinpal_merchant_id'=>['nullable','uuid'],'zarinpal_environment'=>['required','in:sandbox,production'],
+   'bale_bot_token'=>['nullable','string','max:500'],
+   'bale_webhook_secret'=>['nullable','string','min:32','max:128','regex:/^[A-Za-z0-9_-]+$/'],
+  ]);
+  $settings=IntegrationSetting::current();
+  $settings->sms_endpoint=$data['sms_endpoint'];$settings->sms_domain=$data['sms_domain'];
+  if(filled($data['sms_sender']??null))$settings->sms_sender=$data['sms_sender'];
+  if(filled($data['sms_username']??null))$settings->sms_username=$data['sms_username'];
+  if(filled($data['sms_password']??null))$settings->sms_password=$data['sms_password'];
+  if(filled($data['zarinpal_merchant_id']??null))$settings->zarinpal_merchant_id=$data['zarinpal_merchant_id'];
+  $settings->zarinpal_environment=$data['zarinpal_environment'];
+  if(filled($data['bale_bot_token']??null))$settings->bale_bot_token=$data['bale_bot_token'];
+  if(filled($data['bale_webhook_secret']??null))$settings->bale_webhook_secret=$data['bale_webhook_secret'];
+  $settings->save();
+  return back()->with('success','اطلاعات اتصال سرویس‌ها ذخیره شد.');
  }
  public function updateIntegrationToggles(Request $request) {
   $data=$request->validate(['sms_enabled'=>['required','boolean'],'zarinpal_enabled'=>['required','boolean'],'card_to_card_enabled'=>['sometimes','boolean'],'bale_bot_enabled'=>['sometimes','boolean']]);
