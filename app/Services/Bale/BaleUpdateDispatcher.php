@@ -131,7 +131,7 @@ class BaleUpdateDispatcher
 
     private function customerUpdate(BaleBotService $bot, User $user, string|int $chatId, string $text, string $action): void
     {
-        if ($text === '/start' || $action === 'customer.menu' || $action === '') {
+        if ($text === '/start' || $action === 'customer.menu' || ($action === '' && $text === '')) {
             $bot->sendMessage($chatId, "سلام ".$user->name." عزیز 🌸\nبه ربات فروشگاه خوش آمدی. از منوی زیر استفاده کن.", [
                 'inline_keyboard' => [
                     [['text' => '🛍 محصولات فروشگاه', 'callback_data' => 'customer.products']],
