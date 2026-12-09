@@ -242,7 +242,7 @@ class AdminController extends Controller {
    if($request->hasFile('hero_image')){$newHero=$request->file('hero_image')->store('store/hero','public');$data['hero_image_path']=$newHero;}
    elseif($removeHero)$data['hero_image_path']=null;
    $settings->update($data);
-  } catch(\\Throwable $e) {
+  } catch(\Throwable $e) {
    if($newLogo)Storage::disk('public')->delete($newLogo);
    if($newHero)Storage::disk('public')->delete($newHero);
    throw $e;
