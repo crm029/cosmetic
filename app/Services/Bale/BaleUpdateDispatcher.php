@@ -135,7 +135,7 @@ class BaleUpdateDispatcher
             $bot->sendMessage($chatId, 'سلام '.$user->name.' عزیز 🌸\nبه ربات فروشگاه خوش آمدی. از منوی زیر استفاده کن.', [
                 'inline_keyboard' => [
                     [['text' => '🛍 محصولات فروشگاه', 'callback_data' => 'customer.products']],
-                    [['text' => '📦 سفارش‌های من', 'callback_data' => 'customer.orders']],
+                    [['text' => '📦 سفارش‌های من', 'callback_data' => 'customer.orders']],\n                    [['text' => '💬 پشتیبانی', 'callback_data' => 'customer.support']],
                     [['text' => '🔔 دریافت تخفیف‌ها و پیشنهادها', 'callback_data' => 'marketing.optin']],
                     [['text' => '🔕 لغو پیام‌های تبلیغاتی', 'callback_data' => 'marketing.optout']],
                 ],
@@ -162,7 +162,7 @@ class BaleUpdateDispatcher
             return;
         }
 
-        if ($action === 'customer.products') {
+        if ($action === 'customer.support') {\n            DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update(['support_mode' => true, 'updated_at' => now()]);\n            $bot->sendMessage($chatId, 'پیام خود را در یک پیام برای پشتیبانی بنویس. همکاران ما از طریق همین ربات پاسخ می‌دهند.');\n            return;\n        }\n\n        $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->first();\n        if ($text !== '' && $subscriber && $subscriber->support_mode) {\n            DB::table('bale_support_tickets')->insert([\n                'user_id' => $user->id,\n                'bale_user_id' => (string) $chatId,\n                'customer_name' => $user->name,\n                'mobile' => $user->mobile,\n                'message' => mb_substr($text, 0, 5000),\n                'status' => 'open',\n                'created_at' => now(),\n                'updated_at' => now(),\n            ]);\n            DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update(['support_mode' => false, 'updated_at' => now()]);\n            $bot->sendMessage($chatId, 'پیام شما برای پشتیبانی ثبت شد. پس از پاسخ همکاران، پیام را همین‌جا دریافت می‌کنی.');\n            return;\n        }\n\n        if ($action === 'customer.products') {
             $this->sendCustomerProducts($bot, $chatId);
             return;
         }
