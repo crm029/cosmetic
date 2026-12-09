@@ -3,8 +3,11 @@
 namespace App\Services\Bale;
 
 use App\Models\AdminAuditLog;
+use App\Models\Order;
+use App\Models\Product;
 use App\Models\User;
 use App\Services\BaleBotService;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -85,7 +88,7 @@ class BaleUpdateDispatcher
             try {
                 $bot->sendMessage($chatId, 'در اجرای این فرمان مشکلی پیش آمد. لطفاً دوباره تلاش کن.');
             } catch (\Throwable $ignored) {
-                // Webhook updates are acknowledged; failed jobs remain visible in queue monitoring.
+                // The queue records failed updates for later inspection.
             }
             throw $exception;
         }
@@ -100,22 +103,19 @@ class BaleUpdateDispatcher
             ->latest('id')
             ->first();
 
-        if ($existing) {
-            // The raw token is intentionally never stored, so issue a fresh one.
-            DB::table('bale_link_tokens')->where('id', $existing->id)->update([
-                'consumed_at' => now(),
+        if ($existing && filled($existing->token_encrypted)) {
+            $token = Crypt::decryptString($existing->token_encrypted);
+        } else {
+            $token = Str::random(64);
+            DB::table('bale_link_tokens')->insert([
+                'bale_user_id' => $baleUserId,
+                'token_hash' => hash('sha256', $token),
+                'token_encrypted' => Crypt::encryptString($token),
+                'expires_at' => now()->addMinutes(20),
+                'created_at' => now(),
                 'updated_at' => now(),
             ]);
         }
-
-        $token = Str::random(64);
-        DB::table('bale_link_tokens')->insert([
-            'bale_user_id' => $baleUserId,
-            'token_hash' => hash('sha256', $token),\n            'token_encrypted' => Crypt::encryptString($token),
-            'expires_at' => now()->addMinutes(20),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
 
         DB::table('bale_subscribers')->updateOrInsert(
             ['bale_user_id' => $baleUserId],
@@ -125,17 +125,14 @@ class BaleUpdateDispatcher
         $url = route('bale.connect.show', ['token' => $token], true);
         $bot->sendMessage(
             $baleUserId,
-            "سلام! برای اتصال ربات به حساب فروشگاه، لینک زیر را باز کن و با حساب خودت وارد شو.
-این لینک فقط ۲۰ دقیقه اعتبار دارد و یک‌بارمصرف است:
-".$url
+            "سلام! برای اتصال ربات به حساب فروشگاه، لینک زیر را باز کن و با حساب خودت وارد شو.\nاین لینک فقط ۲۰ دقیقه اعتبار دارد و یک‌بارمصرف است:\n".$url
         );
     }
 
     private function customerUpdate(BaleBotService $bot, User $user, string|int $chatId, string $text, string $action): void
     {
         if ($text === '/start' || $action === 'customer.menu' || $action === '') {
-            $bot->sendMessage($chatId, 'سلام '.$user->name.' عزیز 🌸
-به ربات فروشگاه خوش آمدی. از منوی زیر استفاده کن.', [
+            $bot->sendMessage($chatId, "سلام ".$user->name." عزیز 🌸\nبه ربات فروشگاه خوش آمدی. از منوی زیر استفاده کن.", [
                 'inline_keyboard' => [
                     [['text' => '🛍 محصولات فروشگاه', 'callback_data' => 'customer.products']],
                     [['text' => '📦 سفارش‌های من', 'callback_data' => 'customer.orders']],
@@ -167,7 +164,8 @@ class BaleUpdateDispatcher
         }
 
         if ($action === 'customer.support') {
-            DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update(['support_mode' => true, 'updated_at' => now()]);
+            DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)
+                ->update(['support_mode' => true, 'updated_at' => now()]);
             $bot->sendMessage($chatId, 'پیام خود را در یک پیام برای پشتیبانی بنویس. همکاران ما از طریق همین ربات پاسخ می‌دهند.');
             return;
         }
@@ -184,7 +182,8 @@ class BaleUpdateDispatcher
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
-            DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update(['support_mode' => false, 'updated_at' => now()]);
+            DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)
+                ->update(['support_mode' => false, 'updated_at' => now()]);
             $bot->sendMessage($chatId, 'پیام شما برای پشتیبانی ثبت شد. پس از پاسخ همکاران، پیام را همین‌جا دریافت می‌کنی.');
             return;
         }
@@ -195,11 +194,11 @@ class BaleUpdateDispatcher
         }
 
         if ($action === 'customer.orders') {
-            $orders = \App\Models\Order::where('user_id', $user->id)->latest()->limit(8)->get();
+            $orders = Order::where('user_id', $user->id)->latest()->limit(8)->get();
             $lines = $orders->map(fn ($order) => $order->order_number.' | '.number_format($order->total).' تومان | '.$order->status);
-            $bot->sendMessage($chatId, $lines->isEmpty() ? 'هنوز سفارشی در حساب شما ثبت نشده است.' : "سفارش‌های شما:
-".implode("
-", $lines->all()));
+            $bot->sendMessage($chatId, $lines->isEmpty()
+                ? 'هنوز سفارشی در حساب شما ثبت نشده است.'
+                : "سفارش‌های شما:\n".implode("\n", $lines->all()));
             return;
         }
 
@@ -213,7 +212,7 @@ class BaleUpdateDispatcher
 
     private function sendCustomerProducts(BaleBotService $bot, string|int $chatId, ?string $term = null): void
     {
-        $query = \App\Models\Product::where('is_active', true)->with('category')->latest();
+        $query = Product::where('is_active', true)->with('category')->latest();
         if ($term) {
             $query->where(function ($builder) use ($term) {
                 $builder->where('name', 'like', '%'.$term.'%')
@@ -221,6 +220,7 @@ class BaleUpdateDispatcher
                     ->orWhere('sku', 'like', '%'.$term.'%');
             });
         }
+
         $products = $query->limit(8)->get();
         if ($products->isEmpty()) {
             $bot->sendMessage($chatId, 'محصولی با این مشخصات پیدا نشد.');
@@ -230,11 +230,6 @@ class BaleUpdateDispatcher
         $lines = $products->map(fn ($product) =>
             $product->name.' | '.number_format($product->price).' تومان'.($product->stock > 0 ? ' | موجود' : ' | ناموجود')
         );
-        $bot->sendMessage($chatId, "محصولات فروشگاه:
-".implode("
-", $lines->all())."
-
-برای جست‌وجو، نام یا برند محصول را ارسال کن.
-".route('shop', [], true));
+        $bot->sendMessage($chatId, "محصولات فروشگاه:\n".implode("\n", $lines->all())."\n\nبرای جست‌وجو، نام یا برند محصول را ارسال کن.\n".route('shop', [], true));
     }
 }
