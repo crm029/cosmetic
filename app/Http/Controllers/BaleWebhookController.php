@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\ProcessBaleUpdate;
 use App\Models\IntegrationSetting;
-use App\Services\Bale\BaleUpdateDispatcher;
 use App\Services\BaleBotService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class BaleWebhookController extends Controller
 {
@@ -27,7 +28,7 @@ class BaleWebhookController extends Controller
         return back()->with('success', 'وب‌هوک بله با موفقیت ثبت شد. اکنون وضعیت ربات را از بخش سرویس‌های آنلاین فعال کنید.');
     }
 
-    public function handle(Request $request, string $secret, BaleUpdateDispatcher $dispatcher, BaleBotService $bot)
+    public function handle(Request $request, string $secret)
     {
         $settings = IntegrationSetting::current();
 
@@ -39,12 +40,25 @@ class BaleWebhookController extends Controller
         );
 
         $update = $request->validate([
-            'update_id' => ['nullable', 'integer'],
+            'update_id' => ['required', 'integer', 'min:1'],
             'message' => ['nullable', 'array'],
             'callback_query' => ['nullable', 'array'],
         ]);
 
-        $dispatcher->dispatch($request, $update, $bot);
+        $inserted = DB::table('bale_updates')->insertOrIgnore([
+            'update_id' => (int) $update['update_id'],
+            'payload' => json_encode($update, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        if ($inserted) {
+            ProcessBaleUpdate::dispatch(
+                (int) $update['update_id'],
+                $update,
+                $request->ip()
+            )->onQueue('bale');
+        }
 
         return response()->json(['ok' => true]);
     }
