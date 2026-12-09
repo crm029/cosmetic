@@ -34,6 +34,9 @@ class BaleLinkController extends Controller
         $user = $request->user();
 
         abort_unless($user && $user->is_active, 403, 'حساب کاربری فعال نیست.');
+        if ($user->isStaffAccount()) {
+            abort_unless($user->totp_enabled_at && $request->session()->boolean('admin_mfa_verified'), 403, 'ابتدا ورود دومرحله‌ای حساب مدیریتی را تکمیل کنید.');
+        }
 
         $result = DB::transaction(function () use ($hash, $user) {
             $link = DB::table('bale_link_tokens')
