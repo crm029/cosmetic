@@ -5,8 +5,9 @@ namespace App\Services\Bale;
 use App\Models\AdminAuditLog;
 use App\Models\User;
 use App\Services\BaleBotService;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class BaleUpdateDispatcher
 {
@@ -20,7 +21,7 @@ class BaleUpdateDispatcher
     ) {
     }
 
-    public function dispatch(Request $request, array $update, BaleBotService $bot): void
+    public function dispatch(array $update, BaleBotService $bot, ?string $ipAddress = null): void
     {
         $message = $update['message'] ?? null;
         $callback = $update['callback_query'] ?? null;
@@ -32,23 +33,26 @@ class BaleUpdateDispatcher
         $chatType = data_get($message, 'chat.type', data_get($callback, 'message.chat.type'));
         if ($chatType !== 'private' || (string) $chatId !== (string) $senderId) return;
 
+        $text = trim((string) data_get($message, 'text', ''));
+        $action = (string) data_get($callback, 'data', '');
         $user = User::where('bale_user_id', (string) $senderId)->first();
-        if (!$user || !$user->is_active) {
-            try {
-                $bot->sendMessage($chatId, 'حساب شما به پنل فروشگاه متصل نیست یا غیرفعال است.\nشناسه عددی بله شما: '.(string) $senderId.'\nاین شناسه را برای سوپرادمین فروشگاه بفرستید تا در بخش مدیریت کارکنان به حساب شما متصل کند.');
-            } catch (\Throwable $exception) {
-                Log::warning('Bale bot could not reply to an unlinked user.');
-            }
+
+        if (!$user) {
+            $this->sendLinkInstructions((string) $senderId, $bot);
             return;
         }
 
-        $text = trim((string) data_get($message, 'text', ''));
-        $action = (string) data_get($callback, 'data', '');
+        if (!$user->is_active) {
+            $bot->sendMessage($chatId, 'حساب شما غیرفعال است. برای راهنمایی با پشتیبانی فروشگاه تماس بگیرید.');
+            return;
+        }
 
         try {
             if ($callback) $bot->answerCallback((string) data_get($callback, 'id'));
 
-            if ($text === '/start' || $action === 'menu') {
+            if (!$user->isStaffAccount()) {
+                $this->customerUpdate($bot, $user, $chatId, $text, $action);
+            } elseif ($text === '/start' || $action === 'menu') {
                 $this->menu->send($bot, $user, $chatId);
             } elseif ($action === 'orders.pending') {
                 $this->orders->pending($bot, $user, $chatId);
@@ -63,7 +67,7 @@ class BaleUpdateDispatcher
             } elseif ($text !== '' && !str_starts_with($text, '/')) {
                 $this->products->search($bot, $user, $chatId, $text);
             } else {
-                app(BaleMenuService::class)->send($bot, $user, $chatId);
+                $this->menu->send($bot, $user, $chatId);
             }
 
             AdminAuditLog::create([
@@ -71,7 +75,7 @@ class BaleUpdateDispatcher
                 'source' => 'bale',
                 'action' => 'bot.command',
                 'metadata' => ['action' => $action ?: ($text === '/start' ? 'start' : 'message')],
-                'ip_address' => $request->ip(),
+                'ip_address' => $ipAddress,
             ]);
         } catch (\Throwable $exception) {
             Log::warning('Bale bot command failed.', [
@@ -81,8 +85,122 @@ class BaleUpdateDispatcher
             try {
                 $bot->sendMessage($chatId, 'در اجرای این فرمان مشکلی پیش آمد. لطفاً دوباره تلاش کن.');
             } catch (\Throwable $ignored) {
-                // Keep webhook response successful so Bale does not retry indefinitely.
+                // Webhook updates are acknowledged; failed jobs remain visible in queue monitoring.
             }
+            throw $exception;
         }
+    }
+
+    private function sendLinkInstructions(string $baleUserId, BaleBotService $bot): void
+    {
+        $existing = DB::table('bale_link_tokens')
+            ->where('bale_user_id', $baleUserId)
+            ->whereNull('consumed_at')
+            ->where('expires_at', '>', now())
+            ->latest('id')
+            ->first();
+
+        if ($existing) {
+            // The raw token is intentionally never stored, so issue a fresh one.
+            DB::table('bale_link_tokens')->where('id', $existing->id)->update([
+                'consumed_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $token = Str::random(64);
+        DB::table('bale_link_tokens')->insert([
+            'bale_user_id' => $baleUserId,
+            'token_hash' => hash('sha256', $token),
+            'expires_at' => now()->addMinutes(20),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('bale_subscribers')->updateOrInsert(
+            ['bale_user_id' => $baleUserId],
+            ['started_at' => now(), 'updated_at' => now(), 'created_at' => now()]
+        );
+
+        $url = route('bale.connect.show', ['token' => $token], true);
+        $bot->sendMessage(
+            $baleUserId,
+            "سلام! برای اتصال ربات به حساب فروشگاه، لینک زیر را باز کن و با حساب خودت وارد شو.\nاین لینک فقط ۲۰ دقیقه اعتبار دارد و یک‌بارمصرف است:\n".$url
+        );
+    }
+
+    private function customerUpdate(BaleBotService $bot, User $user, string|int $chatId, string $text, string $action): void
+    {
+        if ($text === '/start' || $action === 'customer.menu' || $action === '') {
+            $bot->sendMessage($chatId, 'سلام '.$user->name.' عزیز 🌸\nبه ربات فروشگاه خوش آمدی. از منوی زیر استفاده کن.', [
+                'inline_keyboard' => [
+                    [['text' => '🛍 محصولات فروشگاه', 'callback_data' => 'customer.products']],
+                    [['text' => '📦 سفارش‌های من', 'callback_data' => 'customer.orders']],
+                    [['text' => '🔔 دریافت تخفیف‌ها و پیشنهادها', 'callback_data' => 'marketing.optin']],
+                    [['text' => '🔕 لغو پیام‌های تبلیغاتی', 'callback_data' => 'marketing.optout']],
+                ],
+            ]);
+            return;
+        }
+
+        if ($action === 'marketing.optin' || $action === 'marketing.optout') {
+            $enabled = $action === 'marketing.optin';
+            DB::table('bale_subscribers')->updateOrInsert(
+                ['bale_user_id' => (string) $chatId],
+                [
+                    'user_id' => $user->id,
+                    'marketing_opt_in' => $enabled,
+                    'opted_in_at' => $enabled ? now() : null,
+                    'opted_out_at' => $enabled ? null : now(),
+                    'updated_at' => now(),
+                    'created_at' => now(),
+                ]
+            );
+            $bot->sendMessage($chatId, $enabled
+                ? 'عضویت شما در اعلان تخفیف‌ها فعال شد. هر زمان بخواهید می‌توانید لغوش کنید.'
+                : 'ارسال پیام‌های تبلیغاتی برای شما غیرفعال شد.');
+            return;
+        }
+
+        if ($action === 'customer.products') {
+            $this->sendCustomerProducts($bot, $chatId);
+            return;
+        }
+
+        if ($action === 'customer.orders') {
+            $orders = \App\Models\Order::where('user_id', $user->id)->latest()->limit(8)->get();
+            $lines = $orders->map(fn ($order) => $order->order_number.' | '.number_format($order->total).' تومان | '.$order->status);
+            $bot->sendMessage($chatId, $lines->isEmpty() ? 'هنوز سفارشی در حساب شما ثبت نشده است.' : "سفارش‌های شما:\n".implode("\n", $lines->all()));
+            return;
+        }
+
+        if ($text !== '' && !str_starts_with($text, '/')) {
+            $this->sendCustomerProducts($bot, $chatId, $text);
+            return;
+        }
+
+        $this->customerUpdate($bot, $user, $chatId, '/start', '');
+    }
+
+    private function sendCustomerProducts(BaleBotService $bot, string|int $chatId, ?string $term = null): void
+    {
+        $query = \App\Models\Product::where('is_active', true)->with('category')->latest();
+        if ($term) {
+            $query->where(function ($builder) use ($term) {
+                $builder->where('name', 'like', '%'.$term.'%')
+                    ->orWhere('brand', 'like', '%'.$term.'%')
+                    ->orWhere('sku', 'like', '%'.$term.'%');
+            });
+        }
+        $products = $query->limit(8)->get();
+        if ($products->isEmpty()) {
+            $bot->sendMessage($chatId, 'محصولی با این مشخصات پیدا نشد.');
+            return;
+        }
+
+        $lines = $products->map(fn ($product) =>
+            $product->name.' | '.number_format($product->price).' تومان'.($product->stock > 0 ? ' | موجود' : ' | ناموجود')
+        );
+        $bot->sendMessage($chatId, "محصولات فروشگاه:\n".implode("\n", $lines->all())."\n\nبرای جست‌وجو، نام یا برند محصول را ارسال کن.\n".route('shop', [], true));
     }
 }
