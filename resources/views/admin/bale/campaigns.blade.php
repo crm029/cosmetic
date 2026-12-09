@@ -13,9 +13,19 @@
   <form method="POST" action="{{ route('admin.bale.campaigns.store') }}" class="form-grid">
    @csrf
    <label>عنوان کمپین<input name="title" required maxlength="160" value="{{ old('title') }}"></label>
-   <label>متن پیام<textarea name="message" required maxlength="3500" rows="5">{{ old('message') }}</textarea></label>
+   <label>متن پیام<textarea name="message" required maxlength="3000" rows="5">{{ old('message') }}</textarea></label>
+   <label>محصول مرتبط (اختیاری)
+    <select name="product_id">
+     <option value="">بدون محصول مشخص</option>
+     @foreach($products as $product)
+      <option value="{{ $product->id }}" @selected(old('product_id') == $product->id)>{{ $product->name }} — {{ number_format($product->price) }} تومان</option>
+     @endforeach
+    </select>
+   </label>
+   <label>عنوان تخفیف (اختیاری)<input name="discount_label" maxlength="120" value="{{ old('discount_label') }}" placeholder="مثلاً ۲۰٪ تخفیف تا پایان هفته"></label>
    <label>لینک تصویر (اختیاری، HTTPS)<input type="url" name="image_url" value="{{ old('image_url') }}" placeholder="https://..."></label>
    <label>زمان ارسال (اختیاری)<input type="datetime-local" name="scheduled_at" value="{{ old('scheduled_at') }}"></label>
+   <p class="settings-hint">قبل از ارسال، متن و محصول انتخابی را بررسی کن. ارسال فقط برای مشترکان دارای رضایت فعال انجام می‌شود.</p>
    <button class="button button-dark" type="submit">ثبت و زمان‌بندی کمپین</button>
   </form>
  </div>
