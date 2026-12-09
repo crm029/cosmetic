@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Jobs\SendBaleCampaign;
 use App\Models\AdminAuditLog;
+use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -14,15 +15,18 @@ class BaleCampaignController extends Controller
     {
         $campaigns = DB::table('bale_campaigns')->latest()->paginate(20);
         $subscribers = DB::table('bale_subscribers')->where('marketing_opt_in', true)->count();
+        $products = Product::where('is_active', true)->orderBy('name')->get(['id', 'name', 'price']);
 
-        return view('admin.bale.campaigns', compact('campaigns', 'subscribers'));
+        return view('admin.bale.campaigns', compact('campaigns', 'subscribers', 'products'));
     }
 
     public function store(Request $request)
     {
         $data = $request->validate([
             'title' => ['required', 'string', 'max:160'],
-            'message' => ['required', 'string', 'max:3500'],
+            'message' => ['required', 'string', 'max:3000'],
+            'product_id' => ['nullable', 'integer', 'exists:products,id'],
+            'discount_label' => ['nullable', 'string', 'max:120'],
             'image_url' => ['nullable', 'url', 'max:2048'],
             'scheduled_at' => ['nullable', 'date', 'after_or_equal:now'],
         ]);
@@ -35,6 +39,8 @@ class BaleCampaignController extends Controller
             $id = DB::table('bale_campaigns')->insertGetId([
                 'title' => $data['title'],
                 'message' => $data['message'],
+                'product_id' => $data['product_id'] ?? null,
+                'discount_label' => $data['discount_label'] ?? null,
                 'image_url' => $data['image_url'] ?? null,
                 'status' => !empty($data['scheduled_at']) && now()->lt($data['scheduled_at']) ? 'scheduled' : 'queued',
                 'scheduled_at' => $data['scheduled_at'] ?? now(),
@@ -66,11 +72,14 @@ class BaleCampaignController extends Controller
         $pending = DB::table('bale_campaign_recipients')->where('campaign_id', $campaignId)->count();
 
         if ($pending === 0) {
-            DB::table('bale_campaigns')->where('id', $campaignId)->update(['status' => 'no_recipients', 'finished_at' => now()]);
+            DB::table('bale_campaigns')->where('id', $campaignId)->update([
+                'status' => 'no_recipients',
+                'finished_at' => now(),
+            ]);
         } else {
             SendBaleCampaign::dispatch($campaignId)
                 ->onQueue('bale')
-                ->delay($campaign->scheduled_at ? \Illuminate\Support\Carbon::parse($campaign->scheduled_at) : now());
+                ->delay(\Illuminate\Support\Carbon::parse($campaign->scheduled_at));
         }
 
         AdminAuditLog::create([
