@@ -91,6 +91,8 @@ Route::middleware(['auth','admin','permission:catalog.view'])->prefix('admin')->
  Route::post('/coupons',[AdminController::class,'storeCoupon'])->middleware('permission:settings.manage')->name('coupons.store');
  Route::patch('/coupons/{coupon}/toggle',[AdminController::class,'toggleCoupon'])->middleware('permission:settings.manage')->name('coupons.toggle');
  Route::put('/settings',[AdminController::class,'updateSettings'])->middleware('permission:settings.manage')->name('settings.update');
+ Route::put('/settings/shipping',[AdminController::class,'updateShippingSettings'])->middleware('permission:settings.manage')->name('settings.shipping');
+ Route::put('/settings/theme',[AdminController::class,'updateThemeSettings'])->middleware('permission:settings.manage')->name('settings.theme');
  Route::post('/delivery-options',[AdminController::class,'storeDeliveryOption'])->middleware('permission:settings.manage')->name('delivery-options.store');
  Route::put('/delivery-options/{deliveryOption}',[AdminController::class,'updateDeliveryOption'])->middleware('permission:settings.manage')->name('delivery-options.update');
  Route::patch('/delivery-options/{deliveryOption}/toggle',[AdminController::class,'toggleDeliveryOption'])->middleware('permission:settings.manage')->name('delivery-options.toggle');
