@@ -98,6 +98,7 @@ Route::middleware(['auth','admin','permission:catalog.view'])->prefix('admin')->
  Route::patch('/delivery-options/{deliveryOption}/toggle',[AdminController::class,'toggleDeliveryOption'])->middleware('permission:settings.manage')->name('delivery-options.toggle');
  Route::delete('/delivery-options/{deliveryOption}',[AdminController::class,'deleteDeliveryOption'])->middleware('permission:settings.manage')->name('delivery-options.delete');
  Route::patch('/integrations/toggles',[AdminController::class,'updateIntegrationToggles'])->middleware('permission:integrations.manage')->name('integrations.toggles');
+ Route::put('/integrations/credentials',[AdminController::class,'updateIntegrationCredentials'])->middleware('superadmin')->name('integrations.credentials');
  Route::put('/integrations/card-to-card',[AdminController::class,'updateCardToCardSettings'])->middleware('permission:settings.manage')->name('integrations.card-to-card');
  Route::put('/integrations/sms/credentials',[AdminController::class,'updateSmsCredentials'])->middleware('superadmin')->name('integrations.sms.credentials');
  Route::post('/integrations/sms/test',[AdminController::class,'testSms'])->middleware(['permission:integrations.manage','throttle:3,1'])->name('integrations.sms.test');
