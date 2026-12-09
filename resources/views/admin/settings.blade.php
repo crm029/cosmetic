@@ -15,8 +15,8 @@
 @if(auth()->user()->is_super_admin)<button type="button" class="settings-tab" role="tab" aria-selected="false" aria-controls="settings-panel-credentials" data-settings-tab="settings-panel-credentials"><span>07</span> اطلاعات اتصال</button>@endif
 </nav>
 <div class="settings-tab-content">
-<form class="admin-form settings-form settings-main-form" method="POST" enctype="multipart/form-data" action="{{ route('admin.settings.update') }}">@csrf @method('PUT')
 <div class="settings-tab-panel is-active" id="settings-panel-store" role="tabpanel">
+<form class="admin-form settings-form settings-main-form" method="POST" enctype="multipart/form-data" action="{{ route('admin.settings.update') }}">@csrf @method('PUT')
 <h3>مشخصات فروشگاه</h3>
 <label>نام فروشگاه<input name="store_name" value="{{ old('store_name',$settings->store_name) }}" maxlength="150" required></label>
 <label>شعار کوتاه فروشگاه<input name="tagline" value="{{ old('tagline',$settings->tagline) }}" maxlength="255"></label>
@@ -29,8 +29,11 @@
 <label>شماره پشتیبانی<input name="support_mobile" value="{{ old('support_mobile',$settings->support_mobile) }}" placeholder="09xxxxxxxxx"></label>
 <label>ایمیل پشتیبانی<input type="email" name="support_email" value="{{ old('support_email',$settings->support_email) }}"></label>
 <label class="full-field">نشانی فروشگاه<textarea name="address" rows="3">{{ old('address',$settings->address) }}</textarea></label>
+<button class="button button-dark" type="submit">ذخیره مشخصات فروشگاه</button>
+</form>
 </div>
 <div class="settings-tab-panel" id="settings-panel-card" role="tabpanel" hidden>
+<form class="admin-form settings-form" method="POST" action="{{ route('admin.integrations.card-to-card') }}">@csrf @method('PUT')
 <h3>اطلاعات کارت‌به‌کارت</h3>
 <p class="settings-hint full-field">تا دو کارت بانکی می‌توانی ثبت کنی؛ هر دو در فاکتور پرداخت کارت‌به‌کارت نمایش داده می‌شوند تا در صورت اختلال یکی، مشتری از کارت دیگر استفاده کند.</p>
 <label>نام صاحب کارت اول<input name="card_to_card_holder" value="{{ old('card_to_card_holder',$integrationSettings->card_to_card_holder) }}" maxlength="160"></label>
@@ -39,19 +42,25 @@
 <label>نام صاحب کارت دوم<input name="card_to_card2_holder" value="{{ old('card_to_card2_holder',$integrationSettings->card_to_card2_holder) }}" maxlength="160"></label>
 <label>شماره کارت دوم<input name="card_to_card2_number" value="{{ old('card_to_card2_number',$integrationSettings->card_to_card2_number) }}" maxlength="24" inputmode="numeric" placeholder="۱۶ رقم"></label>
 <label class="full-field">شماره شبا دوم (اختیاری)<input name="card_to_card2_iban" value="{{ old('card_to_card2_iban',$integrationSettings->card_to_card2_iban) }}" maxlength="26"></label>
+<button class="button button-dark" type="submit">ذخیره اطلاعات کارت‌به‌کارت</button>
+</form>
 </div>
 <div class="settings-tab-panel" id="settings-panel-shipping" role="tabpanel" hidden>
+<form class="admin-form settings-form" method="POST" action="{{ route('admin.settings.update') }}">@csrf @method('PUT')
 <h3>ارسال رایگان بر اساس مبلغ خرید</h3>
 <label class="full-field">حداقل مبلغ خرید برای رایگان شدن روش‌های ارسال (تومان)<input type="number" name="free_shipping_threshold_toman" min="0" value="{{ old('free_shipping_threshold_toman',$settings->free_shipping_threshold_toman) }}" required></label>
 <p class="settings-hint full-field">برای غیرفعال‌کردن ارسال رایگان خودکار، مقدار را صفر قرار بده. هزینه هر روش از بخش «مدیریت روش‌های دریافت» تعیین می‌شود.</p>
+<button class="button button-dark" type="submit">ذخیره تنظیمات ارسال</button>
+</form>
 </div>
 <div class="settings-tab-panel" id="settings-panel-theme" role="tabpanel" hidden>
+<form class="admin-form settings-form" method="POST" action="{{ route('admin.settings.update') }}">@csrf @method('PUT')
 <h3>رنگ‌بندی قالب</h3>
 <label>رنگ اصلی<input type="color" name="ink_color" value="{{ old('ink_color',$settings->ink_color) }}" required></label>
 <label>رنگ تأکیدی<input type="color" name="accent_color" value="{{ old('accent_color',$settings->accent_color) }}" required></label>
-<button class="button button-dark" type="submit">ذخیره تنظیمات ←</button>
-</div>
+<button class="button button-dark" type="submit">ذخیره رنگ‌بندی قالب ←</button>
 </form>
+</div>
 <div class="settings-tab-panel" id="settings-panel-delivery" role="tabpanel" hidden>
 <section class="admin-panel delivery-admin-panel">
  <div class="delivery-admin-heading"><div><span class="eyebrow">DELIVERY CONFIGURATION</span><h2>مدیریت روش‌های دریافت</h2><p class="settings-hint">روش‌های فعال در صفحه تسویه‌حساب مشتری نمایش داده می‌شوند. قیمت هر روش مستقل است و با انتخاب آن در مبلغ سفارش محاسبه می‌شود.</p></div></div>
@@ -112,30 +121,38 @@
 <section class="admin-panel integration-settings-panel">
  <h2>اطلاعات اتصال سرویس‌ها · ویژه سوپرادمین</h2>
  <p class="settings-hint">رمز پیامک و مرچنت‌آیدی زرین‌پال به‌صورت رمزنگاری‌شده در دیتابیس ذخیره می‌شوند. برای حفظ مقدار قبلی، فیلد رمز را خالی بگذار.</p>
- <form method="POST" action="{{ route('admin.integrations.credentials') }}" class="admin-form">
+ <form method="POST" action="{{ route('admin.integrations.sms.credentials') }}" class="admin-form">
   @csrf @method('PUT')
   <h3>پنل پیامکی 0098</h3>
-  <label class="full-field">آدرس کامل API
-   <input type="url" name="sms_endpoint" value="{{ old('sms_endpoint',$integrationSettings->sms_endpoint ?: 'https://www.0098vip.com/sendsmslink.aspx') }}" required maxlength="255">
-  </label>
+  <label class="full-field">آدرس کامل API<input type="url" name="sms_endpoint" value="{{ old('sms_endpoint',$integrationSettings->sms_endpoint ?: 'https://www.0098vip.com/sendsmslink.aspx') }}" required maxlength="255"></label>
   <label>شماره فرستنده (FROM)<input name="sms_sender" value="{{ old('sms_sender',$integrationSettings->sms_sender) }}" required maxlength="50"></label>
   <label>نام کاربری (USERNAME)<input name="sms_username" value="{{ old('sms_username',$integrationSettings->sms_username) }}" required maxlength="190" autocomplete="off"></label>
   <label>رمز عبور (PASSWORD)<input type="password" name="sms_password" value="" maxlength="500" autocomplete="new-password" placeholder="{{ $integrationSettings->sms_password ? 'رمز ذخیره شده؛ برای تغییر وارد کن' : 'رمز پنل پیامکی' }}"></label>
-  <label>پارامتر DOMAIN<input name="sms_domain" value="{{ old('sms_domain',$integrationSettings->sms_domain ?: '0098') }}" maxlength="20"></label>
-  <p class="settings-hint full-field">دامنه API در آدرس بالا تنظیم می‌شود؛ مقدار پارامتر DOMAIN طبق مستندات 0098 برابر 0098 است.</p>
+  <label>پارامتر DOMAIN<input name="sms_domain" value="{{ old('sms_domain',$integrationSettings->sms_domain ?: '0098') }}" maxlength="20" required></label>
+  <button class="button button-dark" type="submit">ذخیره اطلاعات پیامک</button>
+ </form>
+ <form method="POST" action="{{ route('admin.integrations.sms.test') }}" class="admin-form">
+  @csrf
+  <h3>تست ارسال پیامک</h3>
+  <p class="settings-hint">پیامک آزمایشی به شماره موبایل ثبت‌شده برای حساب مدیر فعلی در دیتابیس ارسال می‌شود.</p>
+  <button class="button button-dark" type="submit">ارسال پیامک آزمایشی به شماره من</button>
+ </form>
+ <form method="POST" action="{{ route('admin.integrations.bale.credentials') }}" class="admin-form">
+  @csrf @method('PUT')
   <h3>ربات تعاملی بله</h3>
   <label class="full-field">توکن ربات بله<input type="password" name="bale_bot_token" value="" maxlength="500" autocomplete="new-password" placeholder="{{ $integrationSettings->bale_bot_token ? 'توکن ذخیره شده؛ برای تغییر وارد کن' : 'توکن دریافتی از BotFather' }}"></label>
   <label class="full-field">کلید محرمانه وب‌هوک<input type="password" name="bale_webhook_secret" value="" minlength="32" maxlength="128" autocomplete="new-password" placeholder="{{ $integrationSettings->bale_webhook_secret ? 'کلید ذخیره شده؛ برای تغییر وارد کن' : 'یک کلید تصادفی حداقل ۳۲ کاراکتری' }}"></label>
-  <p class="settings-hint full-field">توکن و کلید وب‌هوک رمزنگاری‌شده ذخیره می‌شوند. نشانی وب‌هوک پس از ذخیره تنظیمات از مسیر اختصاصی بله قابل اتصال است.</p>
+  <button class="button button-dark" type="submit">ذخیره اطلاعات بله</button>
+ </form>
+ <form method="POST" action="{{ route('admin.integrations.zarinpal.credentials') }}" class="admin-form">
+  @csrf @method('PUT')
   <h3>درگاه زرین‌پال</h3>
   <label class="full-field">مرچنت‌آیدی<input type="password" name="zarinpal_merchant_id" value="" maxlength="36" autocomplete="new-password" placeholder="{{ $integrationSettings->zarinpal_merchant_id ? 'مرچنت‌آیدی ذخیره شده؛ برای تغییر وارد کن' : 'UUID مرچنت‌آیدی زرین‌پال' }}"></label>
-  <label>محیط درگاه
-   <select name="zarinpal_environment" required>
-    <option value="sandbox" @selected(old('zarinpal_environment',$integrationSettings->zarinpal_environment)==='sandbox')>آزمایشی (Sandbox)</option>
-    <option value="production" @selected(old('zarinpal_environment',$integrationSettings->zarinpal_environment)==='production')>واقعی (Production)</option>
-   </select>
-  </label>
-  <button class="button button-dark" type="submit">ذخیره اطلاعات محرمانه</button>
+  <label>محیط درگاه<select name="zarinpal_environment" required>
+   <option value="sandbox" @selected(old('zarinpal_environment',$integrationSettings->zarinpal_environment)==='sandbox')>آزمایشی (Sandbox)</option>
+   <option value="production" @selected(old('zarinpal_environment',$integrationSettings->zarinpal_environment)==='production')>واقعی (Production)</option>
+  </select></label>
+  <button class="button button-dark" type="submit">ذخیره اطلاعات زرین‌پال</button>
  </form>
  <form method="POST" action="{{ route('admin.integrations.bale.register') }}" class="admin-form">
   @csrf
