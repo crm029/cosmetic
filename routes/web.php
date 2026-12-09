@@ -41,7 +41,7 @@ Route::get('/terms',fn()=>view('pages.terms',['seoTitle'=>'قوانین خرید
 Route::get('/faq',fn()=>view('pages.faq',['seoTitle'=>'پرسش‌های متداول | '.StoreSetting::current()->store_name,'seoDescription'=>'پاسخ پرسش‌های رایج درباره خرید، پرداخت و پیگیری سفارش.']))->name('faq');
 Route::get('/contact',[ContactController::class,'index'])->name('contact.index');
 Route::post('/contact',[ContactController::class,'store'])->middleware('throttle:5,1')->name('contact.store');
-Route::post('/integrations/bale/webhook/{secret}',[BaleWebhookController::class,'handle'])->where('secret','[A-Za-z0-9_-]{32,128}')->middleware('throttle:120,1')->name('integrations.bale.webhook');
+Route::get('/bale/connect/{token}',[BaleLinkController::class,'show'])->where('token','[A-Za-z0-9]{64}')->name('bale.connect.show');\nRoute::post('/bale/connect/{token}',[BaleLinkController::class,'connect'])->where('token','[A-Za-z0-9]{64}')->middleware(['auth','throttle:10,1'])->name('bale.connect.complete');\nRoute::post('/integrations/bale/webhook/{secret}',[BaleWebhookController::class,'handle'])->where('secret','[A-Za-z0-9_-]{32,128}')->middleware('throttle:120,1')->name('integrations.bale.webhook');
 Route::get('/order/{order:order_number}/receipt',[OrderReceiptController::class,'show'])->middleware('signed')->name('orders.receipt');
 Route::post('/order/{order:order_number}/card-transfer/receipt',[CardTransferController::class,'upload'])->middleware(['signed','throttle:5,10'])->name('orders.card-transfer.receipt');
 Route::get('/order/track',[OrderTrackingController::class,'index'])->name('orders.track');
