@@ -5,13 +5,15 @@ namespace Tests\Feature;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Crypt;
 use Tests\TestCase;
 
 class StaffAccessTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_superadmin_can_assign_staff_role_and_bale_identity(): void
+    public function test_superadmin_can_assign_staff_role_but_cannot_manually_set_bale_identity(): void
     {
         $superadmin = User::factory()->create(['is_admin' => true, 'is_super_admin' => true]);
         $staff = User::factory()->create(['is_admin' => false]);
@@ -25,28 +27,69 @@ class StaffAccessTest extends TestCase
 
         $this->assertDatabaseHas('users', [
             'id' => $staff->id,
-            'bale_user_id' => '987654321',
+            'bale_user_id' => null,
             'is_active' => 1,
         ]);
         $this->assertTrue($staff->fresh()->hasRole('warehouse'));
     }
 
-    public function test_superadmin_can_link_own_bale_identity_without_changing_protected_access(): void
+    public function test_staff_bale_identity_is_saved_after_authenticated_one_time_link_confirmation(): void
     {
-        $superadmin = User::factory()->create([
-            'is_admin' => true,
-            'is_super_admin' => true,
+        $staff = User::factory()->create([
+            'is_admin' => false,
+            'is_super_admin' => false,
             'is_active' => true,
+            'totp_enabled_at' => now(),
+        ]);
+        $staff->roles()->attach(Role::where('name', 'seller')->firstOrFail());
+
+        $token = str_repeat('T', 64);
+        DB::table('bale_link_tokens')->insert([
+            'bale_user_id' => '123456789',
+            'token_hash' => hash('sha256', $token),
+            'token_encrypted' => Crypt::encryptString($token),
+            'expires_at' => now()->addMinutes(20),
+            'created_at' => now(),
+            'updated_at' => now(),
         ]);
 
-        $this->actingAsAdmin($superadmin)
-            ->put(route('admin.staff.update', $superadmin), [
-                'bale_user_id' => '123456789',
-            ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($staff)->withSession(['admin_mfa_verified' => true])
+            ->post(route('bale.connect.complete', $token))
+            ->assertRedirect(route('home'))
+            ->assertSessionHas('success');
 
-        $this->assertSame('123456789', $superadmin->fresh()->bale_user_id);
-        $this->assertTrue($superadmin->fresh()->is_super_admin);
-        $this->assertTrue($superadmin->fresh()->is_active);
+        $this->assertSame('123456789', $staff->fresh()->bale_user_id);
+        $this->assertDatabaseHas('bale_link_tokens', [
+            'token_hash' => hash('sha256', $token),
+        ]);
+        $this->assertNotNull(DB::table('bale_link_tokens')->where('token_hash', hash('sha256', $token))->value('consumed_at'));
+    }
+
+    public function test_staff_linking_requires_mfa_verification(): void
+    {
+        $staff = User::factory()->create([
+            'is_admin' => false,
+            'is_super_admin' => false,
+            'is_active' => true,
+            'totp_enabled_at' => now(),
+        ]);
+        $staff->roles()->attach(Role::where('name', 'seller')->firstOrFail());
+
+        $token = str_repeat('U', 64);
+        DB::table('bale_link_tokens')->insert([
+            'bale_user_id' => '123456788',
+            'token_hash' => hash('sha256', $token),
+            'token_encrypted' => Crypt::encryptString($token),
+            'expires_at' => now()->addMinutes(20),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($staff)
+            ->post(route('bale.connect.complete', $token))
+            ->assertForbidden();
+
+        $this->assertNull($staff->fresh()->bale_user_id);
     }
 
     public function test_role_based_staff_can_login_to_admin_panel(): void
