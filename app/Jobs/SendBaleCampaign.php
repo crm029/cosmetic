@@ -112,7 +112,7 @@ class SendBaleCampaign implements ShouldQueue
             ->exists();
 
         if ($remaining) {
-            self::dispatch($this->campaignId)->onQueue('bale')->delay(now()->addSeconds(2));
+            self::dispatch($this->campaignId)->onQueue('bale');
         } else {
             DB::table('bale_campaigns')->where('id', $this->campaignId)->update([
                 'status' => 'completed',
