@@ -25,6 +25,11 @@ class BaleLinkController extends Controller
             return view('bale.connect', ['token' => $token, 'needsLogin' => true]);
         }
 
+        if (auth()->user()->isStaffAccount()) {
+            if (!auth()->user()->totp_enabled_at) return redirect()->route('admin.mfa.setup');
+            if (!session('admin_mfa_verified')) return redirect()->route('admin.mfa.verify');
+        }
+
         return view('bale.connect', ['token' => $token, 'needsLogin' => false]);
     }
 
