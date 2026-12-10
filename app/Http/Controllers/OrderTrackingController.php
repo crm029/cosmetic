@@ -2,7 +2,7 @@
 namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\PhoneVerification;
-use App\Services\SmsService;
+use App\Services\VerificationCodeDeliveryService;
 use Illuminate\Support\Facades\Hash;
 use App\Models\IntegrationSetting;
 use App\Services\ZarinpalService;
@@ -22,18 +22,19 @@ class OrderTrackingController extends Controller {
   }
   return view('orders.track',['order'=>null,'orders'=>$orders,'verifiedMobile'=>$mobile]);
  }
- public function sendTrackingCode(Request $request, SmsService $sms): RedirectResponse {
+ public function sendTrackingCode(Request $request, VerificationCodeDeliveryService $codeDelivery): RedirectResponse {
   $data=$request->validate(['mobile'=>['required','regex:/^09[0-9]{9}$/']]);
   $mobile=$data['mobile'];
   $last=PhoneVerification::where('mobile',$mobile)->latest()->first();
   if($last&&$last->created_at->gt(now()->subSeconds(60))) return back()->withErrors(['mobile'=>'برای دریافت کد جدید کمی صبر کنید.'])->withInput();
   $code=(string)random_int(100000,999999);
-  if(!$sms->sendMessageToMobile($mobile,'کد تأیید پیگیری سفارش: '.$code)) return back()->withErrors(['mobile'=>'ارسال کد تأیید ناموفق بود. لطفاً دوباره تلاش کنید.'])->withInput();
+  $delivery=$codeDelivery->deliver($mobile,$code,'کد تأیید پیگیری سفارش');
+  if(!$delivery['sent']) return back()->withErrors(['mobile'=>$delivery['message']])->withInput();
   PhoneVerification::where('mobile',$mobile)->whereNull('consumed_at')->delete();
   PhoneVerification::create(['mobile'=>$mobile,'code_hash'=>Hash::make($code),'expires_at'=>now()->addMinutes(5)]);
   $request->session()->put('tracking_otp_mobile',$mobile);
   $request->session()->forget('tracking_verified_mobile');
-  return back()->with('tracking_otp_sent','کد تأیید برای شماره شما ارسال شد.');
+  return back()->with('tracking_otp_sent',$delivery['channel']==='bale'?'کد تأیید پیگیری سفارش از طریق ربات بله برای شما ارسال شد.':'کد تأیید پیگیری سفارش از طریق پیامک برای شما ارسال شد.');
  }
  public function verifyTrackingCode(Request $request): RedirectResponse {
   $data=$request->validate(['mobile'=>['required','regex:/^09[0-9]{9}$/'],'code'=>['required','digits:6']]);
