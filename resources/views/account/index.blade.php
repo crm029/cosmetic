@@ -188,7 +188,7 @@
             <div class="customer-panel-head"><div><h2>کد معرف من</h2><p>کد اختصاصی خودت رو با دوستانت به اشتراک بذار.</p></div></div>
             <div class="customer-referral-box">
                 <div><strong>{{ $user->referral_code }}</strong><small>لینک ثبت‌نام اختصاصی: {{ $shareUrl }}</small></div>
-                <button class="customer-secondary-button" type="button" onclick="navigator.clipboard.writeText(@js($shareUrl)).then(()=>this.textContent='کپی شد ✓')">کپی لینک معرفی</button>
+                <button class="customer-secondary-button" type="button" data-copy="{{ $shareUrl }}" onclick="navigator.clipboard.writeText(this.dataset.copy).then(()=>this.textContent='کپی شد ✓')">کپی لینک معرفی</button>
             </div>
             <p class="customer-note">تعداد ثبت‌نام‌هایی که با کد شما انجام شده: {{ number_format($referralCount) }} نفر. در حال حاضر برای معرفی، پاداش یا تخفیف خودکاری تعریف نشده است.</p>
         </section>
