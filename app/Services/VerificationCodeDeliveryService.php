@@ -2,9 +2,7 @@
 
 namespace App\Services;
 
-use App\Models\IntegrationSetting;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -50,28 +48,6 @@ class VerificationCodeDeliveryService
                 'sent' => false,
                 'channel' => null,
                 'message' => 'متأسفانه از ساعت ۱۰ شب تا ۸ صبح امکان ارسال پیامک وجود ندارد. برای دریافت کد، لطفاً ربات بله فروشگاه را Start کنید و حساب کاربری خود را به آن متصل نمایید؛ سپس دوباره درخواست کد بدهید.',
-            ];
-        }
-
-        $isStarted = DB::table('bale_subscribers')
-            ->where('bale_user_id', (string) $user->bale_user_id)
-            ->where('user_id', $user->id)
-            ->whereNotNull('started_at')
-            ->exists();
-
-        if (!$isStarted) {
-            Log::warning('verification_code_delivery_failed', [
-                'flow' => $purpose,
-                'mobile_suffix' => substr($mobile, -3),
-                'user_id' => $user->id,
-                'channel' => 'bale',
-                'reason' => 'bot_not_started',
-            ]);
-
-            return [
-                'sent' => false,
-                'channel' => null,
-                'message' => 'متأسفانه از ساعت ۱۰ شب تا ۸ صبح امکان ارسال پیامک وجود ندارد. لطفاً ربات بله فروشگاه را Start کنید و حساب کاربری خود را به آن متصل نمایید؛ سپس دوباره درخواست کد بدهید.',
             ];
         }
 
