@@ -47,7 +47,13 @@ class BaleUpdateDispatcher
         $user = User::where('bale_user_id', (string) $senderId)->first();
 
         if (!$user) {
-            $this->sendLinkInstructions((string) $senderId, $bot);
+            if ($text === '🔐 فعال‌سازی حساب کاربری') {
+                $this->sendLinkInstructions((string) $senderId, $bot);
+            } elseif ($text === '📝 ثبت‌نام در سایت' || $text === '🔑 ورود به سایت') {
+                $bot->sendMessage($chatId, "ورود به سایت:\n".route('customer.login', [], true)."\n\nثبت‌نام در سایت:\n".route('customer.register', [], true));
+            } else {
+                $this->sendGuestMenu((string) $senderId, $bot);
+            }
             return;
         }
 
@@ -98,6 +104,28 @@ class BaleUpdateDispatcher
             }
             throw $exception;
         }
+    }
+
+    private function sendGuestMenu(string $baleUserId, BaleBotService $bot): void
+    {
+        DB::table('bale_subscribers')->updateOrInsert(
+            ['bale_user_id' => $baleUserId],
+            ['started_at' => now(), 'updated_at' => now(), 'created_at' => now()]
+        );
+
+        $bot->sendMessage(
+            $baleUserId,
+            "به ربات تها کازمتیک خوش آمدی 🌸\nاگر در سایت حساب کاربری داری، گزینه فعال‌سازی را بزن؛ اگر حساب نداری، ابتدا ثبت‌نام کن.",
+            [
+                'keyboard' => [
+                    [['text' => '🔐 فعال‌سازی حساب کاربری']],
+                    [['text' => '📝 ثبت‌نام در سایت'], ['text' => '🔑 ورود به سایت']],
+                    [['text' => '📱 اشتراک‌گذاری شماره موبایل', 'request_contact' => true]],
+                ],
+                'resize_keyboard' => true,
+                'one_time_keyboard' => false,
+            ]
+        );
     }
 
     private function sendLinkInstructions(string $baleUserId, BaleBotService $bot): void
@@ -207,7 +235,7 @@ class BaleUpdateDispatcher
 
         $bot->sendMessage(
             $chatId,
-            "شماره موبایل شما با موفقیت ثبت شد. ✅\nاز این پس در ساعات ۱۰ شب تا ۸ صبح، کد ورود و ثبت‌نام به همین گفت‌وگوی بله ارسال می‌شود.\n\nبرای ثبت‌نام یا ورود به سایت:\n".route('customer.register', [], true),
+            "شماره موبایل شما با موفقیت ثبت شد. ✅\n\nورود به سایت:\n".route('customer.login', [], true)."\n\nثبت‌نام در سایت:\n".route('customer.register', [], true),
             ['remove_keyboard' => true]
         );
     }
