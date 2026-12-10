@@ -62,7 +62,14 @@ Route::get('/register',[CustomerAuthController::class,'show'])->name('customer.r
 Route::post('/account/send-code',[CustomerAuthController::class,'sendCode'])->middleware('throttle:customer-otp-send')->name('customer.send-code');
 Route::post('/account/verify',[CustomerAuthController::class,'verify'])->middleware('throttle:customer-otp-verify')->name('customer.verify');
 Route::get('/account',[CustomerAuthController::class,'index'])->name('account.index');
-Route::middleware('auth')->group(function(){ Route::post('/account/logout',[CustomerAuthController::class,'logout'])->name('account.logout'); Route::post('/product/{product}/reviews',[ProductReviewController::class,'store'])->middleware('throttle:5,10')->name('products.reviews.store'); });
+Route::middleware('auth')->group(function(){
+ Route::post('/account/logout',[CustomerAuthController::class,'logout'])->name('account.logout');
+ Route::put('/account/profile',[CustomerAuthController::class,'updateProfile'])->name('account.profile.update');
+ Route::post('/account/addresses',[CustomerAuthController::class,'storeAddress'])->name('account.addresses.store');
+ Route::put('/account/addresses/{address}',[CustomerAuthController::class,'updateAddress'])->whereNumber('address')->name('account.addresses.update');
+ Route::delete('/account/addresses/{address}',[CustomerAuthController::class,'deleteAddress'])->whereNumber('address')->name('account.addresses.delete');
+ Route::post('/product/{product}/reviews',[ProductReviewController::class,'store'])->middleware('throttle:5,10')->name('products.reviews.store');
+});
 Route::get('/admin/login',[AdminAuthController::class,'show'])->name('admin.login');
 Route::middleware('auth')->prefix('admin/security')->name('admin.mfa.')->group(function(){
  Route::get('/setup',[AdminMfaController::class,'setup'])->name('setup');
