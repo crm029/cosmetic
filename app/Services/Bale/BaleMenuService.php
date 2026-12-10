@@ -16,6 +16,7 @@ class BaleMenuService
 
         if ($user->is_super_admin && !$roleLabels) $roleLabels = ['مدیر کل'];
         elseif ($user->is_admin && !$roleLabels) $roleLabels = ['مدیر'];
+        elseif (!$user->isStaffAccount()) $roleLabels = ['مشتری'];
         elseif (!$roleLabels) $roleLabels = ['کارمند'];
 
         $label = implode('، ', $roleLabels);
@@ -27,6 +28,22 @@ class BaleMenuService
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
         return ['signature' => $signature, 'role_label' => $label];
+    }
+
+    public function rememberCurrentAccess(User $user, string|int $chatId): void
+    {
+        $snapshot = $this->snapshot($user);
+        DB::table('bale_subscribers')->updateOrInsert(
+            ['bale_user_id' => (string) $chatId],
+            [
+                'user_id' => $user->id,
+                'menu_signature' => $snapshot['signature'],
+                'menu_role_label' => $snapshot['role_label'],
+                'started_at' => now(),
+                'updated_at' => now(),
+                'created_at' => now(),
+            ]
+        );
     }
 
     public function refreshIfChanged(BaleBotService $bot, User $user, string|int $chatId): bool
@@ -76,17 +93,6 @@ class BaleMenuService
             ['inline_keyboard' => $buttons]
         );
 
-        $snapshot = $this->snapshot($user);
-        DB::table('bale_subscribers')->updateOrInsert(
-            ['bale_user_id' => (string) $chatId],
-            [
-                'user_id' => $user->id,
-                'menu_signature' => $snapshot['signature'],
-                'menu_role_label' => $snapshot['role_label'],
-                'started_at' => now(),
-                'updated_at' => now(),
-                'created_at' => now(),
-            ]
-        );
+        $this->rememberCurrentAccess($user, $chatId);
     }
 }
