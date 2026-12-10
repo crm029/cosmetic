@@ -47,12 +47,16 @@ class BaleUpdateDispatcher
         $user = User::where('bale_user_id', (string) $senderId)->first();
 
         if (!$user) {
-            if ($text === '🔐 فعال‌سازی حساب کاربری') {
-                $this->sendLinkInstructions((string) $senderId, $bot);
-            } elseif ($text === '📝 ثبت‌نام در سایت' || $text === '🔑 ورود به سایت') {
-                $bot->sendMessage($chatId, "ورود به سایت:\n".route('customer.login', [], true)."\n\nثبت‌نام در سایت:\n".route('customer.register', [], true));
+            $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $senderId)->first();
+
+            if (!$subscriber || !filled($subscriber->mobile)) {
+                $this->sendPhoneRequest((string) $senderId, $bot);
+            } elseif ($action === 'customer.products') {
+                $this->sendCustomerProducts($bot, $chatId);
+            } elseif ($action === 'customer.orders') {
+                $bot->sendMessage($chatId, 'برای مشاهده سفارش‌ها، ابتدا در سایت ثبت‌نام یا وارد حساب کاربری‌ات شو.');
             } else {
-                $this->sendGuestMenu((string) $senderId, $bot);
+                $this->sendGuestMainMenu((string) $senderId, $bot);
             }
             return;
         }
@@ -64,6 +68,10 @@ class BaleUpdateDispatcher
 
         try {
             if ($callback) $bot->answerCallback((string) data_get($callback, 'id'));
+
+            if ($user->isStaffAccount() && ($callback || $text !== '') && $this->menu->refreshIfChanged($bot, $user, $chatId)) {
+                return;
+            }
 
             if (!$user->isStaffAccount()) {
                 $this->customerUpdate($bot, $user, $chatId, $text, $action);
@@ -106,7 +114,7 @@ class BaleUpdateDispatcher
         }
     }
 
-    private function sendGuestMenu(string $baleUserId, BaleBotService $bot): void
+    private function sendPhoneRequest(string $baleUserId, BaleBotService $bot): void
     {
         DB::table('bale_subscribers')->updateOrInsert(
             ['bale_user_id' => $baleUserId],
@@ -115,15 +123,27 @@ class BaleUpdateDispatcher
 
         $bot->sendMessage(
             $baleUserId,
-            "به ربات تها کازمتیک خوش آمدی 🌸\nاگر در سایت حساب کاربری داری، گزینه فعال‌سازی را بزن؛ اگر حساب نداری، ابتدا ثبت‌نام کن.",
+            "برای شروع، لطفاً شماره موبایل خودت رو با دکمه زیر ارسال کن. 📱",
             [
-                'keyboard' => [
-                    [['text' => '🔐 فعال‌سازی حساب کاربری']],
-                    [['text' => '📝 ثبت‌نام در سایت'], ['text' => '🔑 ورود به سایت']],
-                    [['text' => '📱 اشتراک‌گذاری شماره موبایل', 'request_contact' => true]],
-                ],
+                'keyboard' => [[['text' => '📱 اشتراک‌گذاری شماره موبایل', 'request_contact' => true]]],
                 'resize_keyboard' => true,
                 'one_time_keyboard' => false,
+            ]
+        );
+    }
+
+    private function sendGuestMainMenu(string $baleUserId, BaleBotService $bot): void
+    {
+        $bot->sendMessage(
+            $baleUserId,
+            "شماره موبایل شما ثبت شده است. 🌸\nاز منوی اصلی تها کازمتیک استفاده کن.",
+            [
+                'inline_keyboard' => [
+                    [['text' => '🛍 مشاهده محصولات', 'callback_data' => 'customer.products']],
+                    [['text' => '📦 سفارش‌های من', 'callback_data' => 'customer.orders']],
+                    [['text' => '🔑 ورود به حساب', 'url' => route('customer.login', [], true)]],
+                    [['text' => '📝 ثبت‌نام در سایت', 'url' => route('customer.register', [], true)]],
+                ],
             ]
         );
     }
@@ -201,8 +221,8 @@ class BaleUpdateDispatcher
         }
 
         $account = User::where('mobile', $mobile)->first();
-        if ($account && $account->isStaffAccount()) {
-            $bot->sendMessage($chatId, 'برای اتصال حساب کارکنان و مدیران، لطفاً از لینک امن اتصال حساب که پس از ورود به پنل دریافت می‌کنی استفاده کن.');
+        if ($account && !$account->is_active) {
+            $bot->sendMessage($chatId, 'حساب متصل به این شماره غیرفعال است. برای راهنمایی با پشتیبانی تماس بگیر.');
             return;
         }
         if ($account && filled($account->bale_user_id) && (string) $account->bale_user_id !== $senderId) {
@@ -233,11 +253,16 @@ class BaleUpdateDispatcher
             );
         });
 
-        $bot->sendMessage(
-            $chatId,
-            "شماره موبایل شما با موفقیت ثبت شد. ✅\n\nورود به سایت:\n".route('customer.login', [], true)."\n\nثبت‌نام در سایت:\n".route('customer.register', [], true),
-            ['remove_keyboard' => true]
-        );
+        if ($account) {
+            $account->refresh();
+            if ($account->isStaffAccount()) {
+                $this->menu->send($bot, $account, $chatId);
+            } else {
+                $this->customerUpdate($bot, $account, $chatId, '/start', '');
+            }
+        } else {
+            $this->sendGuestMainMenu($chatId, $bot);
+        }
     }
 
     private function customerUpdate(BaleBotService $bot, User $user, string|int $chatId, string $text, string $action): void
