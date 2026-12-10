@@ -253,6 +253,8 @@ class BaleUpdateDispatcher
             );
         });
 
+        $bot->sendMessage($chatId, 'شماره موبایل شما ثبت شد. ✅', ['remove_keyboard' => true]);
+
         if ($account) {
             $account->refresh();
             if ($account->isStaffAccount()) {
@@ -277,6 +279,7 @@ class BaleUpdateDispatcher
                     [['text' => '🔕 لغو پیام‌های تبلیغاتی', 'callback_data' => 'marketing.optout']],
                 ],
             ]);
+            $this->menu->rememberCurrentAccess($user, $chatId);
             return;
         }
 
