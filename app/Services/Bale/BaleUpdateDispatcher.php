@@ -74,6 +74,7 @@ class BaleUpdateDispatcher
             }
 
             if (!$user->isStaffAccount()) {
+                $this->menu->rememberCurrentAccess($user, $chatId);
                 $this->customerUpdate($bot, $user, $chatId, $text, $action);
             } elseif ($text === '/start' || $action === 'menu') {
                 $this->menu->send($bot, $user, $chatId);
