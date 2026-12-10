@@ -34,17 +34,23 @@ class BaleMenuService
     public function rememberCurrentAccess(User $user, string|int $chatId): void
     {
         $snapshot = $this->snapshot($user);
-        DB::table('bale_subscribers')->updateOrInsert(
-            ['bale_user_id' => (string) $chatId],
-            [
-                'user_id' => $user->id,
-                'menu_signature' => $snapshot['signature'],
-                'menu_role_label' => $snapshot['role_label'],
+        $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->first();
+        $values = [
+            'user_id' => $user->id,
+            'menu_signature' => $snapshot['signature'],
+            'menu_role_label' => $snapshot['role_label'],
+            'updated_at' => now(),
+        ];
+
+        if ($subscriber) {
+            DB::table('bale_subscribers')->where('id', $subscriber->id)->update($values);
+        } else {
+            DB::table('bale_subscribers')->insert($values + [
+                'bale_user_id' => (string) $chatId,
                 'started_at' => now(),
-                'updated_at' => now(),
                 'created_at' => now(),
-            ]
-        );
+            ]);
+        }
     }
 
     public function refreshIfChanged(BaleBotService $bot, User $user, string|int $chatId): bool
