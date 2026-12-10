@@ -4,9 +4,60 @@ namespace App\Services\Bale;
 
 use App\Models\User;
 use App\Services\BaleBotService;
+use Illuminate\Support\Facades\DB;
 
 class BaleMenuService
 {
+    public function snapshot(User $user): array
+    {
+        $roles = $user->roles()->with('permissions')->orderBy('roles.id')->get();
+        $roleLabels = $roles->map(fn ($role) => $role->label ?: $role->name)->filter()->values()->all();
+        $permissions = $roles->flatMap(fn ($role) => $role->permissions->pluck('name'))->unique()->sort()->values()->all();
+
+        if ($user->is_super_admin && !$roleLabels) $roleLabels = ['مدیر کل'];
+        elseif ($user->is_admin && !$roleLabels) $roleLabels = ['مدیر'];
+        elseif (!$roleLabels) $roleLabels = ['کارمند'];
+
+        $label = implode('، ', $roleLabels);
+        $signature = hash('sha256', json_encode([
+            'roles' => $roles->pluck('id')->sort()->values()->all(),
+            'permissions' => $permissions,
+            'is_admin' => (bool) $user->is_admin,
+            'is_super_admin' => (bool) $user->is_super_admin,
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+
+        return ['signature' => $signature, 'role_label' => $label];
+    }
+
+    public function refreshIfChanged(BaleBotService $bot, User $user, string|int $chatId): bool
+    {
+        $current = $this->snapshot($user);
+        $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->first();
+
+        if (!$subscriber || !filled($subscriber->menu_signature)) {
+            $this->send($bot, $user, $chatId);
+            return true;
+        }
+
+        if (hash_equals((string) $subscriber->menu_signature, $current['signature'])) {
+            return false;
+        }
+
+        $previousRole = filled($subscriber->menu_role_label) ? $subscriber->menu_role_label : 'بدون سمت';
+        $currentRole = $current['role_label'];
+
+        if ($previousRole !== $currentRole) {
+            $notice = "نقش شما از «{$previousRole}» به «{$currentRole}» تغییر کرده است.\nلطفاً با منوی جدید آشنا شوید.";
+        } else {
+            $notice = "دسترسی‌های نقش «{$currentRole}» شما به‌روزرسانی شده است.\nلطفاً با منوی جدید آشنا شوید.";
+        }
+
+        $bot->sendMessage($chatId, $notice);
+        $this->send($bot, $user, $chatId);
+
+        return true;
+    }
+
     public function send(BaleBotService $bot, User $user, string|int $chatId): void
     {
         $buttons = [];
@@ -21,8 +72,21 @@ class BaleMenuService
 
         $bot->sendMessage(
             $chatId,
-            'سلام '.$user->name.' عزیز؛ پنل عملیاتی فروشگاه فعال است. یکی از بخش‌های مجاز را انتخاب کن یا نام / کد محصول را بفرست.',
+            'سلام '.$user->name.' عزیز؛ منوی متناسب با سمت و دسترسی‌های شما آماده است. یکی از بخش‌های مجاز را انتخاب کن.',
             ['inline_keyboard' => $buttons]
+        );
+
+        $snapshot = $this->snapshot($user);
+        DB::table('bale_subscribers')->updateOrInsert(
+            ['bale_user_id' => (string) $chatId],
+            [
+                'user_id' => $user->id,
+                'menu_signature' => $snapshot['signature'],
+                'menu_role_label' => $snapshot['role_label'],
+                'started_at' => now(),
+                'updated_at' => now(),
+                'created_at' => now(),
+            ]
         );
     }
 }
