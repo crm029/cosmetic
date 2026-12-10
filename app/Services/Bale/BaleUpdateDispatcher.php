@@ -38,6 +38,12 @@ class BaleUpdateDispatcher
 
         $text = trim((string) data_get($message, 'text', ''));
         $action = (string) data_get($callback, 'data', '');
+        $contact = data_get($message, 'contact');
+        if ($contact) {
+            $this->handleSharedContact((array) $contact, (string) $senderId, (string) $chatId, $bot);
+            return;
+        }
+
         $user = User::where('bale_user_id', (string) $senderId)->first();
 
         if (!$user) {
@@ -125,7 +131,84 @@ class BaleUpdateDispatcher
         $url = route('bale.connect.show', ['token' => $token], true);
         $bot->sendMessage(
             $baleUserId,
-            "سلام! برای اتصال ربات به حساب فروشگاه، لینک زیر را باز کن و با حساب خودت وارد شو.\nاین لینک فقط ۲۰ دقیقه اعتبار دارد و یک‌بارمصرف است:\n".$url
+            "سلام! 🌸\nبرای اینکه بتوانیم از ساعت ۱۰ شب تا ۸ صبح کد ورود و ثبت‌نام را در همین ربات برایت بفرستیم، لطفاً دکمه «اشتراک‌گذاری شماره موبایل» را بزن و شماره متعلق به خودت را ارسال کن.\n\nاگر قبلاً در سایت حساب داری و می‌خواهی منوی حساب هم فعال شود، لینک اتصال حساب را نیز می‌توانی باز کنی:\n".$url,
+            [
+                'keyboard' => [[['text' => '📱 اشتراک‌گذاری شماره موبایل', 'request_contact' => true]]],
+                'resize_keyboard' => true,
+                'one_time_keyboard' => true,
+            ]
+        );
+    }
+
+    private function handleSharedContact(array $contact, string $senderId, string $chatId, BaleBotService $bot): void
+    {
+        $contactUserId = data_get($contact, 'user_id');
+        if (!$contactUserId || (string) $contactUserId !== $senderId) {
+            $bot->sendMessage($chatId, 'لطفاً فقط شماره موبایل خودت را با دکمه «اشتراک‌گذاری شماره موبایل» ارسال کن؛ ارسال شماره مخاطب دیگر پذیرفته نمی‌شود.');
+            return;
+        }
+
+        $mobile = preg_replace('/\\D+/', '', (string) data_get($contact, 'phone_number', ''));
+        if (str_starts_with($mobile, '0098')) {
+            $mobile = '0'.substr($mobile, 4);
+        } elseif (str_starts_with($mobile, '98')) {
+            $mobile = '0'.substr($mobile, 2);
+        } elseif (preg_match('/^9[0-9]{9}$/', $mobile)) {
+            $mobile = '0'.$mobile;
+        }
+
+        if (!preg_match('/^09[0-9]{9}$/', $mobile)) {
+            $bot->sendMessage($chatId, 'شماره موبایل معتبر نیست. لطفاً دوباره از دکمه اشتراک‌گذاری شماره موبایل استفاده کن.');
+            return;
+        }
+
+        $conflict = DB::table('bale_subscribers')
+            ->where('mobile', $mobile)
+            ->where('bale_user_id', '!=', $senderId)
+            ->exists();
+
+        if ($conflict) {
+            $bot->sendMessage($chatId, 'این شماره قبلاً به حساب دیگری در ربات متصل شده است. برای بررسی با پشتیبانی فروشگاه تماس بگیر.');
+            return;
+        }
+
+        $account = User::where('mobile', $mobile)->first();
+        if ($account && $account->isStaffAccount()) {
+            $bot->sendMessage($chatId, 'برای اتصال حساب کارکنان و مدیران، لطفاً از لینک امن اتصال حساب که پس از ورود به پنل دریافت می‌کنی استفاده کن.');
+            return;
+        }
+        if ($account && filled($account->bale_user_id) && (string) $account->bale_user_id !== $senderId) {
+            $bot->sendMessage($chatId, 'این حساب سایت قبلاً به یک حساب بله دیگر متصل شده است. برای بررسی با پشتیبانی تماس بگیر.');
+            return;
+        }
+
+        $subscriber = DB::table('bale_subscribers')->where('bale_user_id', $senderId)->first();
+        if ($subscriber && $subscriber->user_id && $account && (int) $subscriber->user_id !== (int) $account->id) {
+            $bot->sendMessage($chatId, 'این ربات قبلاً به حساب دیگری متصل شده است. برای بررسی با پشتیبانی تماس بگیر.');
+            return;
+        }
+
+        DB::transaction(function () use ($senderId, $mobile, $account, $subscriber): void {
+            if ($account && !filled($account->bale_user_id)) {
+                $account->forceFill(['bale_user_id' => $senderId])->save();
+            }
+
+            DB::table('bale_subscribers')->updateOrInsert(
+                ['bale_user_id' => $senderId],
+                [
+                    'user_id' => $account?->id ?? $subscriber?->user_id,
+                    'mobile' => $mobile,
+                    'started_at' => now(),
+                    'updated_at' => now(),
+                    'created_at' => $subscriber?->created_at ?? now(),
+                ]
+            );
+        });
+
+        $bot->sendMessage(
+            $chatId,
+            "شماره موبایل شما با موفقیت ثبت شد. ✅\nاز این پس در ساعات ۱۰ شب تا ۸ صبح، کد ورود و ثبت‌نام به همین گفت‌وگوی بله ارسال می‌شود.\n\nبرای ثبت‌نام یا ورود به سایت:\n".route('customer.register', [], true),
+            ['remove_keyboard' => true]
         );
     }
 
