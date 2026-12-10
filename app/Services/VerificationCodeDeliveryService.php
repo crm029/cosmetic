@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -16,13 +16,14 @@ class VerificationCodeDeliveryService
 
     /**
      * Deliver authentication/tracking codes through SMS during service hours
-     * and through a previously linked private Bale chat during the night.
+     * and through a private Bale chat whose owner shared their own phone number.
      *
      * @return array{sent: bool, channel: string|null, message: string|null}
      */
     public function deliver(string $mobile, string $code, string $purpose): array
     {
-        $hour = now()->hour;
+        $iranTime = now('Asia/Tehran');
+        $hour = (int) $iranTime->format('G');
         $nightWindow = $hour >= 22 || $hour < 8;
 
         if (!$nightWindow) {
@@ -35,32 +36,36 @@ class VerificationCodeDeliveryService
             ];
         }
 
-        $user = User::query()->where('mobile', $mobile)->first();
-        if (!$user || !filled($user->bale_user_id)) {
+        $subscriber = DB::table('bale_subscribers')
+            ->where('mobile', $mobile)
+            ->whereNotNull('started_at')
+            ->first();
+
+        if (!$subscriber) {
             Log::warning('verification_code_delivery_failed', [
                 'flow' => $purpose,
                 'mobile_suffix' => substr($mobile, -3),
                 'channel' => 'bale',
-                'reason' => 'account_not_linked',
+                'reason' => 'mobile_not_shared_in_bot',
             ]);
 
             return [
                 'sent' => false,
                 'channel' => null,
-                'message' => 'متأسفانه از ساعت ۱۰ شب تا ۸ صبح امکان ارسال پیامک وجود ندارد. دریافت کد در این ساعت فقط برای حساب‌هایی ممکن است که قبلاً به ربات بله متصل شده‌اند. لطفاً بعد از ساعت ۸ صبح کد را با پیامک دریافت کنید و سپس حساب خود را به ربات بله متصل نمایید تا دفعات بعد کد را در ربات دریافت کنید.',
+                'message' => 'متأسفانه از ساعت ۱۰ شب تا ۸ صبح امکان ارسال پیامک وجود ندارد. برای دریافت کد در این ساعت، لطفاً ربات بله فروشگاه را Start کنید و دکمه «اشتراک‌گذاری شماره موبایل» را بزنید؛ سپس دوباره درخواست کد کنید.',
             ];
         }
 
         try {
             $this->bale->sendMessage(
-                (string) $user->bale_user_id,
+                (string) $subscriber->bale_user_id,
                 $purpose . "\nکد تأیید شما: " . $code . "\nاین کد تا ۵ دقیقه معتبر است. آن را در سایت وارد کنید."
             );
 
             Log::info('verification_code_delivered', [
                 'flow' => $purpose,
-                'user_id' => $user->id,
                 'channel' => 'bale',
+                'bale_user_id' => (string) $subscriber->bale_user_id,
             ]);
 
             return ['sent' => true, 'channel' => 'bale', 'message' => null];
@@ -68,7 +73,6 @@ class VerificationCodeDeliveryService
             Log::warning('verification_code_delivery_failed', [
                 'flow' => $purpose,
                 'mobile_suffix' => substr($mobile, -3),
-                'user_id' => $user->id,
                 'channel' => 'bale',
                 'reason' => 'send_failed',
                 'exception' => $exception::class,
