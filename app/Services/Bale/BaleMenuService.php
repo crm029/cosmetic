@@ -22,6 +22,7 @@ class BaleMenuService
         $label = implode('، ', $roleLabels);
         $signature = hash('sha256', json_encode([
             'roles' => $roles->pluck('id')->sort()->values()->all(),
+            'role_labels' => $roleLabels,
             'permissions' => $permissions,
             'is_admin' => (bool) $user->is_admin,
             'is_super_admin' => (bool) $user->is_super_admin,
