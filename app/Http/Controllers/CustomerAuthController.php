@@ -4,6 +4,7 @@ use App\Models\Order;
 use App\Models\PhoneVerification;
 use App\Models\User;
 use App\Services\VerificationCodeDeliveryService;
+use App\Services\Bale\BaleMenuService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -32,7 +33,7 @@ class CustomerAuthController extends Controller {
   $request->session()->put('customer_otp_mobile',$mobile);
   return back()->with('otp_sent',$delivery['channel']==='bale'?'کد شش‌رقمی تأیید از طریق ربات بله برای شما ارسال شد.':'کد شش‌رقمی تأیید از طریق پیامک برای شما ارسال شد.');
  }
- public function verify(Request $request) {
+ public function verify(Request $request, BaleMenuService $baleMenu) {
   $data=$request->validate(['mobile'=>['required','regex:/^09[0-9]{9}$/'],'code'=>['required','digits:6'],'name'=>['nullable','string','max:120']]);
   if($request->session()->get('customer_otp_mobile')!==$data['mobile'])return back()->withErrors(['mobile'=>'ابتدا برای همین شماره درخواست کد تأیید کنید.']);
   $referrerId=$request->session()->get('customer_referrer_id');
@@ -73,6 +74,8 @@ class CustomerAuthController extends Controller {
    return back()->withErrors(['code'=>$result['error']])->withInput(['mobile'=>$data['mobile']]);
   }
   Auth::loginUsingId($result['user_id']);
+  $linkedUser=User::find($result['user_id']);
+  if($linkedUser&&filled($linkedUser->bale_user_id))$baleMenu->rememberCurrentAccess($linkedUser,(string)$linkedUser->bale_user_id);
   $request->session()->regenerate();
   $request->session()->forget(['customer_otp_mobile','customer_referrer_id']);
   return redirect()->intended(route('account.index'))->with('success','ورود شما با موفقیت انجام شد.');
