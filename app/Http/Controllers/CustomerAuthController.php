@@ -39,11 +39,18 @@ class CustomerAuthController extends Controller {
    }
    $user=User::where('mobile',$data['mobile'])->lockForUpdate()->first();
    if($user&&$user->isStaffAccount())return ['error'=>'امکان ورود مشتری با این شماره وجود ندارد.'];
+   $subscriber=DB::table('bale_subscribers')->where('mobile',$data['mobile'])->lockForUpdate()->first();
+   if($subscriber&&$subscriber->user_id&&$user&&(int)$subscriber->user_id!==(int)$user->id)return ['error'=>'این شماره به حساب دیگری در ربات بله متصل است. با پشتیبانی تماس بگیرید.'];
+   if($subscriber&&$user&&filled($user->bale_user_id)&&(string)$user->bale_user_id!==(string)$subscriber->bale_user_id)return ['error'=>'حساب شما قبلاً به یک حساب بله دیگر متصل شده است. با پشتیبانی تماس بگیرید.'];
    $verification->update(['consumed_at'=>now()]);
    if(!$user){
     $order=Order::where('mobile',$data['mobile'])->latest()->first();
     $user=User::create(['name'=>$data['name']?:($order?->customer_name?:'مشتری'),'mobile'=>$data['mobile'],'password'=>Str::random(48),'is_admin'=>false]);
    }elseif($data['name']&&$user->name==='مشتری')$user->update(['name'=>$data['name']]);
+   if($subscriber){
+    if(!filled($user->bale_user_id))$user->forceFill(['bale_user_id'=>(string)$subscriber->bale_user_id])->save();
+    DB::table('bale_subscribers')->where('bale_user_id',(string)$subscriber->bale_user_id)->update(['user_id'=>$user->id,'updated_at'=>now()]);
+   }
    Order::where('mobile',$data['mobile'])->whereNull('user_id')->update(['user_id'=>$user->id]);
    return ['user_id'=>$user->id];
   });
