@@ -183,8 +183,8 @@ class BaleUpdateDispatcher
         }
 
         $subscriber = DB::table('bale_subscribers')->where('bale_user_id', $senderId)->first();
-        if ($subscriber && $subscriber->user_id && $account && (int) $subscriber->user_id !== (int) $account->id) {
-            $bot->sendMessage($chatId, 'این ربات قبلاً به حساب دیگری متصل شده است. برای بررسی با پشتیبانی تماس بگیر.');
+        if ($subscriber && $subscriber->user_id && (!$account || (int) $subscriber->user_id !== (int) $account->id)) {
+            $bot->sendMessage($chatId, 'این ربات قبلاً به حساب دیگری متصل شده است یا شماره واردشده با شماره حساب متصل مطابقت ندارد. برای بررسی با پشتیبانی تماس بگیر.');
             return;
         }
 
