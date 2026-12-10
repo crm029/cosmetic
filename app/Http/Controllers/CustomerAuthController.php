@@ -3,7 +3,7 @@ namespace App\Http\Controllers;
 use App\Models\Order;
 use App\Models\PhoneVerification;
 use App\Models\User;
-use App\Services\SmsService;
+use App\Services\VerificationCodeDeliveryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -13,19 +13,18 @@ use Illuminate\Support\Str;
 use Illuminate\View\View;
 class CustomerAuthController extends Controller {
  public function show(): View{return view('account.login');}
- public function sendCode(Request $request,SmsService $sms) {
+ public function sendCode(Request $request,VerificationCodeDeliveryService $codeDelivery) {
   $data=$request->validate(['mobile'=>['required','regex:/^09[0-9]{9}$/']]);$mobile=$data['mobile'];
   if(($account=User::where('mobile',$mobile)->first())&&$account->isStaffAccount())return back()->withErrors(['mobile'=>'امکان ورود مشتری با این شماره وجود ندارد.'])->withInput();
   $last=PhoneVerification::where('mobile',$mobile)->latest()->first();
   if($last&&$last->created_at->gt(now()->subSeconds(60)))return back()->withErrors(['mobile'=>'برای دریافت کد جدید کمی صبر کنید.'])->withInput();
   $code=(string)random_int(100000,999999);
-  if(!$sms->sendMessageToMobile($mobile,'کد ورود/احراز هویت: '.$code)) {
-   return back()->withErrors(['mobile'=>'ارسال کد تأیید ناموفق بود. تنظیمات پیامک را بررسی کنید.'])->withInput();
-  }
+  $delivery=$codeDelivery->deliver($mobile,$code,'کد ورود/احراز هویت');
+  if(!$delivery['sent']) return back()->withErrors(['mobile'=>$delivery['message']])->withInput();
   PhoneVerification::where('mobile',$mobile)->whereNull('consumed_at')->delete();
   PhoneVerification::create(['mobile'=>$mobile,'code_hash'=>Hash::make($code),'expires_at'=>now()->addMinutes(5)]);
   $request->session()->put('customer_otp_mobile',$mobile);
-  return back()->with('otp_sent','کد شش‌رقمی تأیید برای شما ارسال شد.');
+  return back()->with('otp_sent',$delivery['channel']==='bale'?'کد شش‌رقمی تأیید از طریق ربات بله برای شما ارسال شد.':'کد شش‌رقمی تأیید از طریق پیامک برای شما ارسال شد.');
  }
  public function verify(Request $request) {
   $data=$request->validate(['mobile'=>['required','regex:/^09[0-9]{9}$/'],'code'=>['required','digits:6'],'name'=>['nullable','string','max:120']]);
