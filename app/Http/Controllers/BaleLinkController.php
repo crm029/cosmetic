@@ -56,6 +56,12 @@ class BaleLinkController extends Controller
             $existing = User::where('bale_user_id', $link->bale_user_id)->where('id', '!=', $user->id)->exists();
             if ($existing) return null;
 
+            $mobileAlreadyLinked = filled($user->mobile) && DB::table('bale_subscribers')
+                ->where('mobile', $user->mobile)
+                ->where('bale_user_id', '!=', (string) $link->bale_user_id)
+                ->exists();
+            if ($mobileAlreadyLinked) return null;
+
             if ($user->isStaffAccount() && !$user->is_active) return null;
 
             $user->forceFill(['bale_user_id' => (string) $link->bale_user_id])->save();
