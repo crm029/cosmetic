@@ -63,7 +63,7 @@ class BaleLinkController extends Controller
             DB::table('bale_link_tokens')->where('id', $link->id)->update(['consumed_at' => now(), 'updated_at' => now()]);
             DB::table('bale_subscribers')->updateOrInsert(
                 ['bale_user_id' => (string) $link->bale_user_id],
-                ['user_id' => $user->id, 'updated_at' => now(), 'created_at' => now()]
+                ['user_id' => $user->id, 'mobile' => $user->mobile, 'started_at' => now(), 'updated_at' => now(), 'created_at' => now()]
             );
 
             AdminAuditLog::create([
