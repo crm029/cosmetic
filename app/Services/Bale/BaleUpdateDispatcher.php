@@ -7,10 +7,8 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use App\Services\BaleBotService;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 
 class BaleUpdateDispatcher
 {
@@ -69,7 +67,7 @@ class BaleUpdateDispatcher
         try {
             if ($callback) $bot->answerCallback((string) data_get($callback, 'id'));
 
-            if ($user->isStaffAccount() && ($callback || $text !== '') && $this->menu->refreshIfChanged($bot, $user, $chatId)) {
+            if ($user->isStaffAccount() && $callback && $this->menu->refreshIfChanged($bot, $user, $chatId)) {
                 return;
             }
 
@@ -88,6 +86,12 @@ class BaleUpdateDispatcher
                 $this->reports->today($bot, $user, $chatId);
             } elseif ($action === 'products.search') {
                 $this->products->prompt($bot, $user, $chatId);
+            } elseif ($action === 'link.pos') {
+                $bot->sendMessage($chatId, 'ثبت فروش حضوری:', ['inline_keyboard' => [[['text' => 'ورود به صفحه ثبت فروش', 'url' => route('admin.pos', [], true)]]]]);
+            } elseif ($action === 'link.campaigns') {
+                $bot->sendMessage($chatId, 'مدیریت کمپین‌های بله:', ['inline_keyboard' => [[['text' => 'ورود به مدیریت کمپین‌ها', 'url' => route('admin.bale.campaigns', [], true)]]]]);
+            } elseif ($action === 'link.support') {
+                $bot->sendMessage($chatId, 'صندوق پشتیبانی:', ['inline_keyboard' => [[['text' => 'ورود به صندوق پشتیبانی', 'url' => route('admin.bale.support', [], true)]]]]);
             } elseif ($text !== '' && !str_starts_with($text, '/')) {
                 $this->products->search($bot, $user, $chatId, $text);
             } else {
@@ -145,46 +149,6 @@ class BaleUpdateDispatcher
                     [['text' => '🔑 ورود به حساب', 'url' => route('customer.login', [], true)]],
                     [['text' => '📝 ثبت‌نام در سایت', 'url' => route('customer.register', [], true)]],
                 ],
-            ]
-        );
-    }
-
-    private function sendLinkInstructions(string $baleUserId, BaleBotService $bot): void
-    {
-        $existing = DB::table('bale_link_tokens')
-            ->where('bale_user_id', $baleUserId)
-            ->whereNull('consumed_at')
-            ->where('expires_at', '>', now())
-            ->latest('id')
-            ->first();
-
-        if ($existing && filled($existing->token_encrypted)) {
-            $token = Crypt::decryptString($existing->token_encrypted);
-        } else {
-            $token = Str::random(64);
-            DB::table('bale_link_tokens')->insert([
-                'bale_user_id' => $baleUserId,
-                'token_hash' => hash('sha256', $token),
-                'token_encrypted' => Crypt::encryptString($token),
-                'expires_at' => now()->addMinutes(20),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        }
-
-        DB::table('bale_subscribers')->updateOrInsert(
-            ['bale_user_id' => $baleUserId],
-            ['started_at' => now(), 'updated_at' => now(), 'created_at' => now()]
-        );
-
-        $url = route('bale.connect.show', ['token' => $token], true);
-        $bot->sendMessage(
-            $baleUserId,
-            "سلام! 🌸\nبرای اینکه بتوانیم از ساعت ۱۰ شب تا ۸ صبح کد ورود و ثبت‌نام را در همین ربات برایت بفرستیم، لطفاً دکمه «اشتراک‌گذاری شماره موبایل» را بزن و شماره متعلق به خودت را ارسال کن.\n\nاگر قبلاً در سایت حساب داری و می‌خواهی منوی حساب هم فعال شود، لینک اتصال حساب را نیز می‌توانی باز کنی:\n".$url,
-            [
-                'keyboard' => [[['text' => '📱 اشتراک‌گذاری شماره موبایل', 'request_contact' => true]]],
-                'resize_keyboard' => true,
-                'one_time_keyboard' => true,
             ]
         );
     }
