@@ -95,7 +95,17 @@ class SmsService
             $result = preg_replace('/^\xEF\xBB\xBF/', '', $result);
             $result = trim($result, " \t\n\r\0\x0B\"'");
 
-            $code = preg_match('/^[0-9]{1,2}$/', $result) ? $result : null;
+            // The 0098 gateway may return the numeric result inside an otherwise
+            // empty HTML document (Content-Type: text/html). Read the visible
+            // text as well, so an HTML-wrapped "0" is treated as success.
+            $plainResult = $result;
+            $contentType = strtolower((string) $response->header('Content-Type'));
+            if (str_contains($contentType, 'html') || str_starts_with($result, '<')) {
+                $plainResult = html_entity_decode(strip_tags($result), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $plainResult = trim($plainResult, " \t\n\r\0\x0B\"'");
+            }
+
+            $code = preg_match('/^[0-9]{1,2}$/', $plainResult) ? $plainResult : null;
 
             // Also support JSON responses that expose an explicit provider result code.
             if ($code === null) {
