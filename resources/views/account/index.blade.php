@@ -114,6 +114,7 @@
                 <label class="customer-field">نام و نام خانوادگی<input name="name" value="{{ old('name', $user->name) }}" required maxlength="120"></label>
                 <label class="customer-field">شماره موبایل<input value="{{ $user->mobile }}" readonly></label>
                 <label class="customer-field full">ایمیل (اختیاری)<input type="email" name="email" value="{{ old('email', $user->email) }}" placeholder="example@email.com"></label>
+                <label class="customer-field full"><span><input type="checkbox" name="sms_marketing_opt_in" value="1" {{ old('sms_marketing_opt_in', $user->sms_marketing_opt_in) ? 'checked' : '' }}> مایلم پیامک‌های تبلیغاتی و پیشنهادهای فروشگاه را دریافت کنم.</span></label>
                 <div class="customer-field full"><button class="customer-primary-button" type="submit">ذخیره تغییرات پروفایل</button></div>
             </form>
         </section>
