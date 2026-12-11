@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AdminAuditLog;
 use App\Models\SupportTicket;
-use App\Services\BaleBotService;
+use App\Models\User;
 use App\Services\NotificationDispatcher;
 use Illuminate\Http\Request;
 
@@ -12,7 +12,7 @@ class BaleSupportController extends Controller
 {
     public function index()
     {
-        abort_unless(auth()->user()->hasRole('admin') && !auth()->user()->is_super_admin, 403);
+        $this->authorizeSupportAccess(auth()->user());
         $tickets = SupportTicket::with('responder')->latest()->paginate(25);
 
         return view('admin.bale.support', compact('tickets'));
@@ -20,7 +20,7 @@ class BaleSupportController extends Controller
 
     public function reply(Request $request, int $ticket, NotificationDispatcher $notifications)
     {
-        abort_unless($request->user()->hasRole('admin') && !$request->user()->is_super_admin, 403);
+        $this->authorizeSupportAccess($request->user());
         $data = $request->validate(['reply' => ['required', 'string', 'max:3000']]);
         $row = SupportTicket::findOrFail($ticket);
 
@@ -55,5 +55,10 @@ class BaleSupportController extends Controller
         return back()->with($delivery['sent'] ? 'success' : 'warning', $delivery['sent']
             ? 'پاسخ تیکت ثبت شد و اعلان آن از طریق '.($delivery['channel'] === 'queued' ? 'صف ارسال ساعت ۸ صبح' : $delivery['channel']).' ارسال/زمان‌بندی شد.'
             : 'پاسخ تیکت ثبت شد، اما ارسال اعلان انجام نشد؛ گزارش آن ذخیره شده است.');
+    }
+
+    private function authorizeSupportAccess(User $user): void
+    {
+        abort_unless($user->is_active && $user->hasPermission('support.manage'), 403);
     }
 }
