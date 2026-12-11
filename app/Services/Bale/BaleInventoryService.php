@@ -2,9 +2,14 @@
 
 namespace App\Services\Bale;
 
+use App\Models\AdminAuditLog;
 use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\BaleBotService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class BaleInventoryService
 {
@@ -18,18 +23,175 @@ class BaleInventoryService
             ->with(['variants' => fn ($query) => $query->where('is_active', true)->where('stock', '<=', 5)])
             ->orderBy('name')->limit(15)->get();
 
-        $lines = $products->flatMap(function (Product $product) {
+        $lines = [];
+        $buttons = [];
+        foreach ($products as $product) {
             if ($product->variants->isNotEmpty()) {
-                return $product->variants->map(fn ($variant) => $product->name.' · '.$variant->name.' | موجودی: '.(int) $variant->stock);
+                foreach ($product->variants as $variant) {
+                    $lines[] = $product->name.' · '.$variant->name.' | موجودی: '.(int) $variant->stock;
+                    if ($user->hasPermission('inventory.manage')) {
+                        $buttons[] = [[
+                            'text' => 'اصلاح '.$product->name.' · '.$variant->name,
+                            'callback_data' => 'inventory.adjust.'.$product->id.'.'.$variant->id,
+                        ]];
+                    }
+                }
+            } else {
+                $lines[] = $product->name.' | '.($product->sku ?: 'بدون SKU').' | موجودی: '.(int) $product->stock;
+                if ($user->hasPermission('inventory.manage')) {
+                    $buttons[] = [[
+                        'text' => 'اصلاح موجودی '.$product->name,
+                        'callback_data' => 'inventory.adjust.'.$product->id.'.0',
+                    ]];
+                }
             }
-            return [$product->name.' | '.($product->sku ?: 'بدون SKU').' | موجودی: '.(int) $product->stock];
-        });
+        }
 
-        $buttons = $user->hasPermission('inventory.manage') ? $products->map(fn (Product $product) => [[
-            'text' => 'اصلاح موجودی '.$product->name,
-            'url' => route('admin.products.stock', $product, true),
-        ]])->all() : [];
+        $bot->sendMessage(
+            $chatId,
+            $lines ? "هشدار موجودی کم:\n".implode("\n", $lines) : 'محصولی با موجودی ۵ یا کمتر پیدا نشد.',
+            $buttons ? ['inline_keyboard' => $buttons] : []
+        );
+    }
 
-        $bot->sendMessage($chatId, $lines->isEmpty() ? 'محصولی با موجودی ۵ یا کمتر پیدا نشد.' : "هشدار موجودی کم:\n".implode("\n", $lines->all()), $buttons ? ['inline_keyboard' => $buttons] : []);
+    public function startAdjustment(BaleBotService $bot, User $user, string|int $chatId, int $productId, int $variantId = 0): void
+    {
+        abort_unless($user->hasPermission('inventory.manage'), 403);
+        $product = Product::with('variants')->findOrFail($productId);
+        $variant = $variantId ? $product->variants->firstWhere('id', $variantId) : null;
+        abort_if($variantId && !$variant, 404);
+        abort_if(!$variant && $product->variants->where('is_active', true)->isNotEmpty(), 422, 'برای این محصول باید تنوع انتخاب شود.');
+
+        DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
+            'conversation_state' => 'inventory.direction',
+            'conversation_data' => json_encode([
+                'product_id' => $product->id,
+                'variant_id' => $variant?->id,
+            ], JSON_UNESCAPED_UNICODE),
+            'updated_at' => now(),
+        ]);
+
+        $name = $product->name.($variant ? ' · '.$variant->name : '');
+        $stock = (int) ($variant ? $variant->stock : $product->stock);
+        $bot->sendMessage($chatId, "اصلاح موجودی: {$name}\nموجودی فعلی: {$stock}\nنوع تغییر را انتخاب کن:", [
+            'inline_keyboard' => [
+                [['text' => '➕ افزایش موجودی', 'callback_data' => 'inventory.direction.add']],
+                [['text' => '➖ کاهش موجودی', 'callback_data' => 'inventory.direction.remove']],
+            ],
+        ]);
+    }
+
+    public function chooseDirection(BaleBotService $bot, User $user, string|int $chatId, string $direction): void
+    {
+        abort_unless($user->hasPermission('inventory.manage'), 403);
+        abort_unless(in_array($direction, ['add', 'remove'], true), 422);
+        $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->first();
+        abort_unless($subscriber && $subscriber->conversation_state === 'inventory.direction', 409);
+        $data = (array) json_decode($subscriber->conversation_data ?: '{}', true);
+        $data['direction'] = $direction;
+        DB::table('bale_subscribers')->where('id', $subscriber->id)->update([
+            'conversation_state' => 'inventory.quantity',
+            'conversation_data' => json_encode($data, JSON_UNESCAPED_UNICODE),
+            'updated_at' => now(),
+        ]);
+        $bot->sendMessage($chatId, 'تعداد موردنظر را به‌صورت عدد صحیح ارسال کن:');
+    }
+
+    public function handleInput(BaleBotService $bot, User $user, string|int $chatId, string $text): bool
+    {
+        abort_unless($user->hasPermission('inventory.manage'), 403);
+        $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->first();
+        if (!$subscriber || !str_starts_with((string) $subscriber->conversation_state, 'inventory.')) return false;
+
+        $data = (array) json_decode($subscriber->conversation_data ?: '{}', true);
+        if ($subscriber->conversation_state === 'inventory.quantity') {
+            if (!preg_match('/^[0-9]{1,7}$/', trim($text)) || (int) $text < 1 || (int) $text > 1000000) {
+                $bot->sendMessage($chatId, 'تعداد معتبر نیست. یک عدد صحیح بین ۱ تا ۱٬۰۰۰٬۰۰۰ ارسال کن.');
+                return true;
+            }
+            $data['quantity'] = (int) $text;
+            DB::table('bale_subscribers')->where('id', $subscriber->id)->update([
+                'conversation_state' => 'inventory.note',
+                'conversation_data' => json_encode($data, JSON_UNESCAPED_UNICODE),
+                'updated_at' => now(),
+            ]);
+            $bot->sendMessage($chatId, 'توضیح علت این تغییر را بنویس. ثبت توضیح اجباری است:');
+            return true;
+        }
+
+        if ($subscriber->conversation_state === 'inventory.note') {
+            $note = trim($text);
+            if (mb_strlen($note) < 3 || mb_strlen($note) > 500) {
+                $bot->sendMessage($chatId, 'توضیح باید حداقل ۳ و حداکثر ۵۰۰ نویسه باشد. دوباره ارسال کن:');
+                return true;
+            }
+
+            DB::transaction(function () use ($data, $note, $user) {
+                $product = Product::whereKey((int) $data['product_id'])->lockForUpdate()->firstOrFail();
+                $variant = null;
+                if (!empty($data['variant_id'])) {
+                    $variant = ProductVariant::where('product_id', $product->id)
+                        ->whereKey((int) $data['variant_id'])
+                        ->where('is_active', true)
+                        ->lockForUpdate()
+                        ->firstOrFail();
+                }
+
+                $previous = (int) ($variant ? $variant->stock : $product->stock);
+                $delta = (int) $data['quantity'] * (($data['direction'] ?? '') === 'add' ? 1 : -1);
+                $next = $previous + $delta;
+                $reserved = (int) DB::table('stock_reservations')
+                    ->where('product_id', $product->id)
+                    ->when($variant, fn ($query) => $query->where('product_variant_id', $variant->id), fn ($query) => $query->whereNull('product_variant_id'))
+                    ->whereNull('released_at')
+                    ->whereNull('consumed_at')
+                    ->where('expires_at', '>', now())
+                    ->sum('quantity');
+
+                if ($next < $reserved || $next < 0) {
+                    throw ValidationException::withMessages(['stock' => 'موجودی جدید نمی‌تواند از رزروهای فعال کمتر یا منفی باشد.']);
+                }
+
+                if ($variant) $variant->update(['stock' => $next]);
+                else $product->update(['stock' => $next]);
+
+                StockMovement::create([
+                    'product_id' => $product->id,
+                    'product_variant_id' => $variant?->id,
+                    'admin_user_id' => $user->id,
+                    'type' => 'adjustment',
+                    'source' => 'bale',
+                    'quantity' => $delta,
+                    'previous_stock' => $previous,
+                    'new_stock' => $next,
+                    'note' => $note,
+                ]);
+
+                AdminAuditLog::create([
+                    'user_id' => $user->id,
+                    'source' => 'bale',
+                    'action' => 'inventory.adjusted',
+                    'subject_type' => Product::class,
+                    'subject_id' => $product->id,
+                    'metadata' => [
+                        'variant_id' => $variant?->id,
+                        'quantity' => $delta,
+                        'previous_stock' => $previous,
+                        'new_stock' => $next,
+                        'note' => $note,
+                    ],
+                ]);
+            });
+
+            DB::table('bale_subscribers')->where('id', $subscriber->id)->update([
+                'conversation_state' => null,
+                'conversation_data' => null,
+                'updated_at' => now(),
+            ]);
+            $bot->sendMessage($chatId, 'اصلاح موجودی ثبت شد و نام ثبت‌کننده، زمان، مقدار قبل و بعد و توضیحات در گزارش موجودی ذخیره شد. ✅');
+            return true;
+        }
+
+        return false;
     }
 }
