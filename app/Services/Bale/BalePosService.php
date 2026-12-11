@@ -44,10 +44,30 @@ class BalePosService
                 $bot->sendMessage($chatId, 'نام محصول یا SKU را ارسال کن:');
                 return true;
             }
-            $products = Product::where('is_active', true)
-                ->where(fn ($query) => $query->where('name', 'like', '%'.$term.'%')->orWhere('sku', 'like', '%'.$term.'%'))
-                ->with(['variants' => fn ($query) => $query->where('is_active', true)])
-                ->limit(8)->get();
+            $exactVariant = ProductVariant::query()
+                ->where('sku', $term)
+                ->where('is_active', true)
+                ->whereHas('product', fn ($query) => $query->where('is_active', true))
+                ->first();
+
+            if ($exactVariant) {
+                $products = Product::whereKey($exactVariant->product_id)
+                    ->with(['variants' => fn ($query) => $query->whereKey($exactVariant->id)->where('is_active', true)])
+                    ->get();
+            } else {
+                $exactProduct = Product::where('is_active', true)
+                    ->where('sku', $term)
+                    ->with(['variants' => fn ($query) => $query->where('is_active', true)])
+                    ->first();
+
+                $products = $exactProduct
+                    ? collect([$exactProduct])
+                    : Product::where('is_active', true)
+                        ->where(fn ($query) => $query->where('name', 'like', '%'.$term.'%')
+                            ->orWhereHas('variants', fn ($variant) => $variant->where('is_active', true)->where('name', 'like', '%'.$term.'%')))
+                        ->with(['variants' => fn ($query) => $query->where('is_active', true)])
+                        ->orderBy('name')->limit(8)->get();
+            }
 
             if ($products->isEmpty()) {
                 $bot->sendMessage($chatId, 'محصولی پیدا نشد. نام یا SKU دیگری ارسال کن:', ['inline_keyboard' => [[['text' => '↩️ انصراف و بازگشت به منو', 'callback_data' => 'conversation.cancel']]]]);
@@ -60,14 +80,14 @@ class BalePosService
                     foreach ($product->variants as $variant) {
                         $price = $variant->price === null ? 'قیمت نامشخص' : number_format($variant->price).' تومان';
                         $buttons[] = [[
-                            'text' => $product->name.' · '.$variant->name.' | '.$price.' | موجودی '.$variant->stock,
+                            'text' => $product->name.' · '.$variant->name.' | SKU: '.($variant->sku ?: '—').' | '.$price.' | موجودی '.$variant->stock,
                             'callback_data' => 'pos.select.'.$product->id.'.'.$variant->id,
                         ]];
                     }
                 } else {
                     $price = $product->price === null ? 'قیمت نامشخص' : number_format($product->price).' تومان';
                     $buttons[] = [[
-                        'text' => $product->name.' | '.$price.' | موجودی '.$product->stock,
+                        'text' => $product->name.' | SKU: '.($product->sku ?: '—').' | '.$price.' | موجودی '.$product->stock,
                         'callback_data' => 'pos.select.'.$product->id.'.0',
                     ]];
                 }
@@ -139,8 +159,9 @@ class BalePosService
             'updated_at' => now(),
         ]);
         $name = $product->name.($variant ? ' · '.$variant->name : '');
+        $sku = $variant?->sku ?: $product->sku ?: 'ثبت نشده';
         $price = $data['website_price'] === null ? 'قیمت سایت ثبت نشده' : number_format($data['website_price']).' تومان';
-        $bot->sendMessage($chatId, "محصول: {$name}\nقیمت سایت: {$price}\nتعداد فروش را وارد کن:");
+        $bot->sendMessage($chatId, "محصول: {$name}\nSKU: {$sku}\nقیمت سایت: {$price}\nتعداد فروش را وارد کن:");
     }
 
     public function choosePrice(BaleBotService $bot, User $user, string|int $chatId, string $mode): void
@@ -260,8 +281,7 @@ class BalePosService
 
         $itemLines = $sale->items->map(fn ($item) => $item->product_name.($item->variant_name ? ' · '.$item->variant_name : '').' × '.$item->quantity.' | '.number_format($item->unit_price).' تومان');
         $details = "🧾 فروش حضوری ثبت شد\nفاکتور: {$sale->receipt_number}\nفروشنده: {$user->name}\n".implode("\n", $itemLines->all())."\nمبلغ نهایی: ".number_format($sale->total)." تومان";
-        $this->notifications->notifyStoreManager($details);
-        $this->notifications->notifySuperAdmins('فاکتور '.$sale->receipt_number.' صادر شد.');
+        $this->notifications->notifyAdminsAndSuperAdmins($details);
         $bot->sendMessage($chatId, $details."\nموجودی انبار به‌روزرسانی شد. ✅");
     }
 
