@@ -23,6 +23,7 @@ use App\Http\Controllers\StaffController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\LoyaltyProgramController;
 use App\Http\Controllers\CustomerAccountController;
+use App\Http\Controllers\AccountSecurityController;
 use App\Models\StoreSetting;
 use Illuminate\Support\Facades\Route;
 Route::get('/',[HomeController::class,'index'])->name('home');
@@ -62,6 +63,9 @@ Route::post('/order/{order}/pay',[OrderTrackingController::class,'retryPayment']
 Route::post('/order/{order:order_number}/retry-payment',[OrderTrackingController::class,'retryPaymentWithSignedLink'])->middleware(['signed','throttle:10,1'])->name('orders.guest-retry');
 Route::get('/login',fn()=>redirect()->route('admin.login'))->name('login');
 Route::get('/account/login',[CustomerAuthController::class,'show'])->name('customer.login');
+Route::get('/account/password/recovery',[AccountSecurityController::class,'showRecovery'])->name('password.recovery');
+Route::post('/account/password/recovery/send',[AccountSecurityController::class,'sendRecoveryCode'])->middleware('throttle:customer-otp-send')->name('password.recovery.send');
+Route::post('/account/password/recovery/reset',[AccountSecurityController::class,'resetPassword'])->middleware('throttle:customer-otp-verify')->name('password.recovery.reset');
 Route::get('/register',[CustomerAuthController::class,'show'])->name('customer.register');
 Route::post('/account/send-code',[CustomerAuthController::class,'sendCode'])->middleware('throttle:customer-otp-send')->name('customer.send-code');
 Route::post('/account/verify',[CustomerAuthController::class,'verify'])->middleware('throttle:customer-otp-verify')->name('customer.verify');
@@ -72,6 +76,7 @@ Route::get('/account/orders',[CustomerAccountController::class,'index'])->defaul
 Route::get('/account/referral',[CustomerAccountController::class,'index'])->defaults('section','referral')->middleware('auth')->name('account.referral');
 Route::get('/account/loyalty',[CustomerAccountController::class,'index'])->defaults('section','loyalty')->middleware('auth')->name('account.loyalty');
 Route::middleware('auth')->group(function(){
+ Route::put('/account/password',[AccountSecurityController::class,'updatePassword'])->name('account.password.update');
  Route::post('/account/logout',[CustomerAuthController::class,'logout'])->name('account.logout');
  Route::put('/account/profile',[CustomerAuthController::class,'updateProfile'])->name('account.profile.update');
  Route::post('/account/addresses',[CustomerAuthController::class,'storeAddress'])->name('account.addresses.store');
@@ -88,6 +93,10 @@ Route::middleware('auth')->prefix('admin/security')->name('admin.mfa.')->group(f
 });
 Route::post('/admin/logout',[AdminAuthController::class,'logout'])->middleware('auth')->name('admin.logout');
 Route::post('/admin/login',[AdminAuthController::class,'login'])->middleware('throttle:admin-login')->name('admin.login.submit');
+Route::middleware(['auth','admin'])->prefix('admin')->name('admin.')->group(function(){
+ Route::get('/profile',fn()=>view('admin.profile'))->name('profile');
+ Route::put('/profile/password',[AccountSecurityController::class,'updatePassword'])->name('profile.password.update');
+});
 Route::middleware(['auth','admin','permission:catalog.view'])->prefix('admin')->name('admin.')->group(function(){
  Route::get('/',[AdminController::class,'dashboard'])->middleware('permission:reports.view')->name('dashboard');
  Route::get('/pos',[PosController::class,'index'])->middleware('permission:sales.create')->name('pos');
