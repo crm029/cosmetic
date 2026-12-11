@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Jobs\SendDeferredSmsNotification;
 use App\Models\User;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -49,8 +48,14 @@ class NotificationDispatcher
 
         $lookupMobile = $baleLookupMobile ?: $mobile;
         $subscriber = DB::table('bale_subscribers')
-            ->when(filled($lookupMobile), fn ($query) => $query->where('mobile', $lookupMobile))
-            ->when(!$lookupMobile && $user, fn ($query) => $query->where('user_id', $user->id))
+            ->where(function ($query) use ($lookupMobile, $user) {
+                if (filled($lookupMobile)) {
+                    $query->where('mobile', $lookupMobile);
+                }
+                if ($user) {
+                    $query->orWhere('user_id', $user->id);
+                }
+            })
             ->whereNotNull('started_at')
             ->first();
 
@@ -140,7 +145,7 @@ class NotificationDispatcher
                 'status' => $status,
                 'user_id' => $user?->id,
                 'mobile_suffix' => filled($mobile) ? substr($mobile, -3) : null,
-                'attempts' => (int) ($existing->attempts ?? 0) + ($sent ? 1 : 0),
+                'attempts' => (int) ($existing->attempts ?? 0) + (in_array($status, ['sent', 'failed'], true) ? 1 : 0),
                 'last_error' => $error ? mb_substr($error, 0, 500) : null,
                 'payload' => $payload,
                 'available_at' => $availableAt,
