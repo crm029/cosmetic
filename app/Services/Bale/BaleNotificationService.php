@@ -62,7 +62,7 @@ class BaleNotificationService
             }
         }
 
-        $this->notifySuperAdmins('سفارش شماره '.$order->order_number.' پرداخت شد.');
+        $this->notifySuperAdmins('فاکتور شماره '.$order->order_number.' صادر شد.');
         AdminAuditLog::create([
             'source' => 'system',
             'action' => 'bale.order.paid.notified',
