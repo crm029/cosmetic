@@ -254,7 +254,7 @@ class BaleUpdateDispatcher
             } elseif ($action === 'settings.summary') {
                 $handledBeforeStaffDispatch = true;
                 $this->showStoreSettings($bot, $user, $chatId);
-            } elseif (preg_match('/^store\\.edit\\.(store_name|support_mobile|support_email|address|shipping_fee_toman|free_shipping_threshold_toman)$/', $action, $match)) {
+            } elseif (preg_match('/^store\\.edit\\.(store_name|tagline|support_mobile|support_email|address|shipping_fee_toman|free_shipping_threshold_toman|ink_color|accent_color)$/', $action, $match)) {
                 $handledBeforeStaffDispatch = true;
                 $this->promptStoreSetting($bot, $user, $chatId, $match[1]);
             } elseif (preg_match('/^loyalty\\.toggle\\.(login_enabled|bale_enabled|referral_new_enabled|referral_owner_enabled|purchase_enabled)$/', $action, $match)) {
@@ -845,15 +845,16 @@ class BaleUpdateDispatcher
         abort_unless($user->hasPermission('settings.manage'), 403);
         $s = StoreSetting::current();
         $labels = [
-            'store_name' => 'نام فروشگاه', 'support_mobile' => 'موبایل پشتیبانی',
+            'store_name' => 'نام فروشگاه', 'tagline' => 'شعار فروشگاه', 'support_mobile' => 'موبایل پشتیبانی',
             'support_email' => 'ایمیل پشتیبانی', 'address' => 'نشانی فروشگاه',
-            'shipping_fee_toman' => 'هزینه ارسال', 'free_shipping_threshold_toman' => 'حد ارسال رایگان',
+            'shipping_fee_toman' => 'هزینه ارسال', 'free_shipping_threshold_toman' => 'حد ارسال رایگان', 'ink_color' => 'رنگ اصلی (HEX)', 'accent_color' => 'رنگ تأکیدی (HEX)',
         ];
         $values = [
             'store_name' => $s->store_name, 'support_mobile' => $s->support_mobile ?: 'ثبت نشده',
             'support_email' => $s->support_email ?: 'ثبت نشده', 'address' => $s->address ?: 'ثبت نشده',
             'shipping_fee_toman' => number_format((int) $s->shipping_fee_toman).' تومان',
             'free_shipping_threshold_toman' => number_format((int) $s->free_shipping_threshold_toman).' تومان',
+            'tagline' => $s->tagline ?: 'ثبت نشده', 'ink_color' => $s->ink_color, 'accent_color' => $s->accent_color,
         ];
         $buttons = [];
         foreach ($labels as $field => $label) $buttons[] = [['text' => '✏️ '.$label, 'callback_data' => 'store.edit.'.$field]];
@@ -863,7 +864,7 @@ class BaleUpdateDispatcher
     private function promptStoreSetting(BaleBotService $bot, User $user, string|int $chatId, string $field): void
     {
         abort_unless($user->hasPermission('settings.manage'), 403);
-        $labels = ['store_name'=>'نام فروشگاه','support_mobile'=>'موبایل پشتیبانی','support_email'=>'ایمیل پشتیبانی','address'=>'نشانی فروشگاه','shipping_fee_toman'=>'هزینه ارسال به تومان','free_shipping_threshold_toman'=>'حد ارسال رایگان به تومان'];
+        $labels = ['store_name'=>'نام فروشگاه','tagline'=>'شعار فروشگاه','ink_color'=>'رنگ اصلی HEX','accent_color'=>'رنگ تأکیدی HEX','support_mobile'=>'موبایل پشتیبانی','support_email'=>'ایمیل پشتیبانی','address'=>'نشانی فروشگاه','shipping_fee_toman'=>'هزینه ارسال به تومان','free_shipping_threshold_toman'=>'حد ارسال رایگان به تومان'];
         abort_unless(isset($labels[$field]), 422);
         DB::table('bale_subscribers')->where('bale_user_id',(string)$chatId)->update([
             'conversation_state'=>'store.setting','conversation_data'=>json_encode(['field'=>$field],JSON_UNESCAPED_UNICODE),'updated_at'=>now()
@@ -933,7 +934,7 @@ class BaleUpdateDispatcher
             $s = LoyaltyProgramSetting::current(); $s->update([$field => (int)$digits]);
             $model = LoyaltyProgramSetting::class;
         } else {
-            $allowed = ['store_name','support_mobile','support_email','address','shipping_fee_toman','free_shipping_threshold_toman'];
+            $allowed = ['store_name','tagline','ink_color','accent_color','support_mobile','support_email','address','shipping_fee_toman','free_shipping_threshold_toman'];
             abort_unless(in_array($field, $allowed, true), 422);
             $clean = trim($value);
             if (in_array($field, ['shipping_fee_toman','free_shipping_threshold_toman'], true)) {
@@ -944,6 +945,10 @@ class BaleUpdateDispatcher
                 $bot->sendMessage($chatId, 'شماره موبایل باید با 09 و ۱۱ رقم باشد. دوباره ارسال کن.'); return;
             } elseif ($field === 'support_email' && $clean !== '' && !filter_var($clean, FILTER_VALIDATE_EMAIL)) {
                 $bot->sendMessage($chatId, 'ایمیل معتبر نیست. دوباره ارسال کن.'); return;
+            } elseif (in_array($field, ['ink_color', 'accent_color'], true) && !preg_match('/^#[0-9A-Fa-f]{6}$/', $clean)) {
+                $bot->sendMessage($chatId, 'رنگ باید با فرمت HEX شش‌رقمی مانند #AABBCC باشد. دوباره ارسال کن.'); return;
+            } elseif ($field === 'tagline' && mb_strlen($clean) > 250) {
+                $bot->sendMessage($chatId, 'شعار فروشگاه نباید بیشتر از ۲۵۰ نویسه باشد. دوباره ارسال کن.'); return;
             } elseif ($field === 'store_name' && ($clean === '' || mb_strlen($clean) > 150)) {
                 $bot->sendMessage($chatId, 'نام فروشگاه باید بین ۱ تا ۱۵۰ نویسه باشد. دوباره ارسال کن.'); return;
             } elseif ($field === 'address' && mb_strlen($clean) > 1500) {
