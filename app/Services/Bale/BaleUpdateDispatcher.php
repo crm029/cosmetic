@@ -283,6 +283,9 @@ class BaleUpdateDispatcher
             } elseif (preg_match('/^staff\\.toggle\\.(\\d+)\\.(\\d+)$/', $action, $match)) {
                 $handledBeforeStaffDispatch = true;
                 $this->toggleStaffPermission($bot, $user, $chatId, (int) $match[1], (int) $match[2]);
+            } elseif (preg_match('/^staff\\.active\\.(\\d+)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
+                $this->toggleStaffActive($bot, $user, $chatId, (int) $match[1]);
             } elseif ($action === 'superadmin.deploy') {
                 $handledBeforeStaffDispatch = true;
                 abort_unless($user->is_super_admin, 403);
@@ -1142,7 +1145,7 @@ class BaleUpdateDispatcher
             return;
         }
 
-        $buttons = [];
+        $buttons = [[['text' => ($target->is_active ? '⏸ غیرفعال‌کردن حساب' : '▶️ فعال‌کردن حساب'), 'callback_data' => 'staff.active.'.$target->id]]];
         foreach ($permissions as $permission) {
             $enabled = $target->permissions->contains('id', $permission->id);
             $buttons[] = [[
@@ -1152,6 +1155,25 @@ class BaleUpdateDispatcher
         }
         $buttons[] = [['text' => '↩️ بازگشت به فهرست کارکنان', 'callback_data' => 'staff.open']];
         $bot->sendMessage($chatId, "دسترسی‌های «{$target->name}»\nبرای افزودن یا لغو هر دسترسی، روی آن بزن:", ['inline_keyboard' => $buttons]);
+    }
+
+    private function toggleStaffActive(BaleBotService $bot, User $actor, string|int $chatId, int $targetId): void
+    {
+        $target = User::with('roles')->findOrFail($targetId);
+        $this->assertCanManageStaffMember($actor, $target);
+        $target->update(['is_active' => !$target->is_active]);
+
+        AdminAuditLog::create([
+            'user_id' => $actor->id,
+            'source' => 'bale',
+            'action' => 'staff.active.toggled',
+            'subject_type' => User::class,
+            'subject_id' => $target->id,
+            'metadata' => ['is_active' => (bool) $target->is_active],
+        ]);
+
+        $bot->sendMessage($chatId, 'حساب '.$target->name.' '.($target->is_active ? 'فعال' : 'غیرفعال').' شد. ✅');
+        $this->showStaffPermissions($bot, $actor, $chatId, $target->id);
     }
 
     private function toggleStaffPermission(BaleBotService $bot, User $actor, string|int $chatId, int $targetId, int $permissionId): void
