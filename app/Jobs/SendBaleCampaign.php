@@ -2,8 +2,9 @@
 
 namespace App\Jobs;
 
-use App\Models\IntegrationSetting;
 use App\Models\Product;
+use App\Models\User;
+use App\Services\NotificationDispatcher;
 use App\Services\BaleBotService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -23,9 +24,8 @@ class SendBaleCampaign implements ShouldQueue
     {
     }
 
-    public function handle(BaleBotService $bot): void
+    public function handle(BaleBotService $bot, NotificationDispatcher $notifications): void
     {
-        if (!IntegrationSetting::current()->bale_bot_enabled) return;
 
         $campaign = DB::table('bale_campaigns')->where('id', $this->campaignId)->first();
         if (!$campaign || in_array($campaign->status, ['completed', 'cancelled', 'no_recipients'], true)) return;
@@ -68,7 +68,7 @@ class SendBaleCampaign implements ShouldQueue
             ->where('bale_campaign_recipients.attempts', '<', 3)
             ->where('bale_subscribers.marketing_opt_in', true)
             ->whereNotNull('bale_subscribers.started_at')
-            ->select('bale_campaign_recipients.*', 'bale_subscribers.bale_user_id')
+            ->select('bale_campaign_recipients.*', 'bale_subscribers.bale_user_id', 'bale_subscribers.mobile', 'bale_subscribers.user_id')
             ->orderBy('bale_campaign_recipients.id')
             ->limit(20)
             ->get();
@@ -88,11 +88,25 @@ class SendBaleCampaign implements ShouldQueue
                     continue;
                 }
 
+                $user = $recipient->user_id ? User::find($recipient->user_id) : null;
+                $campaignMessage = trim($campaign->message.$details);
                 if ($campaign->image_url) {
-                    $bot->sendPhoto($recipient->bale_user_id, $campaign->image_url, mb_substr($campaign->message, 0, 1000));
-                    if ($details !== '') $bot->sendMessage($recipient->bale_user_id, trim($details));
-                } else {
-                    $bot->sendMessage($recipient->bale_user_id, trim($campaign->message.$details));
+                    $campaignMessage .= "\n\nمشاهده تصویر: ".$campaign->image_url;
+                }
+
+                $delivery = $notifications->dispatch(
+                    $user,
+                    $user?->mobile ?: $recipient->mobile,
+                    'campaign:'.$this->campaignId.':recipient:'.$recipient->id,
+                    $campaignMessage,
+                    true,
+                    'bale',
+                    $recipient->mobile,
+                    $recipient->bale_user_id
+                );
+
+                if (!$delivery['sent']) {
+                    throw new \\RuntimeException($delivery['sms_error'] ?: $delivery['bale_error'] ?: 'Campaign delivery failed.');
                 }
 
                 DB::table('bale_campaign_recipients')->where('id', $recipient->id)->update([
@@ -114,6 +128,35 @@ class SendBaleCampaign implements ShouldQueue
                 if ($attempts >= 3) {
                     DB::table('bale_campaigns')->where('id', $this->campaignId)->increment('failed_count');
                 }
+            }
+        }
+
+        // Customers who opted in to SMS marketing but are not opted in to Bale.
+        // The shared dispatcher uses a stable event key, so rerunning this batch
+        // cannot send the same campaign twice.
+        $smsOnlyUsers = User::query()
+            ->where('sms_marketing_opt_in', true)
+            ->whereNotExists(function ($query) {
+                $query->select(DB::raw(1))
+                    ->from('bale_subscribers')
+                    ->whereColumn('bale_subscribers.user_id', 'users.id')
+                    ->where('bale_subscribers.marketing_opt_in', true)
+                    ->whereNotNull('bale_subscribers.started_at');
+            })
+            ->get(['id', 'mobile']);
+
+        foreach ($smsOnlyUsers as $user) {
+            $delivery = $notifications->dispatch(
+                $user,
+                $user->mobile,
+                'campaign:'.$this->campaignId.':user:'.$user->id,
+                trim($campaign->message.$details.($campaign->image_url ? "\n\nمشاهده تصویر: ".$campaign->image_url : '')),
+                true,
+                'sms'
+            );
+
+            if ($delivery['sent']) {
+                DB::table('bale_campaigns')->where('id', $this->campaignId)->increment('sent_count');
             }
         }
 
