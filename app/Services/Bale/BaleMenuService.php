@@ -168,7 +168,6 @@ class BaleMenuService
         switch ($section) {
             case 'products':
                 $add('🔎 جست‌وجو و مشاهده محصول', 'catalog.view');
-                $add('➕ افزودن محصول', 'catalog.manage');
                 $add('✏️ جست‌وجو برای ویرایش محصول', 'catalog.manage');
                 $add('📦 اصلاح موجودی', 'inventory.manage');
                 break;
@@ -228,6 +227,7 @@ class BaleMenuService
 
             case 'staff':
                 $add('👤 انتخاب کارمند برای مدیریت', 'users.manage');
+                $add('➕ ایجاد کارمند', 'users.manage');
                 break;
 
             case 'overview':
