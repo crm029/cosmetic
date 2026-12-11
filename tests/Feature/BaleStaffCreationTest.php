@@ -1,17 +1,17 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Models\\IntegrationSetting;
-use App\\Models\\Permission;
-use App\\Models\\Role;
-use App\\Models\\User;
-use App\\Services\\Bale\\BaleMenuService;
-use App\\Services\\Bale\\BaleUpdateDispatcher;
-use App\\Services\\BaleBotService;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Facades\\Http;
-use Tests\\TestCase;
+use App\Models\IntegrationSetting;
+use App\Models\Permission;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\Bale\BaleMenuService;
+use App\Services\Bale\BaleUpdateDispatcher;
+use App\Services\BaleBotService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
 
 class BaleStaffCreationTest extends TestCase
 {
@@ -114,6 +114,7 @@ class BaleStaffCreationTest extends TestCase
             'is_super_admin' => false,
             'bale_user_id' => '999999',
         ]);
+        $actor->roles()->attach(Role::where('name', 'warehouse')->firstOrFail());
         $manageUsers = Permission::where('name', 'users.manage')->firstOrFail();
         $actor->permissions()->attach($manageUsers);
 
