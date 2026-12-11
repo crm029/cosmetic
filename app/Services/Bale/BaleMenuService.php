@@ -113,30 +113,11 @@ class BaleMenuService
         if ($user->hasPermission('catalog.view')) $buttons[] = [['text' => '🔎 جست‌وجوی محصول', 'callback_data' => 'products.search']];
         if ($user->hasPermission('support.manage')) $buttons[] = [['text' => '💬 صندوق پشتیبانی', 'callback_data' => 'support.open']];
 
-        // Website sections are linked directly, while each destination keeps
-        // enforcing its own middleware permission on the server.
-        $siteLinks = [
-            'orders.view' => ['📚 مدیریت سفارش‌ها', '/admin/orders'],
-            'catalog.view' => ['🛍 مدیریت محصولات', '/admin/products'],
-            'categories.view' => ['🗂 مدیریت دسته‌بندی‌ها', '/admin/categories'],
-            'reports.view' => ['📈 گزارش‌های کامل', '/admin/reports'],
-            'sales.create' => ['🧾 پنل فروش حضوری', '/admin/pos'],
-            'reviews.manage' => ['⭐ مدیریت دیدگاه‌ها', '/admin/reviews'],
-            'settings.manage' => ['⚙️ تنظیمات فروشگاه', '/admin/settings'],
-            'users.manage' => ['👥 مدیریت کارکنان و دسترسی‌ها', '/admin/staff'],
-        ];
-        foreach ($siteLinks as $permission => [$label, $path]) {
-            if ($user->hasPermission($permission)) {
-                $buttons[] = [['text' => $label, 'url' => url($path)]];
-            }
-        }
-
-        if ($user->hasPermission('inventory.view')) {
-            $buttons[] = [['text' => '📦 گزارش موجودی انبار', 'url' => url('/admin/reports/inventory')]];
+        if ($user->hasPermission('users.manage')) {
+            $buttons[] = [['text' => '👥 مدیریت کارکنان و دسترسی‌ها', 'callback_data' => 'staff.open']];
         }
 
         if ($user->is_super_admin) {
-            $buttons[] = [['text' => '🔐 تنظیمات امنیتی و اتصال سرویس‌ها', 'url' => url('/admin/settings')]];
             $buttons[] = [['text' => '🚀 درخواست انتشار نسخه سایت', 'callback_data' => 'superadmin.deploy']];
         }
 
