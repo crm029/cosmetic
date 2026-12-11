@@ -71,7 +71,7 @@ class CardTransferController extends Controller
             throw $exception;
         }
 
-        app(\App\Services\Bale\\BaleNotificationService::class)->notifyReceiptUploaded($order->fresh());
+        app(\App\Services\Bale\BaleNotificationService::class)->notifyReceiptUploaded($order->fresh());
 
         return back()->with('success', 'رسید دریافت شد و پس از بررسی کارشناسان نتیجه اعلام می‌شود.');
     }
