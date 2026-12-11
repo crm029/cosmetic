@@ -23,13 +23,13 @@ class CustomerAuthController extends Controller {
  public function sendCode(Request $request,VerificationCodeDeliveryService $codeDelivery) {
   $data=$request->validate(['mobile'=>['required','regex:/^09[0-9]{9}$/'],'channel'=>['nullable','in:bale,sms']]);$mobile=$data['mobile'];
   if(($account=User::where('mobile',$mobile)->first())&&$account->isStaffAccount())return back()->withErrors(['mobile'=>'امکان ورود مشتری با این شماره وجود ندارد.'])->withInput();
-  $last=PhoneVerification::where('mobile',$mobile)->latest()->first();
+  $last=PhoneVerification::where('mobile',$mobile)->where('purpose','login')->latest()->first();
   if($last&&$last->created_at->gt(now()->subSeconds(60)))return back()->withErrors(['mobile'=>'برای دریافت کد جدید کمی صبر کنید.'])->withInput();
   $code=(string)random_int(100000,999999);
   $delivery=$codeDelivery->deliver($mobile,$code,'کد ورود/احراز هویت',$data['channel']??'bale');
   if(!$delivery['sent']) return back()->withErrors(['mobile'=>$delivery['message']])->withInput();
-  PhoneVerification::where('mobile',$mobile)->whereNull('consumed_at')->delete();
-  PhoneVerification::create(['mobile'=>$mobile,'code_hash'=>Hash::make($code),'expires_at'=>now()->addMinutes(5)]);
+  PhoneVerification::where('mobile',$mobile)->where('purpose','login')->whereNull('consumed_at')->delete();
+  PhoneVerification::create(['mobile'=>$mobile,'purpose'=>'login','code_hash'=>Hash::make($code),'expires_at'=>now()->addMinutes(5)]);
   $request->session()->put('customer_otp_mobile',$mobile);
   return back()->with('otp_sent',$delivery['channel']==='bale'?'کد شش‌رقمی تأیید از طریق ربات بله برای شما ارسال شد.':'کد شش‌رقمی تأیید از طریق پیامک برای شما ارسال شد.');
  }
@@ -38,7 +38,7 @@ class CustomerAuthController extends Controller {
   if($request->session()->get('customer_otp_mobile')!==$data['mobile'])return back()->withErrors(['mobile'=>'ابتدا برای همین شماره درخواست کد تأیید کنید.']);
   $referrerId=$request->session()->get('customer_referrer_id');
   $result=DB::transaction(function()use($data,$referrerId){
-   $verification=PhoneVerification::where('mobile',$data['mobile'])->whereNull('consumed_at')->latest()->lockForUpdate()->first();
+   $verification=PhoneVerification::where('mobile',$data['mobile'])->where('purpose','login')->whereNull('consumed_at')->latest()->lockForUpdate()->first();
    if(!$verification)return ['error'=>'کد تأیید پیدا نشد؛ دوباره درخواست کد کنید.'];
    if($verification->expires_at->isPast()||$verification->attempts>=5)return ['error'=>'کد تأیید منقضی شده یا تعداد تلاش‌ها بیش از حد مجاز است.'];
    if(!Hash::check($data['code'],$verification->code_hash)){
