@@ -17,6 +17,8 @@ class SmsService
 
     private ?string $lastErrorMessage = null;
 
+    private bool $lastNotificationQueued = false;
+
     public function lastErrorMessage(): ?string
     {
         return $this->lastErrorMessage;
@@ -152,10 +154,11 @@ class SmsService
 
     private function send(Order $order, string $message): bool
     {
+        $this->lastNotificationQueued = false;
         $mobile = $order->recipient_mobile ?: $order->mobile;
         $eventKey = 'order:'.$order->id.':notification:'.hash('sha256', $message);
 
-        return app(NotificationDispatcher::class)->dispatch(
+        $delivery = app(NotificationDispatcher::class)->dispatch(
             $order->user,
             $mobile,
             $eventKey,
@@ -163,7 +166,10 @@ class SmsService
             false,
             'bale',
             $mobile
-        )['sent'];
+        );
+
+        $this->lastNotificationQueued = $delivery['channel'] === 'queued';
+        return (bool) $delivery['sent'];
     }
 
     private function orderReference(Order $order): string
@@ -197,9 +203,11 @@ class SmsService
 
         DB::transaction(function () use ($order, $sentColumn, $claimedColumn, $sent) {
             $locked = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
-            if ($sent) {
+            if ($sent && !$this->lastNotificationQueued) {
                 $locked->forceFill([$sentColumn => now(), $claimedColumn => null])->save();
             } else {
+                // A queued message is accepted but not yet delivered. Keep the
+                // sent timestamp empty so a later retry remains possible.
                 $locked->forceFill([$claimedColumn => null])->save();
             }
         });
