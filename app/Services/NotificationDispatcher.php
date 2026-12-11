@@ -29,7 +29,8 @@ class NotificationDispatcher
         bool $marketing = false,
         string $preferredChannel = 'bale',
         ?string $baleLookupMobile = null,
-        ?string $baleChatId = null
+        ?string $baleChatId = null,
+        ?string $photoUrl = null
     ): array {
         $existing = DB::table('notification_deliveries')
             ->where('event_key', $eventKey)
@@ -73,7 +74,11 @@ class NotificationDispatcher
             }
 
             try {
-                $this->bale->sendMessage((string) $chatId, $message);
+                if ($photoUrl) {
+                    $this->bale->sendPhoto((string) $chatId, $photoUrl, mb_substr($message, 0, 1000));
+                } else {
+                    $this->bale->sendMessage((string) $chatId, $message);
+                }
                 $this->record($eventKey, 'bale', 'sent', $user, $mobile, null, null, true);
                 $this->record($eventKey, 'sms', 'skipped', $user, $mobile, 'bale_delivered');
                 return ['sent' => true, 'channel' => 'bale', 'bale_error' => null, 'sms_error' => null];
