@@ -713,8 +713,8 @@ class BaleUpdateDispatcher
         $bot->sendMessage($chatId,
             ($mode === 'create' ? 'ساخت کد تخفیف جدید' : 'ویرایش کد تخفیف')."\n".
             "اطلاعات را در یک خط و با | جدا کن:\n".
-            "کد|نوع(percent یا fixed)|مقدار|حداقل خرید تومان|سقف تعداد استفاده\n".
-            "مثال: YALDA20|percent|20|500000|100\n".
+            "کد|نوع(percent یا fixed)|مقدار|حداقل خرید|سقف استفاده|حداکثر تخفیف تومان\n".
+            "مثال: YALDA20|percent|20|500000|100|200000\n".
             "برای حداقل خرید یا سقف استفاده اختیاری، عدد ۰ بگذار."
         );
     }
@@ -724,21 +724,24 @@ class BaleUpdateDispatcher
         abort_unless($user->hasPermission('settings.manage'), 403);
         $data = (array) json_decode($subscriber->conversation_data ?: '{}', true);
         $parts = array_map('trim', explode('|', $value));
-        if (count($parts) !== 5) {
-            $bot->sendMessage($chatId, 'فرمت صحیح نیست. پنج مقدار را با | جدا کن: کد|نوع|مقدار|حداقل خرید|سقف استفاده');
+        if (!in_array(count($parts), [5, 6], true)) {
+            $bot->sendMessage($chatId, 'فرمت صحیح نیست. شش مقدار را با | جدا کن: کد|نوع|مقدار|حداقل خرید|سقف استفاده|حداکثر تخفیف');
             return;
         }
-        [$code, $type, $rawValue, $rawMinimum, $rawLimit] = $parts;
+        [$code, $type, $rawValue, $rawMinimum, $rawLimit] = array_slice($parts, 0, 5);
+        $rawMaximumDiscount = $parts[5] ?? '0';
         $code = mb_strtoupper($code);
-        $normalized = strtr($rawValue.'|'.$rawMinimum.'|'.$rawLimit, ['۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']);
-        [$rawValue, $rawMinimum, $rawLimit] = explode('|', $normalized);
+        $normalized = strtr($rawValue.'|'.$rawMinimum.'|'.$rawLimit.'|'.$rawMaximumDiscount, ['۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']);
+        [$rawValue, $rawMinimum, $rawLimit, $rawMaximumDiscount] = explode('|', $normalized);
         $amount = filter_var($rawValue, FILTER_VALIDATE_INT);
         $minimum = filter_var($rawMinimum, FILTER_VALIDATE_INT);
         $limit = filter_var($rawLimit, FILTER_VALIDATE_INT);
+        $maximumDiscount = filter_var($rawMaximumDiscount, FILTER_VALIDATE_INT);
         if (!preg_match('/^[A-Z0-9_-]{3,40}$/', $code) || !in_array($type, ['percent', 'fixed'], true)
             || $amount === false || $amount < 1 || ($type === 'percent' && $amount > 100)
             || $minimum === false || $minimum < 0 || $minimum > 1000000000
-            || $limit === false || $limit < 0 || $limit > 1000000) {
+            || $limit === false || $limit < 0 || $limit > 1000000
+            || $maximumDiscount === false || $maximumDiscount < 0 || $maximumDiscount > 1000000000) {
             $bot->sendMessage($chatId, 'اطلاعات واردشده معتبر نیست. نوع باید percent یا fixed باشد و مقادیر عددی صحیح باشند.');
             return;
         }
@@ -754,6 +757,7 @@ class BaleUpdateDispatcher
         $coupon->fill([
             'code' => $code, 'type' => $type, 'value' => $amount,
             'minimum_order_toman' => $minimum,
+            'maximum_discount_toman' => $maximumDiscount > 0 ? $maximumDiscount : null,
             'usage_limit' => $limit > 0 ? $limit : null,
         ]);
         if (!$coupon->exists) $coupon->used_count = 0;
