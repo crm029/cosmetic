@@ -112,12 +112,12 @@ Route::middleware(['auth','admin'])->prefix('admin')->name('admin.')->group(func
  Route::get('/pos/products',[PosController::class,'searchProducts'])->middleware('permission:sales.create')->name('pos.products');
  Route::post('/pos',[PosController::class,'store'])->middleware(['permission:sales.create','throttle:30,1'])->name('pos.store');
 
- Route::get('/categories',[AdminController::class,'categories'])->middleware('permission:catalog.view')->name('categories');
- Route::get('/categories/create',[AdminController::class,'createCategory'])->middleware('permission:catalog.manage')->name('categories.create');
- Route::post('/categories',[AdminController::class,'storeCategory'])->middleware('permission:catalog.manage')->name('categories.store');
- Route::get('/categories/{category}/edit',[AdminController::class,'editCategory'])->middleware('permission:catalog.manage')->name('categories.edit');
- Route::put('/categories/{category}',[AdminController::class,'updateCategory'])->middleware('permission:catalog.manage')->name('categories.update');
- Route::delete('/categories/{category}',[AdminController::class,'deleteCategory'])->middleware('permission:catalog.manage')->name('categories.delete');
+ Route::get('/categories',[AdminController::class,'categories'])->middleware('permission:categories.view')->name('categories');
+ Route::get('/categories/create',[AdminController::class,'createCategory'])->middleware('permission:categories.manage')->name('categories.create');
+ Route::post('/categories',[AdminController::class,'storeCategory'])->middleware('permission:categories.manage')->name('categories.store');
+ Route::get('/categories/{category}/edit',[AdminController::class,'editCategory'])->middleware('permission:categories.manage')->name('categories.edit');
+ Route::put('/categories/{category}',[AdminController::class,'updateCategory'])->middleware('permission:categories.manage')->name('categories.update');
+ Route::delete('/categories/{category}',[AdminController::class,'deleteCategory'])->middleware('permission:categories.manage')->name('categories.delete');
  Route::get('/settings',[AdminController::class,'settings'])->middleware('permission:settings.manage')->name('settings');
  Route::get('/loyalty',[LoyaltyProgramController::class,'edit'])->middleware('permission:settings.manage')->name('loyalty');
  Route::put('/loyalty',[LoyaltyProgramController::class,'update'])->middleware('permission:settings.manage')->name('loyalty.update');
