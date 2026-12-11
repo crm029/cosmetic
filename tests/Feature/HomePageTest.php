@@ -351,11 +351,16 @@ class HomePageTest extends TestCase
             'message' => 'لطفاً درباره روش استفاده از این محصول راهنمایی کنید.',
         ])->assertRedirect('/contact');
 
-        $this->assertDatabaseHas('support_tickets', [
-            'customer_name' => 'مشتری تست',
+        $this->assertDatabaseHas('contact_messages', [
+            'name' => 'مشتری تست',
             'mobile' => '09123456789',
             'subject' => 'پرسش درباره محصول',
-            'status' => 'open',
+            'is_read' => false,
+        ]);
+
+        $this->assertDatabaseMissing('support_tickets', [
+            'customer_name' => 'مشتری تست',
+            'mobile' => '09123456789',
         ]);
     }
 
