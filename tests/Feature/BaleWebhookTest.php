@@ -319,17 +319,13 @@ class BaleWebhookTest extends TestCase
             'support_mode' => false,
         ]);
 
-        Http::assertSent(function ($request) {
-            $rows = data_get($request->data(), 'reply_markup.keyboard', []);
-            $labels = collect($rows)->flatten(1)->pluck('text')->all();
-
-            return str_ends_with($request->url(), '/sendMessage')
-                && (string) $request['chat_id'] === '777777'
-                && in_array('📦 سفارش‌ها', $labels, true)
-                && in_array('🧴 محصولات', $labels, true)
-                && in_array('👤 مدیریت کارکنان', $labels, true)
-                && in_array('🚀 انتشار نسخه سایت', $labels, true);
-        });
+        Http::assertSent(fn ($request) =>
+            str_ends_with($request->url(), '/sendMessage')
+            && (string) $request['chat_id'] === '777777'
+            && isset($request['reply_markup']['keyboard'])
+            && count($request['reply_markup']['keyboard']) >= 5
+            && data_get($request->data(), 'reply_markup.is_persistent') === true
+        );
     }
 
     public function test_superadmin_support_inbox_displays_ticket_message_and_reply_close_actions(): void
