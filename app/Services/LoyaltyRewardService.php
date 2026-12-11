@@ -9,17 +9,17 @@ use Illuminate\Support\Facades\DB;
 
 class LoyaltyRewardService
 {
-    public function award(User $user, int $points, string $eventKey, string $description): bool
+    public function award(User $user, int $points, string $eventKey, string $description, ?int $orderId = null): bool
     {
         if ($points < 1 || strlen($eventKey) > 120) return false;
 
-        return DB::transaction(function () use ($user, $points, $eventKey, $description) {
+        return DB::transaction(function () use ($user, $points, $eventKey, $description, $orderId) {
             $lockedUser = User::whereKey($user->id)->lockForUpdate()->first();
             if (!$lockedUser || LoyaltyPointTransaction::where('event_key', $eventKey)->exists()) return false;
 
             LoyaltyPointTransaction::create([
                 'user_id' => $lockedUser->id,
-                'order_id' => null,
+                'order_id' => $orderId,
                 'type' => 'earned',
                 'points' => $points,
                 'event_key' => $eventKey,
@@ -66,7 +66,7 @@ class LoyaltyRewardService
         $unit = max(1, (int) $settings->purchase_amount_per_point);
         $points = $settings->purchase_enabled ? intdiv(max(0, $eligibleAmount), $unit) : 0;
         if ($points > 0) {
-            $this->award($user, $points, 'order:'.$orderId, 'امتیاز خرید سفارش '.$orderNumber);
+            $this->award($user, $points, 'order:'.$orderId, 'امتیاز خرید سفارش '.$orderNumber, $orderId);
         }
     }
 }
