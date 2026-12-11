@@ -95,7 +95,7 @@ class NotificationDispatcher
         }
 
         if (!filled($mobile)) {
-            $this->recordSkipped($eventKey, 'sms', $user, null, 'mobile_missing');
+            $this->recordSkipped($eventKey, 'sms', $user, $logMobile, 'mobile_missing');
             $result['sms_error'] = 'شماره موبایل تأییدشده در دسترس نیست.';
             Log::warning('notification_delivery_missing_mobile', ['event_key' => $eventKey]);
             return $result;
