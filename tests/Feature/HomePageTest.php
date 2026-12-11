@@ -34,6 +34,12 @@ class HomePageTest extends TestCase
         ]);
     }
 
+    protected function tearDown(): void
+    {
+        \Illuminate\Support\Carbon::setTestNow();
+        parent::tearDown();
+    }
+
     public function test_order_paid_sms_is_claimed_and_sent_only_once(): void
     {
         config([
