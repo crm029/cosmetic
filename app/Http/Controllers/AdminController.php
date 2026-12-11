@@ -111,7 +111,7 @@ class AdminController extends Controller {
   $hasVariants=$request->boolean('variants_present')&&count($variantRows)>0;
   if(!auth()->user()->hasPermission('inventory.manage')){
    $existingVariants=$product->variants()->get()->keyBy('id');
-   abort_unless($request->boolean('variants_present')===$existingVariants->isNotEmpty(),403,'برای تغییر ساختار تنوع‌ها باید دسترسی مدیریت موجودی داشته باشی.');
+   abort_unless($hasVariants===$existingVariants->isNotEmpty(),403,'برای تغییر ساختار تنوع‌ها باید دسترسی مدیریت موجودی داشته باشی.');
    if($existingVariants->isNotEmpty()){
     $submittedIds=collect($variantRows)->pluck('id')->map(fn($id)=>(int)$id)->sort()->values()->all();
     $existingIds=$existingVariants->keys()->map(fn($id)=>(int)$id)->sort()->values()->all();
