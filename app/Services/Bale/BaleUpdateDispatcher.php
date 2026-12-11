@@ -1248,7 +1248,7 @@ class BaleUpdateDispatcher
         ]);
 
         $bot->sendMessage($chatId,
-            "✅ حساب کارمند ساخته شد.\n\nنام: {$newStaff->name}\nسمت: ".($role->label ?: $role->name)."\nموبایل: {$mobile}\n\nرمز عبور موقت (فقط همین بار نمایش داده می‌شود):\n{$temporaryPassword}\n\nاین رمز را فقط از راه امن به خود کارمند تحویل بده. کارمند با موبایل و رمز وارد سایت شود و در اولین ورود، تأیید دومرحله‌ای را فعال کند.",
+            "✅ حساب کارمند ساخته شد.\n\nنام: {$newStaff->name}\nسمت: ".($role->label ?: $role->name)."\nموبایل: {$mobile}\n\nرمز عبور موقت (فقط همین بار نمایش داده می‌شود):\n{$temporaryPassword}\n\nاین رمز را فقط از راه امن به خود کارمند تحویل بده. کارمند با موبایل و رمز وارد سایت شود، رمز را از بخش پروفایل مدیریت تغییر دهد و تأیید دومرحله‌ای را فعال کند.",
             ['inline_keyboard' => [
                 [['text' => '👤 مدیریت همین کارمند', 'callback_data' => 'staff.permissions.'.$newStaff->id]],
                 [['text' => '↩️ فهرست کارکنان', 'callback_data' => 'staff.open']],
