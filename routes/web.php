@@ -48,6 +48,7 @@ Route::get('/bale/connect/{token}',[BaleLinkController::class,'show'])->where('t
 Route::post('/bale/connect/{token}',[BaleLinkController::class,'connect'])->where('token','[A-Za-z0-9]{64}')->middleware(['auth','throttle:10,1'])->name('bale.connect.complete');
 Route::post('/integrations/bale/webhook/{secret}',[BaleWebhookController::class,'handle'])->where('secret','[A-Za-z0-9_-]{32,128}')->middleware('throttle:120,1')->name('integrations.bale.webhook');
 Route::get('/order/{order:order_number}/receipt',[OrderReceiptController::class,'show'])->middleware('signed')->name('orders.receipt');
+Route::get('/bale/receipt-preview/{order}',[CardTransferController::class,'previewForBale'])->middleware('signed')->name('bale.receipt.preview');
 Route::post('/order/{order:order_number}/card-transfer/receipt',[CardTransferController::class,'upload'])->middleware(['signed','throttle:5,10'])->name('orders.card-transfer.receipt');
 Route::get('/order/track',[OrderTrackingController::class,'index'])->name('orders.track');
 Route::post('/order/track/send-code',[OrderTrackingController::class,'sendTrackingCode'])->middleware('throttle:customer-otp-send')->name('orders.track.send-code');
