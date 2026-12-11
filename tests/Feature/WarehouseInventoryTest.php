@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Permission;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Role;
@@ -22,6 +23,7 @@ class WarehouseInventoryTest extends TestCase
             'totp_enabled_at' => now(),
         ]);
         $user->roles()->attach(Role::where('name', 'warehouse')->firstOrFail());
+        $user->permissions()->sync(Permission::where('name', 'inventory.manage')->pluck('id'));
 
         return $user;
     }
