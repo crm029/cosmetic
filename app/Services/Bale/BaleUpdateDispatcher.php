@@ -115,7 +115,13 @@ class BaleUpdateDispatcher
             }
 
             $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $senderId)->first();
-            if ($action === 'superadmin.deploy') {
+            if ($action === 'staff.open') {
+                $this->showStaffList($bot, $user, $chatId);
+            } elseif (preg_match('/^staff\\.permissions\\.(\\d+)$/', $action, $match)) {
+                $this->showStaffPermissions($bot, $user, $chatId, (int) $match[1]);
+            } elseif (preg_match('/^staff\\.toggle\\.(\\d+)\\.(\\d+)$/', $action, $match)) {
+                $this->toggleStaffPermission($bot, $user, $chatId, (int) $match[1], (int) $match[2]);
+            } elseif ($action === 'superadmin.deploy') {
                 abort_unless($user->is_super_admin, 403);
                 $bot->sendMessage($chatId, '⚠️ درخواست انتشار نسخه جدید سایت ثبت شود؟', [
                     'inline_keyboard' => [
@@ -239,6 +245,129 @@ class BaleUpdateDispatcher
             }
             throw $exception;
         }
+    }
+
+    private function manageableStaff(User $actor)
+    {
+        $query = User::query()
+            ->with('roles')
+            ->where('id', '!=', $actor->id)
+            ->where('is_super_admin', false)
+            ->where(function ($builder) {
+                $builder->where('is_admin', true)
+                    ->orWhereHas('roles', fn ($roles) => $roles->whereIn('name', ['admin', 'warehouse', 'seller']));
+            });
+
+        if (!$actor->is_super_admin) {
+            $query->where('is_admin', false)
+                ->whereHas('roles', fn ($roles) => $roles->whereIn('name', ['warehouse', 'seller']))
+                ->whereDoesntHave('roles', fn ($roles) => $roles->where('name', 'admin'));
+        }
+
+        return $query->orderBy('name')->limit(15)->get();
+    }
+
+    private function assertCanManageStaffMember(User $actor, User $target): void
+    {
+        abort_unless($actor->is_active && $actor->hasPermission('users.manage'), 403);
+        abort_if($target->is_super_admin || $target->is($actor), 403);
+
+        if (!$actor->is_super_admin) {
+            abort_if($target->is_admin || $target->hasRole('admin'), 403);
+            abort_unless($target->hasRole('warehouse') || $target->hasRole('seller'), 403);
+        } else {
+            abort_unless($target->is_admin || $target->hasRole('admin') || $target->hasRole('warehouse') || $target->hasRole('seller'), 403);
+        }
+    }
+
+    private function showStaffList(BaleBotService $bot, User $actor, string|int $chatId): void
+    {
+        abort_unless($actor->hasPermission('users.manage'), 403);
+        $staff = $this->manageableStaff($actor);
+
+        if ($staff->isEmpty()) {
+            $bot->sendMessage($chatId, 'کارمند یا ادمینی برای مدیریت پیدا نشد.');
+            return;
+        }
+
+        $buttons = [];
+        $lines = [];
+        foreach ($staff as $member) {
+            $role = $member->is_admin || $member->hasRole('admin')
+                ? 'ادمین'
+                : ($member->roles->first()?->label ?? 'کارمند');
+            $lines[] = '• '.$member->name.' | '.$role.' | '.($member->is_active ? 'فعال' : 'غیرفعال');
+            $buttons[] = [[
+                'text' => '🔐 دسترسی‌های '.$member->name,
+                'callback_data' => 'staff.permissions.'.$member->id,
+            ]];
+        }
+        $buttons[] = [['text' => '↩️ بازگشت به منوی اصلی', 'callback_data' => 'menu']];
+        $bot->sendMessage($chatId, "مدیریت کارکنان و ادمین‌ها\nبرای تغییر دسترسی، یک حساب را انتخاب کن:\n\n".implode("\n", $lines), ['inline_keyboard' => $buttons]);
+    }
+
+    private function showStaffPermissions(BaleBotService $bot, User $actor, string|int $chatId, int $targetId): void
+    {
+        $target = User::with(['roles', 'permissions'])->findOrFail($targetId);
+        $this->assertCanManageStaffMember($actor, $target);
+
+        $query = Permission::query()->orderBy('id');
+        if (!$actor->is_super_admin) {
+            $query->whereNotIn('name', ['users.manage', 'security.manage'])
+                ->whereIn('id', $actor->permissions()->pluck('permissions.id'));
+        }
+        $permissions = $query->get();
+
+        if ($permissions->isEmpty()) {
+            $bot->sendMessage($chatId, 'هیچ دسترسی قابل واگذاری برای حساب شما وجود ندارد.');
+            return;
+        }
+
+        $buttons = [];
+        foreach ($permissions as $permission) {
+            $enabled = $target->permissions->contains('id', $permission->id);
+            $buttons[] = [[
+                'text' => ($enabled ? '✅ ' : '⬜ ').($permission->label ?: $permission->name),
+                'callback_data' => 'staff.toggle.'.$target->id.'.'.$permission->id,
+            ]];
+        }
+        $buttons[] = [['text' => '↩️ بازگشت به فهرست کارکنان', 'callback_data' => 'staff.open']];
+        $bot->sendMessage($chatId, "دسترسی‌های «{$target->name}»\nبرای افزودن یا لغو هر دسترسی، روی آن بزن:", ['inline_keyboard' => $buttons]);
+    }
+
+    private function toggleStaffPermission(BaleBotService $bot, User $actor, string|int $chatId, int $targetId, int $permissionId): void
+    {
+        $target = User::with(['roles', 'permissions'])->findOrFail($targetId);
+        $this->assertCanManageStaffMember($actor, $target);
+
+        $permissionQuery = Permission::query()->whereKey($permissionId);
+        if (!$actor->is_super_admin) {
+            $permissionQuery->whereNotIn('name', ['users.manage', 'security.manage'])
+                ->whereIn('id', $actor->permissions()->pluck('permissions.id'));
+        }
+        $permission = $permissionQuery->firstOrFail();
+
+        if ($target->permissions->contains('id', $permission->id)) {
+            $target->permissions()->detach($permission->id);
+            $verb = 'لغو شد';
+            $enabled = false;
+        } else {
+            $target->permissions()->attach($permission->id);
+            $verb = 'اعطا شد';
+            $enabled = true;
+        }
+
+        AdminAuditLog::create([
+            'user_id' => $actor->id,
+            'source' => 'bale',
+            'action' => 'staff.permission.toggled',
+            'subject_type' => User::class,
+            'subject_id' => $target->id,
+            'metadata' => ['permission' => $permission->name, 'enabled' => $enabled],
+        ]);
+
+        $bot->sendMessage($chatId, 'دسترسی «'.($permission->label ?: $permission->name).'» برای '.$target->name.' '.$verb.'.');
+        $this->showStaffPermissions($bot, $actor, $chatId, $target->id);
     }
 
     private function requestDeploymentFromBale(BaleBotService $bot, User $user, string|int $chatId): void
