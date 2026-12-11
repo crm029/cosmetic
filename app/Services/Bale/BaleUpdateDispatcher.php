@@ -218,6 +218,15 @@ class BaleUpdateDispatcher
             } elseif ($action === 'settings.summary') {
                 $handledBeforeStaffDispatch = true;
                 $this->showStoreSettings($bot, $user, $chatId);
+            } elseif (preg_match('/^store\\.edit\\.(store_name|support_mobile|support_email|address|shipping_fee_toman|free_shipping_threshold_toman)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
+                $this->promptStoreSetting($bot, $user, $chatId, $match[1]);
+            } elseif (preg_match('/^loyalty\\.toggle\\.(login_enabled|bale_enabled|referral_new_enabled|referral_owner_enabled|purchase_enabled)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
+                $this->toggleLoyaltySetting($bot, $user, $chatId, $match[1]);
+            } elseif (preg_match('/^loyalty\\.edit\\.(login_points|bale_points|referral_new_points|referral_owner_points|purchase_amount_per_point)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
+                $this->promptLoyaltySetting($bot, $user, $chatId, $match[1]);
             } elseif ($action === 'loyalty.summary') {
                 $handledBeforeStaffDispatch = true;
                 $this->showLoyaltySettings($bot, $user, $chatId);
@@ -259,7 +268,9 @@ class BaleUpdateDispatcher
 
             if ($user->isStaffAccount()) {
                 if (!$handledBeforeStaffDispatch) {
-                if ($text !== '' && $subscriber && $subscriber->conversation_state === 'product.edit') {
+                if ($text !== '' && $subscriber && in_array($subscriber->conversation_state, ['store.setting', 'loyalty.setting'], true)) {
+                    $this->handleAdminSettingInput($bot, $user, $chatId, $text, $subscriber);
+                } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'product.edit') {
                     $this->products->handleEditInput($bot, $user, $chatId, $text);
                 } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'product.search') {
                     $this->products->search($bot, $user, $chatId, $text);
@@ -506,27 +517,119 @@ class BaleUpdateDispatcher
     private function showStoreSettings(BaleBotService $bot, User $user, string|int $chatId): void
     {
         abort_unless($user->hasPermission('settings.manage'), 403);
-        $settings = StoreSetting::current();
-        $bot->sendMessage($chatId,
-            "⚙️ خلاصه تنظیمات فروشگاه\nنام فروشگاه: {$settings->store_name}\nموبایل پشتیبانی: ".($settings->support_mobile ?: 'ثبت نشده')
-            ."\nایمیل پشتیبانی: ".($settings->support_email ?: 'ثبت نشده')
-            ."\nهزینه ارسال: ".number_format((int) $settings->shipping_fee_toman)." تومان"
-            ."\nارسال رایگان از: ".number_format((int) $settings->free_shipping_threshold_toman)." تومان"
-        );
+        $s = StoreSetting::current();
+        $labels = [
+            'store_name' => 'نام فروشگاه', 'support_mobile' => 'موبایل پشتیبانی',
+            'support_email' => 'ایمیل پشتیبانی', 'address' => 'نشانی فروشگاه',
+            'shipping_fee_toman' => 'هزینه ارسال', 'free_shipping_threshold_toman' => 'حد ارسال رایگان',
+        ];
+        $values = [
+            'store_name' => $s->store_name, 'support_mobile' => $s->support_mobile ?: 'ثبت نشده',
+            'support_email' => $s->support_email ?: 'ثبت نشده', 'address' => $s->address ?: 'ثبت نشده',
+            'shipping_fee_toman' => number_format((int) $s->shipping_fee_toman).' تومان',
+            'free_shipping_threshold_toman' => number_format((int) $s->free_shipping_threshold_toman).' تومان',
+        ];
+        $buttons = [];
+        foreach ($labels as $field => $label) $buttons[] = [['text' => '✏️ '.$label, 'callback_data' => 'store.edit.'.$field]];
+        $bot->sendMessage($chatId, "⚙️ تنظیمات واقعی فروشگاه\n".collect($labels)->map(fn ($label, $field) => $label.': '.$values[$field])->implode("\n")."\n\nبرای تغییر هر مورد، دکمه مربوط را بزن.", ['inline_keyboard' => $buttons]);
+    }
+
+    private function promptStoreSetting(BaleBotService $bot, User $user, string|int $chatId, string $field): void
+    {
+        abort_unless($user->hasPermission('settings.manage'), 403);
+        $labels = ['store_name'=>'نام فروشگاه','support_mobile'=>'موبایل پشتیبانی','support_email'=>'ایمیل پشتیبانی','address'=>'نشانی فروشگاه','shipping_fee_toman'=>'هزینه ارسال به تومان','free_shipping_threshold_toman'=>'حد ارسال رایگان به تومان'];
+        abort_unless(isset($labels[$field]), 422);
+        DB::table('bale_subscribers')->where('bale_user_id',(string)$chatId)->update([
+            'conversation_state'=>'store.setting','conversation_data'=>json_encode(['field'=>$field],JSON_UNESCAPED_UNICODE),'updated_at'=>now()
+        ]);
+        $bot->sendMessage($chatId, 'مقدار جدید «'.$labels[$field].'» را ارسال کن. برای لغو، دکمه لغو عملیات را بزن.');
     }
 
     private function showLoyaltySettings(BaleBotService $bot, User $user, string|int $chatId): void
     {
         abort_unless($user->hasPermission('settings.manage'), 403);
-        $settings = LoyaltyProgramSetting::current();
-        $lines = [
-            'ورود: '.($settings->login_enabled ? $settings->login_points.' امتیاز' : 'غیرفعال'),
-            'عضویت بله: '.($settings->bale_enabled ? $settings->bale_points.' امتیاز' : 'غیرفعال'),
-            'دعوت‌شده: '.($settings->referral_new_enabled ? $settings->referral_new_points.' امتیاز' : 'غیرفعال'),
-            'دعوت‌کننده: '.($settings->referral_owner_enabled ? $settings->referral_owner_points.' امتیاز' : 'غیرفعال'),
-            'خرید: '.($settings->purchase_enabled ? 'هر '.number_format($settings->purchase_amount_per_point).' تومان یک امتیاز' : 'غیرفعال'),
+        $s = LoyaltyProgramSetting::current();
+        $items = [
+            'login' => ['ورود', 'login_enabled', 'login_points'],
+            'bale' => ['عضویت بله', 'bale_enabled', 'bale_points'],
+            'referral_new' => ['دعوت‌شده جدید', 'referral_new_enabled', 'referral_new_points'],
+            'referral_owner' => ['دعوت‌کننده', 'referral_owner_enabled', 'referral_owner_points'],
+            'purchase' => ['خرید', 'purchase_enabled', 'purchase_amount_per_point'],
         ];
-        $bot->sendMessage($chatId, "🎁 برنامه وفاداری\n".implode("\n", $lines));
+        $lines = []; $buttons = [];
+        foreach ($items as $key => [$label, $enabledField, $valueField]) {
+            $enabled = (bool) $s->{$enabledField};
+            $value = $key === 'purchase' ? 'هر '.number_format((int)$s->{$valueField}).' تومان یک امتیاز' : number_format((int)$s->{$valueField}).' امتیاز';
+            $lines[] = $label.': '.($enabled ? $value : 'غیرفعال');
+            $buttons[] = [['text' => ($enabled ? '⏸ غیرفعال‌کردن ' : '▶️ فعال‌کردن ').$label, 'callback_data' => 'loyalty.toggle.'.$enabledField]];
+            $buttons[] = [['text' => '✏️ تغییر '.($key === 'purchase' ? 'مبلغ هر امتیاز خرید' : 'امتیاز '.$label), 'callback_data' => 'loyalty.edit.'.$valueField]];
+        }
+        $bot->sendMessage($chatId, "🎁 تنظیمات برنامه وفاداری\n".implode("\n", $lines)."\n\nبرای تغییر وضعیت یا مقدار، دکمه مربوط را انتخاب کن.", ['inline_keyboard' => $buttons]);
+    }
+
+    private function toggleLoyaltySetting(BaleBotService $bot, User $user, string|int $chatId, string $field): void
+    {
+        abort_unless($user->hasPermission('settings.manage'), 403);
+        abort_unless(in_array($field, ['login_enabled','bale_enabled','referral_new_enabled','referral_owner_enabled','purchase_enabled'], true), 422);
+        $s = LoyaltyProgramSetting::current();
+        $s->update([$field => !$s->{$field}]);
+        AdminAuditLog::create(['user_id'=>$user->id,'source'=>'bale','action'=>'loyalty.setting.toggled','subject_type'=>LoyaltyProgramSetting::class,'subject_id'=>$s->id,'metadata'=>['field'=>$field,'value'=>(bool)$s->{$field}]]);
+        $bot->sendMessage($chatId, 'وضعیت این قانون وفاداری تغییر کرد. ✅');
+        $this->showLoyaltySettings($bot, $user, $chatId);
+    }
+
+    private function promptLoyaltySetting(BaleBotService $bot, User $user, string|int $chatId, string $field): void
+    {
+        abort_unless($user->hasPermission('settings.manage'), 403);
+        abort_unless(in_array($field, ['login_points','bale_points','referral_new_points','referral_owner_points','purchase_amount_per_point'], true), 422);
+        DB::table('bale_subscribers')->where('bale_user_id',(string)$chatId)->update([
+            'conversation_state'=>'loyalty.setting','conversation_data'=>json_encode(['field'=>$field],JSON_UNESCAPED_UNICODE),'updated_at'=>now()
+        ]);
+        $label = $field === 'purchase_amount_per_point' ? 'مبلغ خرید به تومان برای هر امتیاز' : 'تعداد امتیاز';
+        $bot->sendMessage($chatId, $label.' جدید را فقط به‌صورت عدد ارسال کن.');
+    }
+
+    private function handleAdminSettingInput(BaleBotService $bot, User $user, string|int $chatId, string $value, object $subscriber): void
+    {
+        abort_unless($user->hasPermission('settings.manage'), 403);
+        $data = (array) json_decode($subscriber->conversation_data ?: '{}', true);
+        $field = (string) ($data['field'] ?? '');
+        $normalized = strtr(trim($value), ['۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']);
+        if ($subscriber->conversation_state === 'loyalty.setting') {
+            $allowed = ['login_points','bale_points','referral_new_points','referral_owner_points','purchase_amount_per_point'];
+            abort_unless(in_array($field, $allowed, true), 422);
+            $digits = preg_replace('/[^0-9]/', '', $normalized);
+            $max = $field === 'purchase_amount_per_point' ? 1000000000 : 100000;
+            if ($digits === '' || (int)$digits > $max || ($field === 'purchase_amount_per_point' && (int)$digits < 1)) {
+                $bot->sendMessage($chatId, 'عدد واردشده معتبر نیست. دوباره مقدار را ارسال کن.');
+                return;
+            }
+            $s = LoyaltyProgramSetting::current(); $s->update([$field => (int)$digits]);
+            $model = LoyaltyProgramSetting::class;
+        } else {
+            $allowed = ['store_name','support_mobile','support_email','address','shipping_fee_toman','free_shipping_threshold_toman'];
+            abort_unless(in_array($field, $allowed, true), 422);
+            $clean = trim($value);
+            if (in_array($field, ['shipping_fee_toman','free_shipping_threshold_toman'], true)) {
+                $digits = preg_replace('/[^0-9]/', '', $normalized);
+                if ($digits === '' || (int)$digits > 100000000) { $bot->sendMessage($chatId, 'مبلغ معتبر نیست؛ دوباره به تومان ارسال کن.'); return; }
+                $clean = (int)$digits;
+            } elseif ($field === 'support_mobile' && $clean !== '' && !preg_match('/^09[0-9]{9}$/', $clean)) {
+                $bot->sendMessage($chatId, 'شماره موبایل باید با 09 و ۱۱ رقم باشد. دوباره ارسال کن.'); return;
+            } elseif ($field === 'support_email' && $clean !== '' && !filter_var($clean, FILTER_VALIDATE_EMAIL)) {
+                $bot->sendMessage($chatId, 'ایمیل معتبر نیست. دوباره ارسال کن.'); return;
+            } elseif ($field === 'store_name' && ($clean === '' || mb_strlen($clean) > 150)) {
+                $bot->sendMessage($chatId, 'نام فروشگاه باید بین ۱ تا ۱۵۰ نویسه باشد. دوباره ارسال کن.'); return;
+            } elseif ($field === 'address' && mb_strlen($clean) > 1500) {
+                $bot->sendMessage($chatId, 'نشانی بیش از حد طولانی است. دوباره ارسال کن.'); return;
+            }
+            $s = StoreSetting::current(); $s->update([$field => $clean === '' ? null : $clean]);
+            $model = StoreSetting::class;
+        }
+        DB::table('bale_subscribers')->where('bale_user_id',(string)$chatId)->update(['conversation_state'=>null,'conversation_data'=>null,'updated_at'=>now()]);
+        AdminAuditLog::create(['user_id'=>$user->id,'source'=>'bale','action'=>'store_or_loyalty.setting.updated','subject_type'=>$model,'subject_id'=>$s->id,'metadata'=>['field'=>$field,'value'=>$clean ?? (int)$digits]]);
+        $bot->sendMessage($chatId, 'تنظیمات ذخیره شد و در سایت هم اعمال شد. ✅');
+        if ($model === StoreSetting::class) $this->showStoreSettings($bot, $user, $chatId); else $this->showLoyaltySettings($bot, $user, $chatId);
     }
 
     private function manageableStaff(User $actor)
