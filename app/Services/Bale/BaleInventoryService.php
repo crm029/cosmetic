@@ -105,11 +105,12 @@ class BaleInventoryService
 
         $data = (array) json_decode($subscriber->conversation_data ?: '{}', true);
         if ($subscriber->conversation_state === 'inventory.quantity') {
-            if (!preg_match('/^[0-9]{1,7}$/', trim($text)) || (int) $text < 1 || (int) $text > 1000000) {
+            $normalized = strtr(trim($text), ['۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']);
+            if (!preg_match('/^[0-9]{1,7}$/', $normalized) || (int) $normalized < 1 || (int) $normalized > 1000000) {
                 $bot->sendMessage($chatId, 'تعداد معتبر نیست. یک عدد صحیح بین ۱ تا ۱٬۰۰۰٬۰۰۰ ارسال کن.');
                 return true;
             }
-            $data['quantity'] = (int) $text;
+            $data['quantity'] = (int) $normalized;
             DB::table('bale_subscribers')->where('id', $subscriber->id)->update([
                 'conversation_state' => 'inventory.note',
                 'conversation_data' => json_encode($data, JSON_UNESCAPED_UNICODE),
