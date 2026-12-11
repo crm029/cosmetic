@@ -127,7 +127,8 @@ class BaleInventoryService
                 return true;
             }
 
-            DB::transaction(function () use ($data, $note, $user) {
+            try {
+                DB::transaction(function () use ($data, $note, $user) {
                 $product = Product::whereKey((int) $data['product_id'])->lockForUpdate()->firstOrFail();
                 $variant = null;
                 if (!empty($data['variant_id'])) {
@@ -182,7 +183,12 @@ class BaleInventoryService
                         'note' => $note,
                     ],
                 ]);
-            });
+                });
+            } catch (ValidationException $exception) {
+                $message = collect($exception->errors())->flatten()->first() ?: 'اصلاح موجودی انجام نشد.';
+                $bot->sendMessage($chatId, $message);
+                return true;
+            }
 
             DB::table('bale_subscribers')->where('id', $subscriber->id)->update([
                 'conversation_state' => null,
