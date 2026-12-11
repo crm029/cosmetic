@@ -225,12 +225,14 @@ class BaleWebhookTest extends TestCase
             app(BaleBotService::class)
         );
 
-        Http::assertSent(fn ($request) =>
-            str_ends_with($request->url(), '/sendMessage')
-            && (string) $request['chat_id'] === '123456'
-            && isset($request['reply_markup']['keyboard'])
-            && str_contains(json_encode($request->data()), '📉 گزارش موجودی')
-        );
+        Http::assertSent(function ($request) {
+            $rows = data_get($request->data(), 'reply_markup.keyboard', []);
+            $labels = collect($rows)->flatten(1)->pluck('text')->all();
+
+            return str_ends_with($request->url(), '/sendMessage')
+                && (string) $request['chat_id'] === '123456'
+                && in_array('📉 گزارش موجودی', $labels, true);
+        });
     }
 
     public function test_linked_staff_cannot_receive_operational_data_in_a_group_chat(): void
