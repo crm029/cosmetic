@@ -90,7 +90,13 @@ class BaleUpdateDispatcher
 
             $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $senderId)->first();
             if ($user->isStaffAccount()) {
-                if ($text !== '' && $subscriber && $subscriber->conversation_state === 'support.reply') {
+                if ($text !== '' && $subscriber && str_starts_with((string) $subscriber->conversation_state, 'inventory.')) {
+                    $this->inventory->handleInput($bot, $user, $chatId, $text);
+                } elseif (preg_match('/^inventory\\.adjust\\.(\\d+)\\.(\\d+)$/', $action, $match)) {
+                    $this->inventory->startAdjustment($bot, $user, $chatId, (int) $match[1], (int) $match[2]);
+                } elseif ($action === 'inventory.direction.add' || $action === 'inventory.direction.remove') {
+                    $this->inventory->chooseDirection($bot, $user, $chatId, str_ends_with($action, '.add') ? 'add' : 'remove');
+                } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'support.reply') {
                     $this->replyToTicketFromBale($bot, $user, $chatId, $text, (array) json_decode($subscriber->conversation_data ?: '{}', true));
                 } elseif ($action === 'support.open') {
                     $this->showSupportInbox($bot, $user, $chatId);
