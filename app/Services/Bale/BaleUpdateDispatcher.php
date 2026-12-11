@@ -48,35 +48,33 @@ class BaleUpdateDispatcher
             '🗂 دسته‌بندی‌ها' => 'menu.section.categories',
             '👥 مشتریان' => 'menu.section.customers',
             '📈 گزارش فروش' => 'menu.section.reports',
-            '📉 گزارش موجودی' => 'menu.section.reports',
+            '📉 گزارش موجودی' => 'menu.section.inventory',
             '🏷 کدهای تخفیف' => 'menu.section.discounts',
             '⭐ نظرات محصولات' => 'menu.section.reviews',
             '💬 صندوق پشتیبانی' => 'menu.section.support',
-            '✉️ پیام‌ها' => 'menu.section.messages',
-            '⚙️ تنظیمات' => 'menu.section.settings',
+            '✉️ پیام‌های تماس' => 'menu.section.messages',
+            '⚙️ تنظیمات فروشگاه' => 'menu.section.settings',
+            '🎁 برنامه وفاداری' => 'menu.section.loyalty',
             '🛒 فروش حضوری' => 'menu.section.pos',
-            '👤 کاربران و دسترسی‌ها' => 'menu.section.staff',
+            '👤 مدیریت کارکنان' => 'menu.section.staff',
             '🚀 انتشار نسخه سایت' => 'menu.section.deploy',
-            '🔎 مشاهده و جست‌وجوی محصول' => 'products.search',
-            '➕ افزودن محصول' => 'products.search',
-            '✏️ ویرایش محصول' => 'products.search',
+            '🔎 جست‌وجو و مشاهده محصول' => 'products.search',
+            '✏️ جست‌وجو برای ویرایش محصول' => 'products.search',
             '📦 اصلاح موجودی' => 'inventory.search',
-            '🗂 مدیریت دسته‌بندی‌ها' => 'menu.section.categories',
             '📋 سفارش‌های در انتظار' => 'orders.pending',
             '🧾 رسیدهای پرداخت' => 'receipts.pending',
-            '🗂 مشاهده دسته‌بندی‌ها' => 'menu.section.categories',
-            '👥 مشاهده مشتریان' => 'menu.section.customers',
-            '📊 گزارش امروز' => 'reports.today',
-            '📉 گزارش تغییرات موجودی' => 'inventory.low',
-            '🏷 مدیریت کدهای تخفیف' => 'menu.section.discounts',
-            '⭐ مدیریت نظرات' => 'menu.section.reviews',
-            '💬 مشاهده تیکت‌ها' => 'support.open',
-            '✉️ مشاهده پیام‌ها' => 'menu.section.messages',
-            '⚙️ تنظیمات فروشگاه' => 'menu.section.settings',
-            '🎁 برنامه وفاداری' => 'menu.section.settings',
+            '📂 فهرست دسته‌بندی‌ها' => 'categories.list',
+            '👥 فهرست مشتریان' => 'customers.list',
+            '📊 گزارش فروش امروز' => 'reports.today',
+            '📉 گزارش موجودی' => 'inventory.low',
+            '🏷 فهرست کدهای تخفیف' => 'discounts.list',
+            '⭐ نظرات در انتظار بررسی' => 'reviews.list',
+            '💬 مشاهده صندوق تیکت‌ها' => 'support.open',
+            '✉️ پیام‌های فرم تماس' => 'messages.list',
+            '⚙️ خلاصه تنظیمات فروشگاه' => 'settings.summary',
+            '🎁 وضعیت برنامه وفاداری' => 'loyalty.summary',
             '🛒 ثبت فروش جدید' => 'pos.start',
-            '👤 مدیریت کارکنان و دسترسی‌ها' => 'staff.open',
-            '📊 نمایش نمای کلی' => 'reports.today',
+            '👤 انتخاب کارمند برای مدیریت' => 'staff.open',
             '↩️ بازگشت به منوی اصلی' => 'menu.back',
             '❌ لغو عملیات' => 'menu.cancel',
             '🛍 محصولات فروشگاه' => 'customer.products',
@@ -170,19 +168,52 @@ class BaleUpdateDispatcher
                 ]);
                 $this->menu->send($bot, $user, $chatId);
                 return;
-            } elseif (preg_match('/^menu\\.section\\.(overview|orders|products|categories|customers|reports|discounts|reviews|support|messages|settings|pos|staff|deploy)$/', $action, $sectionMatch)) {
+            } elseif (preg_match('/^menu\\.section\\.(overview|orders|products|categories|customers|reports|inventory|discounts|reviews|support|messages|settings|loyalty|pos|staff|deploy)$/', $action, $sectionMatch)) {
                 $section = $sectionMatch[1];
                 $permissionBySection = [
                     'overview' => 'reports.view', 'orders' => 'orders.view', 'products' => 'catalog.view',
                     'categories' => 'categories.view', 'customers' => 'orders.view', 'reports' => 'reports.view',
                     'discounts' => 'settings.manage', 'reviews' => 'reviews.manage', 'support' => 'support.manage',
-                    'messages' => 'reports.view', 'settings' => 'settings.manage', 'pos' => 'sales.create',
+                    'messages' => 'reports.view', 'settings' => 'settings.manage', 'loyalty' => 'settings.manage', 'inventory' => 'inventory.view', 'pos' => 'sales.create',
                     'staff' => 'users.manage',
                 ];
                 if (isset($permissionBySection[$section])) abort_unless($user->hasPermission($permissionBySection[$section]), 403);
                 if ($section === 'deploy') abort_unless($user->is_super_admin, 403);
                 $this->menu->submenu($bot, $user, $chatId, $section);
                 return;
+            } elseif ($action === 'categories.list') {
+                $handledBeforeStaffDispatch = true;
+                $this->showCategories($bot, $user, $chatId);
+            } elseif ($action === 'customers.list') {
+                $handledBeforeStaffDispatch = true;
+                $this->showCustomers($bot, $user, $chatId);
+            } elseif ($action === 'discounts.list') {
+                $handledBeforeStaffDispatch = true;
+                $this->showCoupons($bot, $user, $chatId);
+            } elseif (preg_match('/^coupon.toggle.(\\d+)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
+                $this->toggleCoupon($bot, $user, $chatId, (int) $match[1]);
+            } elseif ($action === 'reviews.list') {
+                $handledBeforeStaffDispatch = true;
+                $this->showReviews($bot, $user, $chatId);
+            } elseif (preg_match('/^review.moderate.(\\d+).(approved|rejected)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
+                $this->moderateReview($bot, $user, $chatId, (int) $match[1], $match[2]);
+            } elseif ($action === 'messages.list') {
+                $handledBeforeStaffDispatch = true;
+                $this->showContactMessages($bot, $user, $chatId);
+            } elseif (preg_match('/^message.read.(\\d+)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
+                $this->markContactMessageRead($bot, $user, $chatId, (int) $match[1]);
+            } elseif ($action === 'settings.summary') {
+                $handledBeforeStaffDispatch = true;
+                $this->showStoreSettings($bot, $user, $chatId);
+            } elseif ($action === 'loyalty.summary') {
+                $handledBeforeStaffDispatch = true;
+                $this->showLoyaltySettings($bot, $user, $chatId);
+            } elseif ($action === 'inventory.low') {
+                $handledBeforeStaffDispatch = true;
+                $this->inventory->lowStock($bot, $user, $chatId);
             } elseif ($action === 'staff.open') {
                 $handledBeforeStaffDispatch = true;
                 $this->showStaffList($bot, $user, $chatId);
@@ -318,6 +349,184 @@ class BaleUpdateDispatcher
             }
             throw $exception;
         }
+    }
+
+
+    private function showCategories(BaleBotService $bot, User $user, string|int $chatId): void
+    {
+        abort_unless($user->hasPermission('categories.view'), 403);
+        $categories = Category::withCount('products')->orderBy('sort_order')->orderBy('name')->limit(20)->get();
+        if ($categories->isEmpty()) {
+            $bot->sendMessage($chatId, 'هنوز دسته‌بندی‌ای ثبت نشده است.');
+            return;
+        }
+        $lines = [];
+        $buttons = [];
+        foreach ($categories as $category) {
+            $lines[] = '• '.$category->name.' | محصولات: '.$category->products_count.' | '.($category->is_active ? 'فعال' : 'غیرفعال');
+            $buttons[] = [[
+                'text' => 'ویرایش '.$category->name,
+                'url' => route('admin.categories.edit', $category, true),
+            ]];
+        }
+        $buttons[] = [['text' => '➕ افزودن دسته‌بندی', 'url' => route('admin.categories.create', [], true)]];
+        $bot->sendMessage($chatId, "دسته‌بندی‌های فروشگاه:\n".implode("\n", $lines), ['inline_keyboard' => $buttons]);
+    }
+
+    private function showCustomers(BaleBotService $bot, User $user, string|int $chatId): void
+    {
+        abort_unless($user->hasPermission('orders.view'), 403);
+        $customers = User::query()
+            ->where('is_admin', false)->where('is_super_admin', false)
+            ->whereDoesntHave('roles', fn ($q) => $q->whereIn('name', ['admin', 'warehouse', 'seller']))
+            ->latest()->limit(10)->get();
+        if ($customers->isEmpty()) {
+            $bot->sendMessage($chatId, 'مشتری‌ای برای نمایش پیدا نشد.');
+            return;
+        }
+        $lines = [];
+        $buttons = [];
+        foreach ($customers as $customer) {
+            $lines[] = '• '.$customer->name.' | '.($customer->mobile ?: 'بدون موبایل');
+            if (filled($customer->mobile)) {
+                $buttons[] = [[
+                    'text' => 'جزئیات '.$customer->name,
+                    'url' => route('admin.customers.show', ['mobile' => $customer->mobile], true),
+                ]];
+            }
+        }
+        $bot->sendMessage($chatId, "آخرین مشتریان ثبت‌شده:\n".implode("\n", $lines), $buttons ? ['inline_keyboard' => $buttons] : []);
+    }
+
+    private function showCoupons(BaleBotService $bot, User $user, string|int $chatId): void
+    {
+        abort_unless($user->hasPermission('settings.manage'), 403);
+        $coupons = Coupon::latest()->limit(15)->get();
+        if ($coupons->isEmpty()) {
+            $bot->sendMessage($chatId, 'کد تخفیفی ثبت نشده است.', [
+                'inline_keyboard' => [[['text' => '➕ ساخت کد تخفیف در پنل', 'url' => route('admin.coupons', [], true)]]],
+            ]);
+            return;
+        }
+        $lines = [];
+        $buttons = [];
+        foreach ($coupons as $coupon) {
+            $value = $coupon->type === 'percent' ? $coupon->value.'٪' : number_format($coupon->value).' تومان';
+            $lines[] = '• '.$coupon->code.' | '.$value.' | استفاده: '.$coupon->used_count.' | '.($coupon->is_active ? 'فعال' : 'غیرفعال');
+            $buttons[] = [[
+                'text' => ($coupon->is_active ? '⏸ غیرفعال‌کردن ' : '▶️ فعال‌کردن ').$coupon->code,
+                'callback_data' => 'coupon.toggle.'.$coupon->id,
+            ]];
+        }
+        $buttons[] = [['text' => '➕ ساخت کد تخفیف', 'url' => route('admin.coupons', [], true)]];
+        $bot->sendMessage($chatId, "کدهای تخفیف:\n".implode("\n", $lines), ['inline_keyboard' => $buttons]);
+    }
+
+    private function toggleCoupon(BaleBotService $bot, User $user, string|int $chatId, int $couponId): void
+    {
+        abort_unless($user->hasPermission('settings.manage'), 403);
+        $coupon = Coupon::findOrFail($couponId);
+        $coupon->update(['is_active' => !$coupon->is_active]);
+        AdminAuditLog::create([
+            'user_id' => $user->id, 'source' => 'bale', 'action' => 'coupon.toggled',
+            'subject_type' => Coupon::class, 'subject_id' => $coupon->id,
+            'metadata' => ['is_active' => (bool) $coupon->is_active],
+        ]);
+        $bot->sendMessage($chatId, 'وضعیت کد '.$coupon->code.' به '.($coupon->is_active ? 'فعال' : 'غیرفعال').' تغییر کرد. ✅');
+        $this->showCoupons($bot, $user, $chatId);
+    }
+
+    private function showReviews(BaleBotService $bot, User $user, string|int $chatId): void
+    {
+        abort_unless($user->hasPermission('reviews.manage'), 403);
+        $reviews = ProductReview::with(['product', 'user'])->where('status', 'pending')->latest()->limit(8)->get();
+        if ($reviews->isEmpty()) {
+            $bot->sendMessage($chatId, 'نظر در انتظار بررسی وجود ندارد.');
+            return;
+        }
+        $lines = [];
+        $buttons = [];
+        foreach ($reviews as $review) {
+            $lines[] = "⭐ نظر #{$review->id} | ".($review->product?->name ?: 'محصول حذف‌شده')." | ".($review->user?->name ?: 'کاربر')."\n".mb_substr($review->body, 0, 350);
+            $buttons[] = [
+                ['text' => '✅ تأیید #'.$review->id, 'callback_data' => 'review.moderate.'.$review->id.'.approved'],
+                ['text' => '❌ رد #'.$review->id, 'callback_data' => 'review.moderate.'.$review->id.'.rejected'],
+            ];
+        }
+        $bot->sendMessage($chatId, implode("\n\n—\n\n", $lines), ['inline_keyboard' => $buttons]);
+    }
+
+    private function moderateReview(BaleBotService $bot, User $user, string|int $chatId, int $reviewId, string $status): void
+    {
+        abort_unless($user->hasPermission('reviews.manage'), 403);
+        abort_unless(in_array($status, ['approved', 'rejected'], true), 422);
+        $review = ProductReview::findOrFail($reviewId);
+        $review->update(['status' => $status]);
+        AdminAuditLog::create([
+            'user_id' => $user->id, 'source' => 'bale', 'action' => 'review.moderated',
+            'subject_type' => ProductReview::class, 'subject_id' => $review->id,
+            'metadata' => ['status' => $status],
+        ]);
+        $bot->sendMessage($chatId, 'نظر #'.$review->id.' '.($status === 'approved' ? 'تأیید' : 'رد').' شد. ✅');
+        $this->showReviews($bot, $user, $chatId);
+    }
+
+    private function showContactMessages(BaleBotService $bot, User $user, string|int $chatId): void
+    {
+        abort_unless($user->hasPermission('reports.view'), 403);
+        $messages = ContactMessage::latest()->limit(10)->get();
+        if ($messages->isEmpty()) {
+            $bot->sendMessage($chatId, 'پیامی از فرم تماس ثبت نشده است.');
+            return;
+        }
+        $lines = [];
+        $buttons = [];
+        foreach ($messages as $message) {
+            $lines[] = "✉️ #{$message->id} | {$message->name} | ".($message->mobile ?: $message->email ?: 'راه ارتباطی ثبت نشده')." | ".($message->is_read ? 'خوانده‌شده' : 'خوانده‌نشده')."\nموضوع: {$message->subject}\n".mb_substr($message->message, 0, 350);
+            if (!$message->is_read) {
+                $buttons[] = [['text' => '✅ علامت‌گذاری خوانده‌شده #'.$message->id, 'callback_data' => 'message.read.'.$message->id]];
+            }
+        }
+        $buttons[] = [['text' => '📂 همه پیام‌ها در پنل', 'url' => route('admin.messages', [], true)]];
+        $bot->sendMessage($chatId, implode("\n\n—\n\n", $lines), ['inline_keyboard' => $buttons]);
+    }
+
+    private function markContactMessageRead(BaleBotService $bot, User $user, string|int $chatId, int $messageId): void
+    {
+        abort_unless($user->hasPermission('reports.view'), 403);
+        $message = ContactMessage::findOrFail($messageId);
+        $message->update(['is_read' => true]);
+        $bot->sendMessage($chatId, 'پیام #'.$message->id.' خوانده‌شده علامت خورد. ✅');
+        $this->showContactMessages($bot, $user, $chatId);
+    }
+
+    private function showStoreSettings(BaleBotService $bot, User $user, string|int $chatId): void
+    {
+        abort_unless($user->hasPermission('settings.manage'), 403);
+        $settings = StoreSetting::current();
+        $bot->sendMessage($chatId,
+            "⚙️ خلاصه تنظیمات فروشگاه\nنام فروشگاه: {$settings->store_name}\nموبایل پشتیبانی: ".($settings->support_mobile ?: 'ثبت نشده')
+            ."\nایمیل پشتیبانی: ".($settings->support_email ?: 'ثبت نشده')
+            ."\nهزینه ارسال: ".number_format((int) $settings->shipping_fee_toman)." تومان"
+            ."\nارسال رایگان از: ".number_format((int) $settings->free_shipping_threshold_toman)." تومان",
+            ['inline_keyboard' => [[['text' => '✏️ ویرایش کامل تنظیمات', 'url' => route('admin.settings', [], true)]]]]
+        );
+    }
+
+    private function showLoyaltySettings(BaleBotService $bot, User $user, string|int $chatId): void
+    {
+        abort_unless($user->hasPermission('settings.manage'), 403);
+        $settings = LoyaltyProgramSetting::current();
+        $lines = [
+            'ورود: '.($settings->login_enabled ? $settings->login_points.' امتیاز' : 'غیرفعال'),
+            'عضویت بله: '.($settings->bale_enabled ? $settings->bale_points.' امتیاز' : 'غیرفعال'),
+            'دعوت‌شده: '.($settings->referral_new_enabled ? $settings->referral_new_points.' امتیاز' : 'غیرفعال'),
+            'دعوت‌کننده: '.($settings->referral_owner_enabled ? $settings->referral_owner_points.' امتیاز' : 'غیرفعال'),
+            'خرید: '.($settings->purchase_enabled ? 'هر '.number_format($settings->purchase_amount_per_point).' تومان یک امتیاز' : 'غیرفعال'),
+        ];
+        $bot->sendMessage($chatId, "🎁 برنامه وفاداری\n".implode("\n", $lines), [
+            'inline_keyboard' => [[['text' => '✏️ ویرایش برنامه وفاداری', 'url' => route('admin.loyalty', [], true)]]],
+        ]);
     }
 
     private function manageableStaff(User $actor)
