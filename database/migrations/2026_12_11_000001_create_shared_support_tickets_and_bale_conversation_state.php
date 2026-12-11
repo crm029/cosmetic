@@ -13,7 +13,11 @@ return new class extends Migration {
             $table->json('conversation_data')->nullable();
         });
 
-        Schema::table('stock_movements', function (Blueprint $table) {\n            $table->string('source', 20)->default('web')->after('type')->index();\n        });\n\n        Schema::create('support_tickets', function (Blueprint $table) {
+        Schema::table('stock_movements', function (Blueprint $table) {
+            $table->string('source', 20)->default('web')->after('type')->index();
+        });
+
+        Schema::create('support_tickets', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
             $table->string('source', 20)->default('website')->index();
@@ -32,7 +36,7 @@ return new class extends Migration {
         });
 
         if (Schema::hasTable('contact_messages')) {
-            DB::table('contact_messages')->orderBy('id')->each(function ($row) {
+            foreach (DB::table('contact_messages')->orderBy('id')->cursor() as $row) {
                 DB::table('support_tickets')->insert([
                     'source' => 'website',
                     'customer_name' => $row->name,
@@ -44,11 +48,11 @@ return new class extends Migration {
                     'created_at' => $row->created_at,
                     'updated_at' => $row->updated_at,
                 ]);
-            });
+            }
         }
 
         if (Schema::hasTable('bale_support_tickets')) {
-            DB::table('bale_support_tickets')->orderBy('id')->each(function ($row) {
+            foreach (DB::table('bale_support_tickets')->orderBy('id')->cursor() as $row) {
                 DB::table('support_tickets')->insert([
                     'user_id' => $row->user_id,
                     'source' => 'bale',
@@ -63,13 +67,16 @@ return new class extends Migration {
                     'created_at' => $row->created_at,
                     'updated_at' => $row->updated_at,
                 ]);
-            });
+            }
         }
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('support_tickets');\n        Schema::table('stock_movements', function (Blueprint $table) {\n            $table->dropColumn('source');\n        });
+        Schema::dropIfExists('support_tickets');
+        Schema::table('stock_movements', function (Blueprint $table) {
+            $table->dropColumn('source');
+        });
         Schema::table('bale_subscribers', function (Blueprint $table) {
             $table->dropColumn(['conversation_state', 'conversation_data']);
         });
