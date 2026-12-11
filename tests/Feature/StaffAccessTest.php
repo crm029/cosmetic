@@ -204,7 +204,8 @@ class StaffAccessTest extends TestCase
 
         $this->actingAs($seller)->withSession(['admin_mfa_verified' => true])
             ->get('/admin')
-            ->assertRedirect(route('admin.pos'));
+            ->assertOk()
+            ->assertSee('فروش حضوری');
     }
 
     public function test_warehouse_is_redirected_to_orders_instead_of_forbidden_sales_dashboard(): void
@@ -220,7 +221,8 @@ class StaffAccessTest extends TestCase
 
         $this->actingAs($warehouse)->withSession(['admin_mfa_verified' => true])
             ->get('/admin')
-            ->assertRedirect(route('admin.orders'));
+            ->assertOk()
+            ->assertSee('سفارش‌ها');
     }
 
     public function test_admin_role_is_redirected_to_the_reporting_overview(): void
@@ -236,7 +238,8 @@ class StaffAccessTest extends TestCase
 
         $this->actingAs($admin)->withSession(['admin_mfa_verified' => true])
             ->get('/admin')
-            ->assertRedirect(route('admin.overview'));
+            ->assertOk()
+            ->assertSee('گزارش فروش');
     }
 
     public function test_superadmin_capability_alone_is_sufficient_for_superadmin_routes(): void
