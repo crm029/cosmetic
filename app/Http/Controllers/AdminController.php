@@ -77,6 +77,11 @@ class AdminController extends Controller {
  public function storeProduct(Request $request) {
   $data=$this->validatedProduct($request);
   $variantRows=$data['variants']??[];unset($data['variants'],$data['variants_present']);
+  if(!auth()->user()->hasPermission('inventory.manage')){
+   $data['stock']=0;
+   foreach($variantRows as &$variantRow)$variantRow['stock']=0;
+   unset($variantRow);
+  }
   $hasVariants=$request->boolean('variants_present')&&count($variantRows)>0;
   if($hasVariants){$data['price']=null;$data['compare_price']=null;$data['stock']=0;}
   $galleryFiles=$request->file('gallery_images',[]);
@@ -104,6 +109,20 @@ class AdminController extends Controller {
   $data=$this->validatedProduct($request,$product);
   $variantRows=$data['variants']??[];unset($data['variants'],$data['variants_present']);
   $hasVariants=$request->boolean('variants_present')&&count($variantRows)>0;
+  if(!auth()->user()->hasPermission('inventory.manage')){
+   $existingVariants=$product->variants()->get()->keyBy('id');
+   abort_unless($request->boolean('variants_present')===$existingVariants->isNotEmpty(),403,'برای تغییر ساختار تنوع‌ها باید دسترسی مدیریت موجودی داشته باشی.');
+   if($existingVariants->isNotEmpty()){
+    $submittedIds=collect($variantRows)->pluck('id')->map(fn($id)=>(int)$id)->sort()->values()->all();
+    $existingIds=$existingVariants->keys()->map(fn($id)=>(int)$id)->sort()->values()->all();
+    abort_unless($submittedIds===$existingIds,403,'برای افزودن یا حذف تنوع محصول باید دسترسی مدیریت موجودی داشته باشی.');
+    foreach($variantRows as &$variantRow){
+     $variantRow['stock']=(int)$existingVariants->get((int)$variantRow['id'])->stock;
+    }
+    unset($variantRow);
+   }
+   $data['stock']=(int)$product->stock;
+  }
   if($hasVariants){$data['price']=null;$data['compare_price']=null;$data['stock']=0;}
   $galleryFiles=$request->file('gallery_images',[]);
   unset($data['gallery_images'],$data['remove_gallery'],$data['remove_image'],$data['remove_model_3d']);
