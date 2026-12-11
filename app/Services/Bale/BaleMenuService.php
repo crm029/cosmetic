@@ -13,122 +13,130 @@ class BaleMenuService
         $roles = $user->roles()->with('permissions')->orderBy('roles.id')->get();
         $roleLabels = $roles->map(fn ($role) => $role->label ?: $role->name)->filter()->values()->all();
         $permissions = $user->permissions()->pluck('permissions.name')->unique()->sort()->values()->all();
-
         if ($user->is_super_admin && !$roleLabels) $roleLabels = ['مدیر کل'];
         elseif ($user->is_admin && !$roleLabels) $roleLabels = ['مدیر'];
         elseif (!$user->isStaffAccount()) $roleLabels = ['مشتری'];
         elseif (!$roleLabels) $roleLabels = ['کارمند'];
-
-        $label = implode('، ', $roleLabels);
-        $signature = hash('sha256', json_encode([
-            'roles' => $roles->pluck('id')->sort()->values()->all(),
-            'role_labels' => $roleLabels,
-            'permissions' => $permissions,
-            'is_admin' => (bool) $user->is_admin,
-            'is_super_admin' => (bool) $user->is_super_admin,
-        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-
-        return ['signature' => $signature, 'role_label' => $label];
+        return [
+            'signature' => hash('sha256', json_encode([
+                'roles' => $roles->pluck('id')->sort()->values()->all(),
+                'role_labels' => $roleLabels, 'permissions' => $permissions,
+                'is_admin' => (bool) $user->is_admin, 'is_super_admin' => (bool) $user->is_super_admin,
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
+            'role_label' => implode('، ', $roleLabels),
+        ];
     }
 
     public function rememberCurrentAccess(User $user, string|int $chatId): void
     {
         $snapshot = $this->snapshot($user);
-        $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->first();
-        $values = [
-            'user_id' => $user->id,
-            'menu_signature' => $snapshot['signature'],
-            'menu_role_label' => $snapshot['role_label'],
-            'updated_at' => now(),
-        ];
-
-        if ($subscriber) {
-            DB::table('bale_subscribers')->where('id', $subscriber->id)->update($values);
-        } else {
-            DB::table('bale_subscribers')->insert($values + [
-                'bale_user_id' => (string) $chatId,
-                'started_at' => now(),
-                'created_at' => now(),
-            ]);
-        }
+        DB::table('bale_subscribers')->updateOrInsert(
+            ['bale_user_id' => (string) $chatId],
+            ['user_id' => $user->id, 'menu_signature' => $snapshot['signature'],
+             'menu_role_label' => $snapshot['role_label'], 'updated_at' => now(),
+             'started_at' => now(), 'created_at' => now()]
+        );
     }
 
     public function refreshIfChanged(BaleBotService $bot, User $user, string|int $chatId): bool
     {
         $current = $this->snapshot($user);
         $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->first();
-
         if (!$subscriber || !filled($subscriber->menu_signature)) {
             $this->send($bot, $user, $chatId);
             return true;
         }
-
-        if (hash_equals((string) $subscriber->menu_signature, $current['signature'])) {
-            return false;
-        }
-
-        $previousRole = filled($subscriber->menu_role_label) ? $subscriber->menu_role_label : 'بدون سمت';
-        $currentRole = $current['role_label'];
-
-        if ($previousRole !== $currentRole) {
-            $notice = "نقش شما از «{$previousRole}» به «{$currentRole}» تغییر کرده است.\nلطفاً با منوی جدید آشنا شوید.";
-        } else {
-            $notice = "دسترسی‌های نقش «{$currentRole}» شما به‌روزرسانی شده است.\nلطفاً با منوی جدید آشنا شوید.";
-        }
-
-        $bot->sendMessage($chatId, $notice);
+        if (hash_equals((string) $subscriber->menu_signature, $current['signature'])) return false;
+        $old = $subscriber->menu_role_label ?: 'بدون سمت';
+        $bot->sendMessage($chatId, $old !== $current['role_label']
+            ? "نقش شما از «{$old}» به «{$current['role_label']}» تغییر کرده است."
+            : "دسترسی‌های نقش «{$current['role_label']}» شما به‌روزرسانی شده است.");
         $this->send($bot, $user, $chatId);
-
         return true;
+    }
+
+    private function keyboard(array $rows): array
+    {
+        $rows[] = [['text' => '↩️ بازگشت به منوی اصلی']];
+        $rows[] = [['text' => '❌ لغو عملیات']];
+        return ['keyboard' => $rows, 'resize_keyboard' => true, 'one_time_keyboard' => false, 'is_persistent' => true];
     }
 
     public function send(BaleBotService $bot, User $user, string|int $chatId): void
     {
         if (!$user->isStaffAccount()) {
-            $bot->sendMessage(
-                $chatId,
-                "سلام ".$user->name." عزیز 🌸\nبه ربات فروشگاه خوش آمدی. از منوی زیر استفاده کن.",
-                [
-                    'inline_keyboard' => [
-                        [['text' => '🛍 محصولات فروشگاه', 'callback_data' => 'customer.products']],
-                        [['text' => '📦 سفارش‌های من', 'callback_data' => 'customer.orders']],
-                        [['text' => '💬 پشتیبانی', 'callback_data' => 'customer.support']],
-                        [['text' => '🔔 دریافت تخفیف‌ها و پیشنهادها', 'callback_data' => 'marketing.optin']],
-                        [['text' => '🔕 لغو پیام‌های تبلیغاتی', 'callback_data' => 'marketing.optout']],
-                    ],
-                ]
-            );
-
+            $bot->sendMessage($chatId, "سلام ".$user->name." عزیز 🌸\nاز منوی زیر استفاده کن.", [
+                'keyboard' => [[['text' => '🛍 محصولات فروشگاه'], ['text' => '📦 سفارش‌های من']], [['text' => '💬 پشتیبانی']]],
+                'resize_keyboard' => true, 'is_persistent' => true,
+            ]);
             $this->rememberCurrentAccess($user, $chatId);
             return;
         }
 
-        $buttons = [];
-        if ($user->hasPermission('orders.view')) $buttons[] = [['text' => '📦 سفارش‌های عملیاتی', 'callback_data' => 'orders.pending']];
-        if ($user->hasPermission('receipts.review')) $buttons[] = [['text' => '🧾 رسیدهای منتظر بررسی', 'callback_data' => 'receipts.pending']];
-        if ($user->hasPermission('inventory.manage')) $buttons[] = [['text' => '✏️ اصلاح موجودی محصول', 'callback_data' => 'inventory.search']];
-        if ($user->hasPermission('inventory.view')) $buttons[] = [['text' => '📉 مشاهده محصولات با موجودی کم', 'callback_data' => 'inventory.low']];
-        if ($user->hasPermission('reports.view')) $buttons[] = [['text' => '📊 گزارش فروش امروز', 'callback_data' => 'reports.today']];
-        if ($user->hasPermission('sales.create')) $buttons[] = [['text' => '🛒 ثبت فروش حضوری', 'callback_data' => 'pos.start']];
-        if ($user->hasPermission('catalog.view')) $buttons[] = [['text' => '🔎 جست‌وجوی محصول', 'callback_data' => 'products.search']];
-        if ($user->hasPermission('support.manage')) $buttons[] = [['text' => '💬 صندوق پشتیبانی', 'callback_data' => 'support.open']];
-
-        if ($user->hasPermission('users.manage')) {
-            $buttons[] = [['text' => '👥 مدیریت کارکنان و دسترسی‌ها', 'callback_data' => 'staff.open']];
-        }
-
-        if ($user->is_super_admin) {
-            $buttons[] = [['text' => '🚀 درخواست انتشار نسخه سایت', 'callback_data' => 'superadmin.deploy']];
-        }
-
-        $bot->sendMessage(
-            $chatId,
-            $user->is_super_admin
-                ? 'سلام مدیر کل عزیز؛ دسترسی کامل سوپرادمین فعال است. تمام بخش‌های مدیریتی در دسترس شماست.'
-                : 'سلام '.$user->name.' عزیز؛ منوی متناسب با دسترسی‌های اختصاصی شما آماده است.',
-            ['inline_keyboard' => $buttons]
-        );
-
+        $rows = [];
+        $add = function (string $label, string $permission) use (&$rows, $user): void {
+            if ($user->hasPermission($permission)) $rows[] = [['text' => $label]];
+        };
+        $add('📊 نمای کلی', 'reports.view');
+        $add('📦 سفارش‌ها', 'orders.view');
+        $add('🧴 محصولات', 'catalog.view');
+        $add('🗂 دسته‌بندی‌ها', 'categories.view');
+        $add('👥 مشتریان', 'orders.view');
+        $add('📈 گزارش فروش', 'reports.view');
+        $add('📉 گزارش موجودی', 'inventory.view');
+        $add('🏷 کدهای تخفیف', 'settings.manage');
+        $add('⭐ نظرات محصولات', 'reviews.manage');
+        $add('💬 صندوق پشتیبانی', 'support.manage');
+        $add('✉️ پیام‌ها', 'reports.view');
+        $add('⚙️ تنظیمات', 'settings.manage');
+        $add('🛒 فروش حضوری', 'sales.create');
+        $add('👤 کاربران و دسترسی‌ها', 'users.manage');
+        if ($user->is_super_admin) $rows[] = [['text' => '🚀 انتشار نسخه سایت']];
+        $bot->sendMessage($chatId, $user->is_super_admin
+            ? 'سلام مدیر کل عزیز؛ پنل مدیریت بله آماده است.'
+            : 'سلام '.$user->name.' عزیز؛ بخش موردنظر را انتخاب کن.', [
+                'keyboard' => $rows, 'resize_keyboard' => true, 'one_time_keyboard' => false, 'is_persistent' => true,
+            ]);
         $this->rememberCurrentAccess($user, $chatId);
+    }
+
+    public function submenu(BaleBotService $bot, User $user, string|int $chatId, string $section): void
+    {
+        $rows = [];
+        $add = function (string $label, string $permission) use (&$rows, $user): void {
+            if ($user->hasPermission($permission)) $rows[] = [['text' => $label]];
+        };
+        switch ($section) {
+            case 'products':
+                $add('🔎 مشاهده و جست‌وجوی محصول', 'catalog.view');
+                $add('➕ افزودن محصول', 'catalog.manage');
+                $add('✏️ ویرایش محصول', 'catalog.manage');
+                $add('📦 اصلاح موجودی', 'inventory.manage');
+                $add('🗂 مدیریت دسته‌بندی‌ها', 'categories.view');
+                break;
+            case 'orders':
+                $add('📋 سفارش‌های در انتظار', 'orders.view');
+                $add('🧾 رسیدهای پرداخت', 'receipts.review');
+                break;
+            case 'categories': $add('🗂 مشاهده دسته‌بندی‌ها', 'categories.view'); break;
+            case 'customers': $add('👥 مشاهده مشتریان', 'orders.view'); break;
+            case 'reports':
+                $add('📊 گزارش امروز', 'reports.view');
+                $add('📉 گزارش تغییرات موجودی', 'inventory.view');
+                break;
+            case 'discounts': $add('🏷 مدیریت کدهای تخفیف', 'settings.manage'); break;
+            case 'reviews': $add('⭐ مدیریت نظرات', 'reviews.manage'); break;
+            case 'support': $add('💬 مشاهده تیکت‌ها', 'support.manage'); break;
+            case 'messages': $add('✉️ مشاهده پیام‌ها', 'reports.view'); break;
+            case 'settings':
+                $add('⚙️ تنظیمات فروشگاه', 'settings.manage');
+                $add('🎁 برنامه وفاداری', 'settings.manage');
+                break;
+            case 'pos': $add('🛒 ثبت فروش جدید', 'sales.create'); break;
+            case 'staff': $add('👤 مدیریت کارکنان و دسترسی‌ها', 'users.manage'); break;
+            case 'overview': $add('📊 نمایش نمای کلی', 'reports.view'); break;
+            case 'deploy': if ($user->is_super_admin) $rows[] = [['text' => '🚀 درخواست انتشار نسخه سایت']]; break;
+        }
+        $bot->sendMessage($chatId, 'بخش موردنظر را انتخاب کن:', $this->keyboard($rows));
     }
 }
