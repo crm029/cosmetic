@@ -81,6 +81,16 @@ class NotificationDispatcher
                     return ['sent' => true, 'channel' => 'bale', 'bale_error' => null, 'sms_error' => null];
                 }
 
+                $baleState = DB::table('notification_deliveries')
+                    ->where('event_key', $eventKey)->where('channel', 'bale')->value('status');
+                if ($baleState === 'sent') {
+                    $this->recordSkipped($eventKey, 'sms', $user, $logMobile, 'bale_delivered');
+                    return ['sent' => true, 'channel' => 'bale', 'bale_error' => null, 'sms_error' => null];
+                }
+                if ($baleState === 'sending') {
+                    return ['sent' => false, 'channel' => null, 'bale_error' => 'ارسال بله هنوز در حال پردازش است.', 'sms_error' => null];
+                }
+
                 $result['bale_error'] = 'ارسال از طریق بله انجام نشد.';
             }
         } elseif ($preferredChannel !== 'sms') {
@@ -119,6 +129,15 @@ class NotificationDispatcher
 
         if ($sent) {
             return ['sent' => true, 'channel' => 'sms', 'bale_error' => $result['bale_error'], 'sms_error' => null];
+        }
+
+        $smsState = DB::table('notification_deliveries')
+            ->where('event_key', $eventKey)->where('channel', 'sms')->value('status');
+        if ($smsState === 'sent') {
+            return ['sent' => true, 'channel' => 'sms', 'bale_error' => $result['bale_error'], 'sms_error' => null];
+        }
+        if ($smsState === 'sending') {
+            return ['sent' => false, 'channel' => null, 'bale_error' => $result['bale_error'], 'sms_error' => 'ارسال پیامک هنوز در حال پردازش است.'];
         }
 
         if (!$result['sms_error']) $result['sms_error'] = 'ارسال پیامک انجام نشد یا قبلاً در حال پردازش است.';
