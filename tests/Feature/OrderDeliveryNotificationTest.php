@@ -14,6 +14,18 @@ class OrderDeliveryNotificationTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        \Illuminate\Support\Carbon::setTestNow(\Illuminate\Support\Carbon::parse('2026-12-11 12:00:00', 'Asia/Tehran'));
+    }
+
+    protected function tearDown(): void
+    {
+        \Illuminate\Support\Carbon::setTestNow();
+        parent::tearDown();
+    }
+
     public function test_delivery_confirmation_sms_is_sent_only_once(): void
     {
         IntegrationSetting::current()->update(['sms_enabled'=>true,'sms_endpoint'=>'https://www.0098vip.com/sendsmslink.aspx','sms_username'=>'test-user','sms_password'=>'test-password','sms_sender'=>'1000','sms_domain'=>'0098']);

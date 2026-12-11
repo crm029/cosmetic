@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 class CustomerAccountAndReviewTest extends TestCase {
  use RefreshDatabase;
+ protected function setUp(): void { parent::setUp(); \Illuminate\Support\Carbon::setTestNow(\Illuminate\Support\Carbon::parse('2026-12-11 12:00:00', 'Asia/Tehran')); }
+ protected function tearDown(): void { \Illuminate\Support\Carbon::setTestNow(); parent::tearDown(); }
  private static string $otp='';
  private function customer(string $mobile='09123456781'): User {
   return User::create(['name'=>'مشتری تست','mobile'=>$mobile,'password'=>'a-secure-test-password','is_admin'=>false]);
@@ -31,7 +33,7 @@ class CustomerAccountAndReviewTest extends TestCase {
   Http::fake(function($request){preg_match('/(\d{6})/',$request->data()['TEXT']??'',$matches);self::$otp=$matches[1]??'';return Http::response('0',200);});
   $this->post(route('customer.send-code'),['mobile'=>'09123456782'])->assertRedirect()->assertSessionHas('customer_otp_mobile','09123456782');
   $this->assertNotEmpty(self::$otp);
-  $this->withSession(['customer_otp_mobile'=>'09123456782'])->post(route('customer.verify'),['mobile'=>'09123456782','code'=>self::$otp,'name'=>'مشتری جدید'])
+  $this->withSession(['customer_otp_mobile'=>'09123456782'])->post(route('customer.verify'),['mobile'=>'09123456782','code'=>self::$otp,'name'=>'مشتری جدید','password'=>'a-secure-test-password','password_confirmation'=>'a-secure-test-password'])
    ->assertRedirect(route('account.index'));
   $this->assertAuthenticated();
   $this->assertDatabaseHas('orders',['id'=>$oldOrder->id,'user_id'=>auth()->id()]);

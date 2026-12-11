@@ -66,15 +66,20 @@ class BaleUpdateDispatcher
             '🚀 انتشار نسخه سایت' => 'menu.section.deploy',
             '🚀 درخواست انتشار نسخه سایت' => 'superadmin.deploy',
             '🔎 جست‌وجو و مشاهده محصول' => 'products.search',
+            '➕ افزودن محصول' => 'products.create',
             '✏️ جست‌وجو برای ویرایش محصول' => 'products.search',
             '📦 اصلاح موجودی' => 'inventory.search',
             '📋 سفارش‌های در انتظار' => 'orders.pending',
             '🧾 رسیدهای پرداخت' => 'receipts.pending',
             '📂 فهرست دسته‌بندی‌ها' => 'categories.list',
+            '➕ افزودن دسته‌بندی' => 'categories.create',
             '👥 فهرست مشتریان' => 'customers.list',
+            '🔎 جست‌وجوی مشتری' => 'customers.search',
             '📊 گزارش فروش امروز' => 'reports.today',
+            '📅 گزارش بازه دلخواه' => 'reports.range',
             '📉 گزارش موجودی' => 'inventory.low',
             '🏷 فهرست کدهای تخفیف' => 'discounts.list',
+            '➕ ساخت کد تخفیف' => 'discounts.create',
             '⭐ نظرات در انتظار بررسی' => 'reviews.list',
             '💬 مشاهده صندوق تیکت‌ها' => 'support.open',
             '✉️ پیام‌های فرم تماس' => 'messages.list',
@@ -194,18 +199,42 @@ class BaleUpdateDispatcher
             } elseif ($action === 'categories.list') {
                 $handledBeforeStaffDispatch = true;
                 $this->showCategories($bot, $user, $chatId);
+            } elseif ($action === 'categories.create') {
+                $handledBeforeStaffDispatch = true;
+                $this->promptCategoryCreate($bot, $user, $chatId);
+            } elseif (preg_match('/^categories.rename.(\\d+)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
+                $this->promptCategoryRename($bot, $user, $chatId, (int) $match[1]);
+            } elseif (preg_match('/^categories.delete.(\\d+)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
+                $this->deleteCategory($bot, $user, $chatId, (int) $match[1]);
+            } elseif (preg_match('/^categories.move.(\\d+).(up|down)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
+                $this->moveCategory($bot, $user, $chatId, (int) $match[1], $match[2]);
             } elseif (preg_match('/^categories\\.toggle\\.(\\d+)$/', $action, $match)) {
                 $handledBeforeStaffDispatch = true;
                 $this->toggleCategory($bot, $user, $chatId, (int) $match[1]);
             } elseif ($action === 'customers.list') {
                 $handledBeforeStaffDispatch = true;
                 $this->showCustomers($bot, $user, $chatId);
+            } elseif ($action === 'customers.search') {
+                $handledBeforeStaffDispatch = true;
+                $this->promptCustomerSearch($bot, $user, $chatId);
             } elseif (preg_match('/^customers\\.detail\\.(\\d+)$/', $action, $match)) {
                 $handledBeforeStaffDispatch = true;
                 $this->showCustomerDetails($bot, $user, $chatId, (int) $match[1]);
             } elseif ($action === 'discounts.list') {
                 $handledBeforeStaffDispatch = true;
                 $this->showCoupons($bot, $user, $chatId);
+            } elseif ($action === 'discounts.create') {
+                $handledBeforeStaffDispatch = true;
+                $this->promptCouponInput($bot, $user, $chatId, 'create');
+            } elseif (preg_match('/^coupon.edit.(\\d+)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
+                $this->promptCouponInput($bot, $user, $chatId, 'edit', (int) $match[1]);
+            } elseif (preg_match('/^coupon.delete.(\\d+)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
+                $this->deleteCoupon($bot, $user, $chatId, (int) $match[1]);
             } elseif (preg_match('/^coupon\\.toggle\\.(\\d+)$/', $action, $match)) {
                 $handledBeforeStaffDispatch = true;
                 $this->toggleCoupon($bot, $user, $chatId, (int) $match[1]);
@@ -224,10 +253,16 @@ class BaleUpdateDispatcher
             } elseif (preg_match('/^message\\.read\\.(\\d+)$/', $action, $match)) {
                 $handledBeforeStaffDispatch = true;
                 $this->markContactMessageRead($bot, $user, $chatId, (int) $match[1]);
+            } elseif (preg_match('/^messages\\.reply\\.(\\d+)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
+                $this->promptContactMessageReply($bot, $user, $chatId, (int) $match[1]);
+            } elseif ($action === 'reports.range') {
+                $handledBeforeStaffDispatch = true;
+                $this->promptSalesReportRange($bot, $user, $chatId);
             } elseif ($action === 'settings.summary') {
                 $handledBeforeStaffDispatch = true;
                 $this->showStoreSettings($bot, $user, $chatId);
-            } elseif (preg_match('/^store\\.edit\\.(store_name|support_mobile|support_email|address|shipping_fee_toman|free_shipping_threshold_toman)$/', $action, $match)) {
+            } elseif (preg_match('/^store\\.edit\\.(store_name|tagline|support_mobile|support_email|address|shipping_fee_toman|free_shipping_threshold_toman|ink_color|accent_color)$/', $action, $match)) {
                 $handledBeforeStaffDispatch = true;
                 $this->promptStoreSetting($bot, $user, $chatId, $match[1]);
             } elseif (preg_match('/^loyalty\\.toggle\\.(login_enabled|bale_enabled|referral_new_enabled|referral_owner_enabled|purchase_enabled)$/', $action, $match)) {
@@ -251,6 +286,9 @@ class BaleUpdateDispatcher
             } elseif (preg_match('/^staff\\.toggle\\.(\\d+)\\.(\\d+)$/', $action, $match)) {
                 $handledBeforeStaffDispatch = true;
                 $this->toggleStaffPermission($bot, $user, $chatId, (int) $match[1], (int) $match[2]);
+            } elseif (preg_match('/^staff\\.active\\.(\\d+)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
+                $this->toggleStaffActive($bot, $user, $chatId, (int) $match[1]);
             } elseif ($action === 'superadmin.deploy') {
                 $handledBeforeStaffDispatch = true;
                 abort_unless($user->is_super_admin, 403);
@@ -277,8 +315,20 @@ class BaleUpdateDispatcher
 
             if ($user->isStaffAccount()) {
                 if (!$handledBeforeStaffDispatch) {
-                if ($text !== '' && $subscriber && in_array($subscriber->conversation_state, ['store.setting', 'loyalty.setting'], true)) {
+                if ($text !== '' && $subscriber && in_array($subscriber->conversation_state, ['category.create', 'category.rename'], true)) {
+                    $this->handleCategoryInput($bot, $user, $chatId, $text, $subscriber);
+                } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'reports.range') {
+                    $this->handleSalesReportRange($bot, $user, $chatId, $text, $subscriber);
+                } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'coupon.edit') {
+                    $this->handleCouponInput($bot, $user, $chatId, $text, $subscriber);
+                } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'customer.search') {
+                    $this->showCustomers($bot, $user, $chatId, $text);
+                } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'contact.reply') {
+                    $this->handleContactMessageReply($bot, $user, $chatId, $text, $subscriber);
+                } elseif ($text !== '' && $subscriber && in_array($subscriber->conversation_state, ['store.setting', 'loyalty.setting'], true)) {
                     $this->handleAdminSettingInput($bot, $user, $chatId, $text, $subscriber);
+                } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'product.create') {
+                    $this->handleProductCreate($bot, $user, $chatId, $text, $subscriber);
                 } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'product.edit') {
                     $this->products->handleEditInput($bot, $user, $chatId, $text);
                 } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'product.search') {
@@ -343,6 +393,8 @@ class BaleUpdateDispatcher
                     $this->reports->today($bot, $user, $chatId);
                 } elseif ($action === 'products.search') {
                     $this->products->prompt($bot, $user, $chatId);
+                } elseif ($action === 'products.create') {
+                    $this->promptProductCreate($bot, $user, $chatId);
                 } elseif (preg_match('/^products\\.edit\\.(\\d+)$/', $action, $match)) {
                     $this->products->startEdit($bot, $user, $chatId, (int) $match[1]);
                 } elseif (preg_match('/^products\\.field\\.(\\d+)\\.([a-z_]+)$/', $action, $match)) {
@@ -386,15 +438,83 @@ class BaleUpdateDispatcher
     }
 
 
+    private function promptProductCreate(BaleBotService $bot, User $user, string|int $chatId): void
+    {
+        abort_unless($user->hasPermission('catalog.manage'), 403);
+        DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
+            'conversation_state' => 'product.create', 'conversation_data' => null, 'updated_at' => now(),
+        ]);
+        $bot->sendMessage($chatId,
+            "افزودن محصول جدید به‌صورت پیش‌نویس:\n".
+            "نام|قیمت تومان|موجودی|SKU یا خالی|برند یا خالی\n".
+            "مثال: کرم آبرسان|250000|12|CRM-100|برند نمونه\n".
+            "محصول پس از ایجاد غیرفعال می‌ماند تا تصویر و جزئیاتش را در سایت تکمیل و منتشر کنی."
+        );
+    }
+
+    private function handleProductCreate(BaleBotService $bot, User $user, string|int $chatId, string $value, object $subscriber): void
+    {
+        abort_unless($user->hasPermission('catalog.manage'), 403);
+        $parts = array_map('trim', explode('|', $value));
+        if (count($parts) !== 5) {
+            $bot->sendMessage($chatId, 'فرمت صحیح نیست. پنج مقدار را با | جدا کن: نام|قیمت|موجودی|SKU|برند');
+            return;
+        }
+        [$name, $rawPrice, $rawStock, $sku, $brand] = $parts;
+        $normalized = strtr($rawPrice.'|'.$rawStock, ['۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']);
+        [$rawPrice, $rawStock] = explode('|', $normalized);
+        $price = filter_var($rawPrice, FILTER_VALIDATE_INT);
+        $stock = filter_var($rawStock, FILTER_VALIDATE_INT);
+        if ($name === '' || mb_strlen($name) > 180 || $price === false || $price < 0 || $price > 1000000000000
+            || $stock === false || $stock < 0 || $stock > 1000000
+            || mb_strlen($sku) > 80 || mb_strlen($brand) > 120) {
+            $bot->sendMessage($chatId, 'اطلاعات محصول معتبر نیست. نام، قیمت و موجودی را بررسی و دوباره ارسال کن.');
+            return;
+        }
+        if ($sku !== '' && Product::where('sku', $sku)->exists()) {
+            $bot->sendMessage($chatId, 'این SKU قبلاً برای محصول دیگری ثبت شده است. یک کد دیگر وارد کن.');
+            return;
+        }
+
+        $product = Product::create([
+            'name' => $name,
+            'slug' => 'product-'.\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(12)),
+            'sku' => $sku !== '' ? $sku : null,
+            'brand' => $brand !== '' ? $brand : null,
+            'price' => $price,
+            'stock' => $stock,
+            'is_active' => false,
+            'is_featured' => false,
+        ]);
+        AdminAuditLog::create([
+            'user_id' => $user->id, 'source' => 'bale', 'action' => 'product.created_as_draft',
+            'subject_type' => Product::class, 'subject_id' => $product->id,
+            'metadata' => ['name' => $name, 'sku' => $sku ?: null, 'price' => $price, 'stock' => $stock],
+        ]);
+        DB::table('bale_subscribers')->where('id', $subscriber->id)->update([
+            'conversation_state' => null, 'conversation_data' => null, 'updated_at' => now(),
+        ]);
+        $bot->sendMessage($chatId, 'پیش‌نویس محصول «'.$product->name.'» ساخته شد. برای انتشار، تصویر و توضیحات را در سایت تکمیل کن. ✅');
+        $this->products->prompt($bot, $user, $chatId);
+    }
+
     private function showCategories(BaleBotService $bot, User $user, string|int $chatId): void
     {
         abort_unless($user->hasPermission('categories.view'), 403);
-        $categories = Category::withCount('products')->orderBy('sort_order')->orderBy('name')->limit(20)->get();
+        $categories = Category::withCount('products')->orderBy('sort_order')->orderBy('name')->limit(30)->get();
         if ($categories->isEmpty()) { $bot->sendMessage($chatId, 'هنوز دسته‌بندی‌ای ثبت نشده است.'); return; }
         $lines = []; $buttons = [];
         foreach ($categories as $category) {
             $lines[] = '• '.$category->name.' | محصولات: '.$category->products_count.' | '.($category->is_active ? 'فعال' : 'غیرفعال');
-            if ($user->hasPermission('categories.manage')) $buttons[] = [['text' => ($category->is_active ? '⏸ غیرفعال‌کردن ' : '▶️ فعال‌کردن ').$category->name, 'callback_data' => 'categories.toggle.'.$category->id]];
+            if ($user->hasPermission('categories.manage')) {
+                $buttons[] = [
+                    ['text' => ($category->is_active ? '⏸ ' : '▶️ ').$category->name, 'callback_data' => 'categories.toggle.'.$category->id],
+                    ['text' => '✏️ ویرایش', 'callback_data' => 'categories.rename.'.$category->id],
+                    ['text' => '🗑 حذف', 'callback_data' => 'categories.delete.'.$category->id],
+                    ['text' => '⬆️', 'callback_data' => 'categories.move.'.$category->id.'.up'],
+                    ['text' => '⬇️', 'callback_data' => 'categories.move.'.$category->id.'.down'],
+                ];
+            }
         }
         $bot->sendMessage($chatId, "دسته‌بندی‌های فروشگاه:\n".implode("\n", $lines), $buttons ? ['inline_keyboard' => $buttons] : []);
     }
@@ -404,20 +524,129 @@ class BaleUpdateDispatcher
         abort_unless($user->hasPermission('categories.manage'), 403);
         $category = Category::findOrFail($categoryId);
         $category->update(['is_active' => !$category->is_active]);
-        AdminAuditLog::create(['user_id'=>$user->id,'source'=>'bale','action'=>'category.visibility.toggled','subject_type'=>Category::class,'subject_id'=>$category->id,'metadata'=>['is_active'=>(bool)$category->is_active]]);
+        AdminAuditLog::create([
+            'user_id' => $user->id, 'source' => 'bale', 'action' => 'category.visibility.toggled',
+            'subject_type' => Category::class, 'subject_id' => $category->id,
+            'metadata' => ['is_active' => (bool) $category->is_active],
+        ]);
         $bot->sendMessage($chatId, 'وضعیت دسته‌بندی «'.$category->name.'» تغییر کرد. ✅');
         $this->showCategories($bot, $user, $chatId);
     }
 
-    private function showCustomers(BaleBotService $bot, User $user, string|int $chatId): void
+    private function promptCategoryCreate(BaleBotService $bot, User $user, string|int $chatId): void
+    {
+        abort_unless($user->hasPermission('categories.manage'), 403);
+        DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
+            'conversation_state' => 'category.create', 'conversation_data' => null, 'updated_at' => now(),
+        ]);
+        $bot->sendMessage($chatId, 'نام دسته‌بندی جدید را ارسال کن:');
+    }
+
+    private function promptCategoryRename(BaleBotService $bot, User $user, string|int $chatId, int $categoryId): void
+    {
+        abort_unless($user->hasPermission('categories.manage'), 403);
+        $category = Category::findOrFail($categoryId);
+        DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
+            'conversation_state' => 'category.rename',
+            'conversation_data' => json_encode(['category_id' => $category->id], JSON_UNESCAPED_UNICODE),
+            'updated_at' => now(),
+        ]);
+        $bot->sendMessage($chatId, 'نام جدید دسته‌بندی «'.$category->name.'» را ارسال کن:');
+    }
+
+    private function handleCategoryInput(BaleBotService $bot, User $user, string|int $chatId, string $value, object $subscriber): void
+    {
+        abort_unless($user->hasPermission('categories.manage'), 403);
+        $name = trim($value);
+        if ($name === '' || mb_strlen($name) > 120) {
+            $bot->sendMessage($chatId, 'نام دسته‌بندی باید بین ۱ تا ۱۲۰ نویسه باشد. دوباره ارسال کن:');
+            return;
+        }
+
+        $data = (array) json_decode($subscriber->conversation_data ?: '{}', true);
+        if ($subscriber->conversation_state === 'category.create') {
+            $category = Category::create([
+                'name' => $name,
+                'slug' => 'category-'.\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(10)),
+                'is_active' => true,
+                'sort_order' => ((int) Category::max('sort_order')) + 1,
+            ]);
+            $action = 'category.created';
+        } else {
+            $category = Category::findOrFail((int) ($data['category_id'] ?? 0));
+            $category->update(['name' => $name]);
+            $action = 'category.renamed';
+        }
+
+        AdminAuditLog::create([
+            'user_id' => $user->id, 'source' => 'bale', 'action' => $action,
+            'subject_type' => Category::class, 'subject_id' => $category->id,
+            'metadata' => ['name' => $name],
+        ]);
+        DB::table('bale_subscribers')->where('id', $subscriber->id)->update([
+            'conversation_state' => null, 'conversation_data' => null, 'updated_at' => now(),
+        ]);
+        $bot->sendMessage($chatId, 'دسته‌بندی ذخیره شد. ✅');
+        $this->showCategories($bot, $user, $chatId);
+    }
+
+    private function moveCategory(BaleBotService $bot, User $user, string|int $chatId, int $categoryId, string $direction): void
+    {
+        abort_unless($user->hasPermission('categories.manage'), 403);
+        abort_unless(in_array($direction, ['up', 'down'], true), 422);
+        DB::transaction(function () use ($categoryId, $direction) {
+            $category = Category::whereKey($categoryId)->lockForUpdate()->firstOrFail();
+            $neighborQuery = Category::query()->where('id', '<>', $category->id);
+            if ($direction === 'up') {
+                $neighbor = $neighborQuery->where('sort_order', '<', $category->sort_order)->orderByDesc('sort_order')->first();
+            } else {
+                $neighbor = $neighborQuery->where('sort_order', '>', $category->sort_order)->orderBy('sort_order')->first();
+            }
+            if (!$neighbor) return;
+            $currentOrder = $category->sort_order;
+            $category->update(['sort_order' => $neighbor->sort_order]);
+            $neighbor->update(['sort_order' => $currentOrder]);
+        });
+
+        AdminAuditLog::create([
+            'user_id' => $user->id, 'source' => 'bale', 'action' => 'category.order.changed',
+            'subject_type' => Category::class, 'subject_id' => $categoryId,
+            'metadata' => ['direction' => $direction],
+        ]);
+        $bot->sendMessage($chatId, 'ترتیب دسته‌بندی به‌روزرسانی شد. ✅');
+        $this->showCategories($bot, $user, $chatId);
+    }
+
+    private function deleteCategory(BaleBotService $bot, User $user, string|int $chatId, int $categoryId): void
+    {
+        abort_unless($user->hasPermission('categories.manage'), 403);
+        $category = Category::withCount('products')->findOrFail($categoryId);
+        abort_unless($category->products_count === 0, 409, 'ابتدا محصولات این دسته‌بندی را به دسته دیگری منتقل کن.');
+        $name = $category->name;
+        $id = $category->id;
+        $category->delete();
+        AdminAuditLog::create([
+            'user_id' => $user->id, 'source' => 'bale', 'action' => 'category.deleted',
+            'subject_type' => Category::class, 'subject_id' => $id,
+            'metadata' => ['name' => $name],
+        ]);
+        $bot->sendMessage($chatId, 'دسته‌بندی «'.$name.'» حذف شد. ✅');
+        $this->showCategories($bot, $user, $chatId);
+    }
+
+    private function showCustomers(BaleBotService $bot, User $user, string|int $chatId, ?string $term = null): void
     {
         abort_unless($user->hasPermission('orders.view'), 403);
-        $customers = User::query()
+        $query = User::query()
             ->where('is_admin', false)->where('is_super_admin', false)
-            ->whereDoesntHave('roles', fn ($q) => $q->whereIn('name', ['admin', 'warehouse', 'seller']))
-            ->latest()->limit(10)->get();
+            ->whereDoesntHave('roles', fn ($q) => $q->whereIn('name', ['admin', 'warehouse', 'seller']));
+        if (filled($term)) {
+            $term = mb_substr(trim($term), 0, 100);
+            $query->where(fn ($q) => $q->where('name', 'like', '%'.$term.'%')->orWhere('mobile', 'like', '%'.$term.'%')->orWhere('email', 'like', '%'.$term.'%'));
+        }
+        $customers = $query->latest()->limit(15)->get();
         if ($customers->isEmpty()) {
-            $bot->sendMessage($chatId, 'مشتری‌ای برای نمایش پیدا نشد.');
+            $bot->sendMessage($chatId, filled($term) ? 'مشتری‌ای با این مشخصات پیدا نشد.' : 'مشتری‌ای برای نمایش پیدا نشد.');
             return;
         }
         $lines = []; $buttons = [];
@@ -425,7 +654,16 @@ class BaleUpdateDispatcher
             $lines[] = '• '.$customer->name.' | '.($customer->mobile ?: 'بدون موبایل');
             $buttons[] = [['text' => 'جزئیات '.$customer->name, 'callback_data' => 'customers.detail.'.$customer->id]];
         }
-        $bot->sendMessage($chatId, "آخرین مشتریان ثبت‌شده؛ برای مشاهده سفارش‌ها انتخاب کن:\n".implode("\n", $lines), ['inline_keyboard' => $buttons]);
+        $bot->sendMessage($chatId, (filled($term) ? "نتایج جست‌وجوی مشتری:\n" : "آخرین مشتریان ثبت‌شده:\n").implode("\n", $lines), ['inline_keyboard' => $buttons]);
+    }
+
+    private function promptCustomerSearch(BaleBotService $bot, User $user, string|int $chatId): void
+    {
+        abort_unless($user->hasPermission('orders.view'), 403);
+        DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
+            'conversation_state' => 'customer.search', 'conversation_data' => null, 'updated_at' => now(),
+        ]);
+        $bot->sendMessage($chatId, 'نام، شماره موبایل یا ایمیل مشتری را ارسال کن:');
     }
 
     private function showCustomerDetails(BaleBotService $bot, User $user, string|int $chatId, int $customerId): void
@@ -453,12 +691,106 @@ class BaleUpdateDispatcher
         foreach ($coupons as $coupon) {
             $value = $coupon->type === 'percent' ? $coupon->value.'٪' : number_format($coupon->value).' تومان';
             $lines[] = '• '.$coupon->code.' | '.$value.' | استفاده: '.$coupon->used_count.' | '.($coupon->is_active ? 'فعال' : 'غیرفعال');
-            $buttons[] = [[
-                'text' => ($coupon->is_active ? '⏸ غیرفعال‌کردن ' : '▶️ فعال‌کردن ').$coupon->code,
-                'callback_data' => 'coupon.toggle.'.$coupon->id,
-            ]];
+            $buttons[] = [
+                ['text' => ($coupon->is_active ? '⏸ ' : '▶️ ').$coupon->code, 'callback_data' => 'coupon.toggle.'.$coupon->id],
+                ['text' => '✏️ ویرایش', 'callback_data' => 'coupon.edit.'.$coupon->id],
+                ['text' => '🗑 حذف', 'callback_data' => 'coupon.delete.'.$coupon->id],
+            ];
         }
         $bot->sendMessage($chatId, "کدهای تخفیف:\n".implode("\n", $lines), ['inline_keyboard' => $buttons]);
+    }
+
+    private function promptCouponInput(BaleBotService $bot, User $user, string|int $chatId, string $mode, ?int $couponId = null): void
+    {
+        abort_unless($user->hasPermission('settings.manage'), 403);
+        abort_unless(in_array($mode, ['create', 'edit'], true), 422);
+        if ($mode === 'edit') Coupon::findOrFail((int) $couponId);
+        DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
+            'conversation_state' => 'coupon.edit',
+            'conversation_data' => json_encode(['mode' => $mode, 'coupon_id' => $couponId], JSON_UNESCAPED_UNICODE),
+            'updated_at' => now(),
+        ]);
+        $bot->sendMessage($chatId,
+            ($mode === 'create' ? 'ساخت کد تخفیف جدید' : 'ویرایش کد تخفیف')."\n".
+            "اطلاعات را در یک خط و با | جدا کن:\n".
+            "کد|نوع(percent یا fixed)|مقدار|حداقل خرید|سقف استفاده|حداکثر تخفیف تومان\n".
+            "مثال: YALDA20|percent|20|500000|100|200000\n".
+            "برای حداقل خرید یا سقف استفاده اختیاری، عدد ۰ بگذار."
+        );
+    }
+
+    private function handleCouponInput(BaleBotService $bot, User $user, string|int $chatId, string $value, object $subscriber): void
+    {
+        abort_unless($user->hasPermission('settings.manage'), 403);
+        $data = (array) json_decode($subscriber->conversation_data ?: '{}', true);
+        $parts = array_map('trim', explode('|', $value));
+        if (!in_array(count($parts), [5, 6], true)) {
+            $bot->sendMessage($chatId, 'فرمت صحیح نیست. شش مقدار را با | جدا کن: کد|نوع|مقدار|حداقل خرید|سقف استفاده|حداکثر تخفیف');
+            return;
+        }
+        [$code, $type, $rawValue, $rawMinimum, $rawLimit] = array_slice($parts, 0, 5);
+        $rawMaximumDiscount = $parts[5] ?? '0';
+        $code = mb_strtoupper($code);
+        $normalized = strtr($rawValue.'|'.$rawMinimum.'|'.$rawLimit.'|'.$rawMaximumDiscount, ['۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']);
+        [$rawValue, $rawMinimum, $rawLimit, $rawMaximumDiscount] = explode('|', $normalized);
+        $amount = filter_var($rawValue, FILTER_VALIDATE_INT);
+        $minimum = filter_var($rawMinimum, FILTER_VALIDATE_INT);
+        $limit = filter_var($rawLimit, FILTER_VALIDATE_INT);
+        $maximumDiscount = filter_var($rawMaximumDiscount, FILTER_VALIDATE_INT);
+        if (!preg_match('/^[A-Z0-9_-]{3,40}$/', $code) || !in_array($type, ['percent', 'fixed'], true)
+            || $amount === false || $amount < 1 || ($type === 'percent' && $amount > 100)
+            || $minimum === false || $minimum < 0 || $minimum > 1000000000
+            || $limit === false || $limit < 0 || $limit > 1000000
+            || $maximumDiscount === false || $maximumDiscount < 0 || $maximumDiscount > 1000000000) {
+            $bot->sendMessage($chatId, 'اطلاعات واردشده معتبر نیست. نوع باید percent یا fixed باشد و مقادیر عددی صحیح باشند.');
+            return;
+        }
+
+        $mode = $data['mode'] ?? 'create';
+        $couponId = (int) ($data['coupon_id'] ?? 0);
+        $coupon = $mode === 'edit' ? Coupon::findOrFail($couponId) : new Coupon();
+        $duplicate = Coupon::where('code', $code)->when($coupon->exists, fn ($q) => $q->where('id', '<>', $coupon->id))->exists();
+        if ($duplicate) {
+            $bot->sendMessage($chatId, 'این کد تخفیف قبلاً ثبت شده است. کد دیگری انتخاب کن.');
+            return;
+        }
+        $coupon->fill([
+            'code' => $code, 'type' => $type, 'value' => $amount,
+            'minimum_order_toman' => $minimum,
+            'maximum_discount_toman' => $maximumDiscount > 0 ? $maximumDiscount : null,
+            'usage_limit' => $limit > 0 ? $limit : null,
+        ]);
+        if (!$coupon->exists) $coupon->used_count = 0;
+        $coupon->save();
+
+        AdminAuditLog::create([
+            'user_id' => $user->id, 'source' => 'bale',
+            'action' => $mode === 'edit' ? 'coupon.updated' : 'coupon.created',
+            'subject_type' => Coupon::class, 'subject_id' => $coupon->id,
+            'metadata' => ['code' => $code, 'type' => $type, 'value' => $amount],
+        ]);
+        DB::table('bale_subscribers')->where('id', $subscriber->id)->update([
+            'conversation_state' => null, 'conversation_data' => null, 'updated_at' => now(),
+        ]);
+        $bot->sendMessage($chatId, 'کد تخفیف ذخیره شد. ✅');
+        $this->showCoupons($bot, $user, $chatId);
+    }
+
+    private function deleteCoupon(BaleBotService $bot, User $user, string|int $chatId, int $couponId): void
+    {
+        abort_unless($user->hasPermission('settings.manage'), 403);
+        $coupon = Coupon::findOrFail($couponId);
+        abort_unless((int) $coupon->used_count === 0 && !$coupon->orders()->exists(), 409, 'کدی که استفاده شده یا به سفارش متصل است قابل حذف نیست؛ آن را غیرفعال کن.');
+        $code = $coupon->code;
+        $id = $coupon->id;
+        $coupon->delete();
+        AdminAuditLog::create([
+            'user_id' => $user->id, 'source' => 'bale', 'action' => 'coupon.deleted',
+            'subject_type' => Coupon::class, 'subject_id' => $id,
+            'metadata' => ['code' => $code],
+        ]);
+        $bot->sendMessage($chatId, 'کد تخفیف '.$code.' حذف شد. ✅');
+        $this->showCoupons($bot, $user, $chatId);
     }
 
     private function toggleCoupon(BaleBotService $bot, User $user, string|int $chatId, int $couponId): void
@@ -510,6 +842,30 @@ class BaleUpdateDispatcher
         $this->showReviews($bot, $user, $chatId);
     }
 
+    private function promptSalesReportRange(BaleBotService $bot, User $user, string|int $chatId): void
+    {
+        abort_unless($user->hasPermission('reports.view'), 403);
+        DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
+            'conversation_state' => 'reports.range', 'conversation_data' => null, 'updated_at' => now(),
+        ]);
+        $bot->sendMessage($chatId, 'بازه گزارش را به این شکل ارسال کن:\n2026-12-01|2026-12-11\nحداکثر بازه مجاز ۳۶۶ روز است.');
+    }
+
+    private function handleSalesReportRange(BaleBotService $bot, User $user, string|int $chatId, string $value, object $subscriber): void
+    {
+        abort_unless($user->hasPermission('reports.view'), 403);
+        $parts = array_map('trim', explode('|', $value));
+        if (count($parts) !== 2) {
+            $bot->sendMessage($chatId, 'فرمت تاریخ درست نیست. نمونه: 2026-12-01|2026-12-11');
+            return;
+        }
+        [$from, $to] = $parts;
+        $this->reports->range($bot, $user, $chatId, $from, $to);
+        DB::table('bale_subscribers')->where('id', $subscriber->id)->update([
+            'conversation_state' => null, 'conversation_data' => null, 'updated_at' => now(),
+        ]);
+    }
+
     private function showContactMessages(BaleBotService $bot, User $user, string|int $chatId): void
     {
         abort_unless($user->hasPermission('reports.view'), 403);
@@ -521,7 +877,7 @@ class BaleUpdateDispatcher
         $lines = [];
         $buttons = [];
         foreach ($messages as $message) {
-            $lines[] = "✉️ #{$message->id} | {$message->name} | ".($message->mobile ?: $message->email ?: 'راه ارتباطی ثبت نشده')." | ".($message->is_read ? 'خوانده‌شده' : 'خوانده‌نشده')."\nموضوع: {$message->subject}\n".mb_substr($message->message, 0, 250);
+            $lines[] = "✉️ #{$message->id} | {$message->name} | ".($message->mobile ?: $message->email ?: 'راه ارتباطی ثبت نشده')." | ".($message->is_read ? 'خوانده‌شده' : 'خوانده‌نشده').' | '.($message->replied_at ? 'پاسخ داده شده' : 'بدون پاسخ')."\nموضوع: {$message->subject}\n".mb_substr($message->message, 0, 250);
             $buttons[] = [['text' => 'مشاهده کامل پیام #'.$message->id, 'callback_data' => 'messages.detail.'.$message->id]];
         }
         if ($buttons) {
@@ -536,8 +892,77 @@ class BaleUpdateDispatcher
         abort_unless($user->hasPermission('reports.view'), 403);
         $message = ContactMessage::findOrFail($messageId);
         if (!$message->is_read) $message->update(['is_read' => true]);
-        $body = "✉️ پیام فرم تماس #{$message->id}\nنام: {$message->name}\nموبایل: ".($message->mobile ?: 'ثبت نشده')."\nایمیل: ".($message->email ?: 'ثبت نشده')."\nموضوع: {$message->subject}\n\nمتن کامل پیام:\n".$message->message;
-        $bot->sendMessage($chatId, $body, ['inline_keyboard' => [[['text'=>'↩️ بازگشت به پیام‌های تماس','callback_data'=>'messages.list']]]]);
+        $body = "✉️ پیام فرم تماس #{$message->id}\nنام: {$message->name}\nموبایل: ".($message->mobile ?: 'ثبت نشده')."\nایمیل: ".($message->email ?: 'ثبت نشده')."\nموضوع: {$message->subject}\nوضعیت پاسخ: ".($message->replied_at ? 'پاسخ داده شده' : 'بدون پاسخ')."\n\nمتن کامل پیام:\n".$message->message;
+        $buttons = [];
+        if (filled($message->mobile)) $buttons[] = [['text' => '✍️ پاسخ به پیام', 'callback_data' => 'messages.reply.'.$message->id]];
+        $buttons[] = [['text'=>'↩️ بازگشت به پیام‌های تماس','callback_data'=>'messages.list']];
+        $bot->sendMessage($chatId, $body, ['inline_keyboard' => $buttons]);
+    }
+
+    private function promptContactMessageReply(BaleBotService $bot, User $user, string|int $chatId, int $messageId): void
+    {
+        abort_unless($user->hasPermission('reports.view'), 403);
+        $message = ContactMessage::findOrFail($messageId);
+        abort_unless(filled($message->mobile), 422, 'برای این پیام شماره موبایل ثبت نشده است.');
+
+        DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
+            'conversation_state' => 'contact.reply',
+            'conversation_data' => json_encode(['message_id' => $message->id], JSON_UNESCAPED_UNICODE),
+            'updated_at' => now(),
+        ]);
+
+        $bot->sendMessage($chatId, 'پاسخ پیام #'.$message->id.' را بنویس و ارسال کن. برای لغو، دکمه لغو عملیات را بزن.');
+    }
+
+    private function handleContactMessageReply(BaleBotService $bot, User $user, string|int $chatId, string $reply, object $subscriber): void
+    {
+        abort_unless($user->hasPermission('reports.view'), 403);
+        $reply = trim($reply);
+        if ($reply === '' || mb_strlen($reply) > 2000) {
+            $bot->sendMessage($chatId, 'متن پاسخ باید بین ۱ تا ۲۰۰۰ نویسه باشد. دوباره ارسال کن.');
+            return;
+        }
+
+        $data = (array) json_decode($subscriber->conversation_data ?: '{}', true);
+        $message = ContactMessage::findOrFail((int) ($data['message_id'] ?? 0));
+        abort_unless(filled($message->mobile), 422, 'شماره موبایل پیام موجود نیست.');
+
+        $delivery = app(NotificationDispatcher::class)->dispatch(
+            null,
+            $message->mobile,
+            'contact-message-reply-'.$message->id,
+            "پاسخ فروشگاه به پیام شما:\n".$reply
+        );
+
+        if (!$delivery['sent']) {
+            $bot->sendMessage($chatId, 'ارسال پاسخ موفق نبود. وضعیت ارسال را بررسی کن و دوباره تلاش کن.');
+            return;
+        }
+
+        $message->update([
+            'admin_reply' => $reply,
+            'replied_by' => $user->id,
+            'replied_at' => now(),
+            'is_read' => true,
+        ]);
+
+        AdminAuditLog::create([
+            'user_id' => $user->id,
+            'source' => 'bale',
+            'action' => 'contact_message.replied',
+            'subject_type' => ContactMessage::class,
+            'subject_id' => $message->id,
+            'metadata' => ['delivery_channel' => $delivery['channel']],
+        ]);
+
+        DB::table('bale_subscribers')->where('id', $subscriber->id)->update([
+            'conversation_state' => null,
+            'conversation_data' => null,
+            'updated_at' => now(),
+        ]);
+
+        $bot->sendMessage($chatId, 'پاسخ ثبت شد و از مسیر '.($delivery['channel'] === 'bale' ? 'بله' : 'پیامک/صف ارسال').' ارسال شد. ✅');
+        $this->showContactMessageDetails($bot, $user, $chatId, $message->id);
     }
 
     private function markContactMessageRead(BaleBotService $bot, User $user, string|int $chatId, int $messageId): void
@@ -554,15 +979,16 @@ class BaleUpdateDispatcher
         abort_unless($user->hasPermission('settings.manage'), 403);
         $s = StoreSetting::current();
         $labels = [
-            'store_name' => 'نام فروشگاه', 'support_mobile' => 'موبایل پشتیبانی',
+            'store_name' => 'نام فروشگاه', 'tagline' => 'شعار فروشگاه', 'support_mobile' => 'موبایل پشتیبانی',
             'support_email' => 'ایمیل پشتیبانی', 'address' => 'نشانی فروشگاه',
-            'shipping_fee_toman' => 'هزینه ارسال', 'free_shipping_threshold_toman' => 'حد ارسال رایگان',
+            'shipping_fee_toman' => 'هزینه ارسال', 'free_shipping_threshold_toman' => 'حد ارسال رایگان', 'ink_color' => 'رنگ اصلی (HEX)', 'accent_color' => 'رنگ تأکیدی (HEX)',
         ];
         $values = [
             'store_name' => $s->store_name, 'support_mobile' => $s->support_mobile ?: 'ثبت نشده',
             'support_email' => $s->support_email ?: 'ثبت نشده', 'address' => $s->address ?: 'ثبت نشده',
             'shipping_fee_toman' => number_format((int) $s->shipping_fee_toman).' تومان',
             'free_shipping_threshold_toman' => number_format((int) $s->free_shipping_threshold_toman).' تومان',
+            'tagline' => $s->tagline ?: 'ثبت نشده', 'ink_color' => $s->ink_color, 'accent_color' => $s->accent_color,
         ];
         $buttons = [];
         foreach ($labels as $field => $label) $buttons[] = [['text' => '✏️ '.$label, 'callback_data' => 'store.edit.'.$field]];
@@ -572,7 +998,7 @@ class BaleUpdateDispatcher
     private function promptStoreSetting(BaleBotService $bot, User $user, string|int $chatId, string $field): void
     {
         abort_unless($user->hasPermission('settings.manage'), 403);
-        $labels = ['store_name'=>'نام فروشگاه','support_mobile'=>'موبایل پشتیبانی','support_email'=>'ایمیل پشتیبانی','address'=>'نشانی فروشگاه','shipping_fee_toman'=>'هزینه ارسال به تومان','free_shipping_threshold_toman'=>'حد ارسال رایگان به تومان'];
+        $labels = ['store_name'=>'نام فروشگاه','tagline'=>'شعار فروشگاه','ink_color'=>'رنگ اصلی HEX','accent_color'=>'رنگ تأکیدی HEX','support_mobile'=>'موبایل پشتیبانی','support_email'=>'ایمیل پشتیبانی','address'=>'نشانی فروشگاه','shipping_fee_toman'=>'هزینه ارسال به تومان','free_shipping_threshold_toman'=>'حد ارسال رایگان به تومان'];
         abort_unless(isset($labels[$field]), 422);
         DB::table('bale_subscribers')->where('bale_user_id',(string)$chatId)->update([
             'conversation_state'=>'store.setting','conversation_data'=>json_encode(['field'=>$field],JSON_UNESCAPED_UNICODE),'updated_at'=>now()
@@ -642,7 +1068,7 @@ class BaleUpdateDispatcher
             $s = LoyaltyProgramSetting::current(); $s->update([$field => (int)$digits]);
             $model = LoyaltyProgramSetting::class;
         } else {
-            $allowed = ['store_name','support_mobile','support_email','address','shipping_fee_toman','free_shipping_threshold_toman'];
+            $allowed = ['store_name','tagline','ink_color','accent_color','support_mobile','support_email','address','shipping_fee_toman','free_shipping_threshold_toman'];
             abort_unless(in_array($field, $allowed, true), 422);
             $clean = trim($value);
             if (in_array($field, ['shipping_fee_toman','free_shipping_threshold_toman'], true)) {
@@ -653,6 +1079,10 @@ class BaleUpdateDispatcher
                 $bot->sendMessage($chatId, 'شماره موبایل باید با 09 و ۱۱ رقم باشد. دوباره ارسال کن.'); return;
             } elseif ($field === 'support_email' && $clean !== '' && !filter_var($clean, FILTER_VALIDATE_EMAIL)) {
                 $bot->sendMessage($chatId, 'ایمیل معتبر نیست. دوباره ارسال کن.'); return;
+            } elseif (in_array($field, ['ink_color', 'accent_color'], true) && !preg_match('/^#[0-9A-Fa-f]{6}$/', $clean)) {
+                $bot->sendMessage($chatId, 'رنگ باید با فرمت HEX شش‌رقمی مانند #AABBCC باشد. دوباره ارسال کن.'); return;
+            } elseif ($field === 'tagline' && mb_strlen($clean) > 250) {
+                $bot->sendMessage($chatId, 'شعار فروشگاه نباید بیشتر از ۲۵۰ نویسه باشد. دوباره ارسال کن.'); return;
             } elseif ($field === 'store_name' && ($clean === '' || mb_strlen($clean) > 150)) {
                 $bot->sendMessage($chatId, 'نام فروشگاه باید بین ۱ تا ۱۵۰ نویسه باشد. دوباره ارسال کن.'); return;
             } elseif ($field === 'address' && mb_strlen($clean) > 1500) {
@@ -751,7 +1181,7 @@ class BaleUpdateDispatcher
             return;
         }
 
-        $buttons = [];
+        $buttons = [[['text' => ($target->is_active ? '⏸ غیرفعال‌کردن حساب' : '▶️ فعال‌کردن حساب'), 'callback_data' => 'staff.active.'.$target->id]]];
         foreach ($permissions as $permission) {
             $enabled = $target->permissions->contains('id', $permission->id);
             $buttons[] = [[
@@ -761,6 +1191,25 @@ class BaleUpdateDispatcher
         }
         $buttons[] = [['text' => '↩️ بازگشت به فهرست کارکنان', 'callback_data' => 'staff.open']];
         $bot->sendMessage($chatId, "دسترسی‌های «{$target->name}»\nبرای افزودن یا لغو هر دسترسی، روی آن بزن:", ['inline_keyboard' => $buttons]);
+    }
+
+    private function toggleStaffActive(BaleBotService $bot, User $actor, string|int $chatId, int $targetId): void
+    {
+        $target = User::with('roles')->findOrFail($targetId);
+        $this->assertCanManageStaffMember($actor, $target);
+        $target->update(['is_active' => !$target->is_active]);
+
+        AdminAuditLog::create([
+            'user_id' => $actor->id,
+            'source' => 'bale',
+            'action' => 'staff.active.toggled',
+            'subject_type' => User::class,
+            'subject_id' => $target->id,
+            'metadata' => ['is_active' => (bool) $target->is_active],
+        ]);
+
+        $bot->sendMessage($chatId, 'حساب '.$target->name.' '.($target->is_active ? 'فعال' : 'غیرفعال').' شد. ✅');
+        $this->showStaffPermissions($bot, $actor, $chatId, $target->id);
     }
 
     private function toggleStaffPermission(BaleBotService $bot, User $actor, string|int $chatId, int $targetId, int $permissionId): void
@@ -879,7 +1328,7 @@ class BaleUpdateDispatcher
             return;
         }
 
-        $mobile = preg_replace('/\D+/', '', (string) data_get($contact, 'phone_number', ''));
+        $mobile = preg_replace('/\\D+/', '', (string) data_get($contact, 'phone_number', ''));
         if (str_starts_with($mobile, '0098')) {
             $mobile = '0'.substr($mobile, 4);
         } elseif (str_starts_with($mobile, '98')) {
@@ -893,48 +1342,56 @@ class BaleUpdateDispatcher
             return;
         }
 
-        $conflict = DB::table('bale_subscribers')
-            ->where('mobile', $mobile)
-            ->where('bale_user_id', '!=', $senderId)
-            ->exists();
-
-        if ($conflict) {
-            $bot->sendMessage($chatId, 'این شماره قبلاً به حساب دیگری در ربات متصل شده است. برای بررسی با پشتیبانی فروشگاه تماس بگیر.');
-            return;
-        }
-
+        $subscriber = DB::table('bale_subscribers')->where('bale_user_id', $senderId)->first();
         $account = User::where('mobile', $mobile)->first();
+
         if ($account && !$account->is_active) {
             $bot->sendMessage($chatId, 'حساب متصل به این شماره غیرفعال است. برای راهنمایی با پشتیبانی تماس بگیر.');
             return;
         }
+
         if ($account && filled($account->bale_user_id) && (string) $account->bale_user_id !== $senderId) {
             $bot->sendMessage($chatId, 'این حساب سایت قبلاً به یک حساب بله دیگر متصل شده است. برای بررسی با پشتیبانی تماس بگیر.');
             return;
         }
 
-        $subscriber = DB::table('bale_subscribers')->where('bale_user_id', $senderId)->first();
-        if ($subscriber && $subscriber->user_id && (!$account || (int) $subscriber->user_id !== (int) $account->id)) {
-            $bot->sendMessage($chatId, 'این ربات قبلاً به حساب دیگری متصل شده است یا شماره واردشده با شماره حساب متصل مطابقت ندارد. برای بررسی با پشتیبانی تماس بگیر.');
-            return;
+        if ($subscriber && $subscriber->user_id) {
+            $linkedUser = User::find((int) $subscriber->user_id);
+            if (!$linkedUser || !$account || (int) $linkedUser->id !== (int) $account->id) {
+                $bot->sendMessage($chatId, 'این ربات قبلاً به حساب دیگری متصل شده است یا شماره با حساب متصل مطابقت ندارد. برای بررسی با پشتیبانی تماس بگیر.');
+                return;
+            }
         }
 
-        DB::transaction(function () use ($senderId, $mobile, $account, $subscriber): void {
-            if ($account && !filled($account->bale_user_id)) {
-                $account->forceFill(['bale_user_id' => $senderId])->save();
-            }
-
+        // Sharing a phone number proves control of the Bale account, not ownership
+        // of a website account. Existing website accounts must use the one-time
+        // authenticated link flow in BaleLinkController before they are linked.
+        if ($account && (string) ($account->bale_user_id ?? '') !== $senderId) {
             DB::table('bale_subscribers')->updateOrInsert(
                 ['bale_user_id' => $senderId],
                 [
-                    'user_id' => $account?->id ?? $subscriber?->user_id,
+                    'user_id' => null,
                     'mobile' => $mobile,
-                    'started_at' => now(),
+                    'started_at' => $subscriber?->started_at ?? now(),
                     'updated_at' => now(),
                     'created_at' => $subscriber?->created_at ?? now(),
                 ]
             );
-        });
+
+            $bot->sendMessage($chatId, 'شماره ثبت شد؛ اما برای اتصال حساب سایت، ابتدا وارد حساب کاربری‌ات در سایت شو و از بخش اتصال بله، لینک امن یک‌بارمصرف را تأیید کن. اشتراک‌گذاری شماره به‌تنهایی حساب سایت را متصل نمی‌کند.');
+            return;
+        }
+
+        DB::table('bale_subscribers')->updateOrInsert(
+            ['bale_user_id' => $senderId],
+            [
+                'user_id' => $account?->id ?? $subscriber?->user_id,
+                'mobile' => $mobile,
+                'started_at' => $subscriber?->started_at ?? now(),
+                'updated_at' => now(),
+                'created_at' => $subscriber?->created_at ?? now(),
+            ]
+        );
 
         $bot->sendMessage($chatId, 'شماره موبایل شما ثبت شد. ✅', ['remove_keyboard' => true]);
 

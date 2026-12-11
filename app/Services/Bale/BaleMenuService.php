@@ -74,10 +74,29 @@ class BaleMenuService
         return true;
     }
 
+    private function twoColumnRows(array $rows): array
+    {
+        $buttons = [];
+        foreach ($rows as $row) {
+            $button = $row[0] ?? null;
+            if ($button) $buttons[] = $button;
+        }
+
+        $paired = [];
+        foreach (array_chunk($buttons, 2) as $pair) {
+            $paired[] = $pair;
+        }
+
+        return $paired;
+    }
+
     private function keyboard(array $rows): array
     {
-        $rows[] = [['text' => '↩️ بازگشت به منوی اصلی']];
-        $rows[] = [['text' => '❌ لغو عملیات']];
+        $rows = $this->twoColumnRows($rows);
+        $rows[] = [
+            ['text' => '↩️ بازگشت به منوی اصلی'],
+            ['text' => '❌ لغو عملیات'],
+        ];
 
         return [
             'keyboard' => $rows,
@@ -125,6 +144,8 @@ class BaleMenuService
 
         if ($user->is_super_admin) $rows[] = [['text' => '🚀 انتشار نسخه سایت']];
 
+        $rows = $this->twoColumnRows($rows);
+
         $bot->sendMessage($chatId, $user->is_super_admin
             ? 'سلام مدیر کل عزیز؛ پنل مدیریت بله آماده است.'
             : 'سلام '.$user->name.' عزیز؛ بخش موردنظر را انتخاب کن.', [
@@ -147,6 +168,7 @@ class BaleMenuService
         switch ($section) {
             case 'products':
                 $add('🔎 جست‌وجو و مشاهده محصول', 'catalog.view');
+                $add('➕ افزودن محصول', 'catalog.manage');
                 $add('✏️ جست‌وجو برای ویرایش محصول', 'catalog.manage');
                 $add('📦 اصلاح موجودی', 'inventory.manage');
                 break;
@@ -158,14 +180,17 @@ class BaleMenuService
 
             case 'categories':
                 $add('📂 فهرست دسته‌بندی‌ها', 'categories.view');
+                $add('➕ افزودن دسته‌بندی', 'categories.manage');
                 break;
 
             case 'customers':
                 $add('👥 فهرست مشتریان', 'orders.view');
+                $add('🔎 جست‌وجوی مشتری', 'orders.view');
                 break;
 
             case 'reports':
                 $add('📊 گزارش فروش امروز', 'reports.view');
+                $add('📅 گزارش بازه دلخواه', 'reports.view');
                 break;
 
             case 'inventory':
@@ -174,6 +199,7 @@ class BaleMenuService
 
             case 'discounts':
                 $add('🏷 فهرست کدهای تخفیف', 'settings.manage');
+                $add('➕ ساخت کد تخفیف', 'settings.manage');
                 break;
 
             case 'reviews':

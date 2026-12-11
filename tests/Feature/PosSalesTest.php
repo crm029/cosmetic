@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Permission;
 use App\Models\Order;
 use App\Models\PosSale;
 use App\Models\Product;
@@ -23,6 +24,7 @@ class PosSalesTest extends TestCase
             'totp_enabled_at' => now(),
         ]);
         $user->roles()->attach(Role::where('name', 'seller')->firstOrFail());
+        $user->permissions()->sync(Permission::where('name', 'sales.create')->pluck('id'));
 
         return $user;
     }

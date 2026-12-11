@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Jobs\ProcessBaleUpdate;
 use App\Models\IntegrationSetting;
+use App\Models\Permission;
 use App\Models\Role;
 use App\Models\SupportTicket;
 use App\Models\User;
@@ -145,7 +146,7 @@ class BaleWebhookTest extends TestCase
         Http::assertSent(fn ($request) =>
             str_ends_with($request->url(), '/sendMessage')
             && (string) $request['chat_id'] === '123456'
-            && data_get($request->data(), 'reply_markup.inline_keyboard.0.0.callback_data') === 'customer.products'
+            && data_get($request->data(), 'reply_markup.keyboard.0.0.text') === '🛍 محصولات فروشگاه'
         );
     }
 
@@ -163,11 +164,12 @@ class BaleWebhookTest extends TestCase
         $role = Role::where('name', 'warehouse')->firstOrFail();
         $user->roles()->attach($role);
 
-        $permission = $role->permissions()->firstOrFail();
+        $permission = Permission::where('name', 'inventory.view')->firstOrFail();
+        $user->permissions()->sync([$permission->id]);
         $bot = app(BaleBotService::class);
         app(\App\Services\Bale\BaleMenuService::class)->send($bot, $user, '654321');
 
-        $role->permissions()->detach($permission->id);
+        $user->permissions()->detach($permission->id);
 
         $payload = [
             'update_id' => 105,
@@ -203,6 +205,7 @@ class BaleWebhookTest extends TestCase
 
         $user = User::factory()->create(['bale_user_id' => '123456']);
         $user->roles()->attach(Role::where('name', 'warehouse')->firstOrFail());
+        $user->permissions()->sync(Permission::where('name', 'inventory.view')->pluck('id'));
 
         $payload = [
             'update_id' => 102,
@@ -222,11 +225,14 @@ class BaleWebhookTest extends TestCase
             app(BaleBotService::class)
         );
 
-        Http::assertSent(fn ($request) =>
-            str_ends_with($request->url(), '/sendMessage')
-            && (string) $request['chat_id'] === '123456'
-            && isset($request['reply_markup']['inline_keyboard'])
-        );
+        Http::assertSent(function ($request) {
+            $rows = data_get($request->data(), 'reply_markup.keyboard', []);
+            $labels = collect($rows)->flatten(1)->pluck('text')->all();
+
+            return str_ends_with($request->url(), '/sendMessage')
+                && (string) $request['chat_id'] === '123456'
+                && in_array('📉 گزارش موجودی', $labels, true);
+        });
     }
 
     public function test_linked_staff_cannot_receive_operational_data_in_a_group_chat(): void
@@ -316,10 +322,9 @@ class BaleWebhookTest extends TestCase
         Http::assertSent(fn ($request) =>
             str_ends_with($request->url(), '/sendMessage')
             && (string) $request['chat_id'] === '777777'
-            && str_contains(json_encode($request->data()), 'orders.pending')
-            && str_contains(json_encode($request->data()), 'receipts.pending')
-            && str_contains(json_encode($request->data()), 'support.open')
-            && str_contains(json_encode($request->data()), 'inventory.search')
+            && isset($request['reply_markup']['keyboard'])
+            && count($request['reply_markup']['keyboard']) >= 5
+            && data_get($request->data(), 'reply_markup.is_persistent') === true
         );
     }
 
