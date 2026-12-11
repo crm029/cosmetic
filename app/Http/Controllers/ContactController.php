@@ -1,13 +1,13 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\\Http\\Controllers;
 
-use App\Models\StoreSetting;
-use App\Models\SupportTicket;
-use App\Services\Bale\BaleNotificationService;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\View\View;
+use App\\Models\\ContactMessage;
+use App\\Models\\StoreSetting;
+use App\\Services\\Bale\\BaleNotificationService;
+use Illuminate\\Http\\RedirectResponse;
+use Illuminate\\Http\\Request;
+use Illuminate\\View\\View;
 
 class ContactController extends Controller
 {
@@ -32,21 +32,19 @@ class ContactController extends Controller
 
         unset($data['website']);
 
-        $ticket = SupportTicket::create([
-            'user_id' => $request->user()?->id,
-            'source' => 'website',
-            'customer_name' => $data['name'],
+        $message = ContactMessage::create([
+            'name' => $data['name'],
             'mobile' => $data['mobile'] ?? null,
             'email' => $data['email'] ?? null,
             'subject' => $data['subject'] ?? null,
             'message' => $data['message'],
-            'status' => 'open',
+            'is_read' => false,
         ]);
 
         $notifications->notifyStoreManager(
-            "🎫 تیکت پشتیبانی جدید ثبت شد.\nشماره: #{$ticket->id}\nنام: {$ticket->customer_name}\nموضوع: ".($ticket->subject ?: 'بدون موضوع')
+            "✉️ پیام جدید از فرم تماس سایت ثبت شد.\\nشماره: #{$message->id}\\nنام: {$message->name}\\nموضوع: ".($message->subject ?: 'بدون موضوع')
         );
 
-        return redirect()->route('contact.index')->with('success', 'درخواست پشتیبانی شما با شماره #'.$ticket->id.' ثبت شد. مدیر فروشگاه از ثبت آن مطلع شد.');
+        return redirect()->route('contact.index')->with('success', 'پیام شما با موفقیت ثبت شد. از اینکه با ما در ارتباط هستید سپاسگزاریم.');
     }
 }
