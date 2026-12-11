@@ -23,9 +23,12 @@ class BaleSupportController extends Controller
         $data = $request->validate(['reply' => ['required', 'string', 'max:3000']]);
         $row = SupportTicket::findOrFail($ticket);
 
-        if ($row->source === 'bale' && filled($row->bale_user_id)) {
-            $bot->sendMessage($row->bale_user_id, "پاسخ پشتیبانی فروشگاه به تیکت #{$row->id}:\n".$data['reply']);
-        }
+        $delivery = app(\\App\\Services\\NotificationDispatcher::class)->dispatch(
+            $row->user,
+            $row->mobile,
+            'support-ticket:'.$row->id.':reply:'.hash('sha256', $data['reply']),
+            "پاسخ پشتیبانی فروشگاه به تیکت #{$row->id}:\\n".$data['reply']
+        );
 
         $row->update([
             'status' => 'answered',
@@ -44,6 +47,8 @@ class BaleSupportController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
-        return back()->with('success', 'پاسخ تیکت ثبت شد.'.($row->source === 'bale' ? ' پیام از طریق بله ارسال شد.' : ''));
+        return back()->with($delivery['sent'] ? 'success' : 'warning', $delivery['sent']
+            ? 'پاسخ تیکت ثبت و از طریق '.$delivery['channel'].' ارسال شد.'
+            : 'پاسخ تیکت ثبت شد، اما ارسال اعلان انجام نشد؛ وضعیت آن در گزارش اعلان‌ها ثبت شده است.');
     }
 }
