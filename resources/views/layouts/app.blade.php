@@ -51,6 +51,7 @@
    @if(auth()->user()->hasPermission('reports.view'))<a class="admin-side-link {{ request()->routeIs('admin.reports') ? 'active' : '' }}" href="{{ route('admin.reports') }}"><span>▥</span> گزارش فروش</a>@endif
    @if(auth()->user()->hasPermission('settings.manage'))<a class="admin-side-link {{ request()->routeIs('admin.coupons*') ? 'active' : '' }}" href="{{ route('admin.coupons') }}"><span>％</span> کدهای تخفیف</a>@endif
    @if(auth()->user()->hasPermission('reviews.manage'))<a class="admin-side-link {{ request()->routeIs('admin.reviews*') ? 'active' : '' }}" href="{{ route('admin.reviews') }}"><span>☆</span> نظرات محصولات</a>@endif
+   @if(auth()->user()->hasPermission('support.manage'))<a class="admin-side-link {{ request()->routeIs('admin.bale.support*') ? 'active' : '' }}" href="{{ route('admin.bale.support') }}"><span>💬</span> صندوق پشتیبانی</a>@endif
    @if(auth()->user()->hasPermission('reports.view'))<a class="admin-side-link {{ request()->routeIs('admin.messages*') ? 'active' : '' }}" href="{{ route('admin.messages') }}"><span>✉</span> پیام‌ها</a>@endif
    @if(auth()->user()->hasPermission('settings.manage'))<a class="admin-side-link {{ request()->routeIs('admin.settings*') ? 'active' : '' }}" href="{{ route('admin.settings') }}"><span>⚙</span> تنظیمات</a>@endif
    @if(auth()->user()->hasPermission('sales.create'))<a class="admin-side-link {{ request()->routeIs('admin.pos*') ? 'active' : '' }}" href="{{ route('admin.pos') }}"><span>▣</span> فروش حضوری</a>@endif
