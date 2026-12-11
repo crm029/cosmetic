@@ -460,7 +460,7 @@ class BaleUpdateDispatcher
 
     private function showSupportInbox(BaleBotService $bot, User $user, string|int $chatId): void
     {
-        abort_unless(($user->is_super_admin || $user->hasRole('admin')) && $user->hasPermission('support.manage'), 403);
+        abort_unless($user->hasPermission('support.manage'), 403);
         $tickets = SupportTicket::with('responder')->latest()->limit(5)->get();
         if ($tickets->isEmpty()) {
             $bot->sendMessage($chatId, 'هنوز تیکتی در صندوق پشتیبانی ثبت نشده است.');
