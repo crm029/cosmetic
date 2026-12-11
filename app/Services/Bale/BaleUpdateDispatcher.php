@@ -1143,7 +1143,10 @@ class BaleUpdateDispatcher
     {
         abort_unless($actor->is_active && $actor->hasPermission('users.manage'), 403);
         $allowedRoles = $actor->is_super_admin ? ['admin', 'warehouse', 'seller'] : ['warehouse', 'seller'];
-        abort_unless(in_array($role, $allowedRoles, true), 403);
+        if (!in_array($role, $allowedRoles, true)) {
+            $bot->sendMessage($chatId, 'اجازه ایجاد حساب با این سمت را نداری. فقط نقش‌های مجاز خودت را انتخاب کن.');
+            return;
+        }
         $roleModel = Role::where('name', $role)->firstOrFail();
 
         DB::table('bale_subscribers')->where('bale_user_id', $senderId)->update([
