@@ -322,7 +322,9 @@ class BaleUpdateDispatcher
 
             if ($user->isStaffAccount()) {
                 if (!$handledBeforeStaffDispatch) {
-                if ($text !== '' && $subscriber && $subscriber->conversation_state === 'staff.create.input') {
+                if ($text !== '' && $subscriber && $subscriber->conversation_state === 'orders.shipment') {
+                    $this->orders->handleShipmentInput($bot, $user, $chatId, $text, app(\App\Services\SmsService::class));
+                } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'staff.create.input') {
                     $this->handleStaffCreateInput($bot, $user, $chatId, $text, $subscriber);
                 } elseif ($text !== '' && $subscriber && in_array($subscriber->conversation_state, ['category.create', 'category.rename'], true)) {
                     $this->handleCategoryInput($bot, $user, $chatId, $text, $subscriber);
