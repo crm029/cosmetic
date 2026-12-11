@@ -152,11 +152,21 @@ class SmsService
 
     private function send(Order $order, string $message): bool
     {
-        if (!filled($order->recipient_mobile)) {
-            return false;
-        }
+        $user = $order->user;
+        $lookupMobile = $order->recipient_mobile ?: $order->mobile;
+        $eventKey = 'order:'.$order->id.':notification:'.hash('sha256', $message);
 
-        return $this->sendMessageToMobile($order->recipient_mobile, $message);
+        $delivery = app(NotificationDispatcher::class)->dispatch(
+            $user,
+            $user?->mobile,
+            $eventKey,
+            $message,
+            false,
+            'bale',
+            $lookupMobile
+        );
+
+        return (bool) $delivery['sent'];
     }
 
     private function orderReference(Order $order): string
