@@ -42,8 +42,6 @@ jobs:
           path: composer.lock
           if-no-files-found: error
           retention-days: 7
-      - name: Audit Composer dependencies
-        run: composer audit --no-interaction
       - name: Prepare test environment
         run: |
           cp .env.example .env
@@ -60,6 +58,8 @@ jobs:
         run: php artisan view:cache
       - name: Run feature tests
         run: php artisan test
+      - name: Audit Composer dependencies
+        run: composer audit --no-interaction
 
   deployment-package:
     name: Build shared-hosting package
