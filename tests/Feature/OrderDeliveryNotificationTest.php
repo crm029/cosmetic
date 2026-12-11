@@ -17,12 +17,12 @@ class OrderDeliveryNotificationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        \\Illuminate\\Support\\Carbon::setTestNow(\\Illuminate\\Support\\Carbon::parse('2026-12-11 12:00:00', 'Asia/Tehran'));
+        \Illuminate\Support\Carbon::setTestNow(\Illuminate\Support\Carbon::parse('2026-12-11 12:00:00', 'Asia/Tehran'));
     }
 
     protected function tearDown(): void
     {
-        \\Illuminate\\Support\\Carbon::setTestNow();
+        \Illuminate\Support\Carbon::setTestNow();
         parent::tearDown();
     }
 
