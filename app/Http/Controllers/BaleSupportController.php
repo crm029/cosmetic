@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AdminAuditLog;
 use App\Models\SupportTicket;
 use App\Services\BaleBotService;
+use App\Services\NotificationDispatcher;
 use Illuminate\Http\Request;
 
 class BaleSupportController extends Controller
@@ -17,15 +18,11 @@ class BaleSupportController extends Controller
         return view('admin.bale.support', compact('tickets'));
     }
 
-    public function reply(Request $request, int $ticket, BaleBotService $bot)
+    public function reply(Request $request, int $ticket, NotificationDispatcher $notifications)
     {
         abort_unless($request->user()->hasRole('admin') && !$request->user()->is_super_admin, 403);
         $data = $request->validate(['reply' => ['required', 'string', 'max:3000']]);
         $row = SupportTicket::findOrFail($ticket);
-
-        if ($row->source === 'bale' && filled($row->bale_user_id)) {
-            $bot->sendMessage($row->bale_user_id, "پاسخ پشتیبانی فروشگاه به تیکت #{$row->id}:\n".$data['reply']);
-        }
 
         $row->update([
             'status' => 'answered',
@@ -33,6 +30,17 @@ class BaleSupportController extends Controller
             'replied_by' => $request->user()->id,
             'replied_at' => now(),
         ]);
+
+        $delivery = $notifications->dispatch(
+            $row->user,
+            $row->user?->mobile,
+            'support-ticket:'.$row->id.':reply:'.optional($row->replied_at)->timestamp.':'.hash('sha256', $data['reply']),
+            "پاسخ پشتیبانی فروشگاه به تیکت #{$row->id}:\n".$data['reply'],
+            false,
+            'bale',
+            $row->mobile,
+            $row->bale_user_id
+        );
 
         AdminAuditLog::create([
             'user_id' => $request->user()->id,
@@ -44,6 +52,8 @@ class BaleSupportController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
-        return back()->with('success', 'پاسخ تیکت ثبت شد.'.($row->source === 'bale' ? ' پیام از طریق بله ارسال شد.' : ''));
+        return back()->with($delivery['sent'] ? 'success' : 'warning', $delivery['sent']
+            ? 'پاسخ تیکت ثبت شد و اعلان آن از طریق '.($delivery['channel'] === 'queued' ? 'صف ارسال ساعت ۸ صبح' : $delivery['channel']).' ارسال/زمان‌بندی شد.'
+            : 'پاسخ تیکت ثبت شد، اما ارسال اعلان انجام نشد؛ گزارش آن ذخیره شده است.');
     }
 }
