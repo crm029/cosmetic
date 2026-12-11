@@ -47,17 +47,20 @@ class NotificationDispatcher
         }
 
         $lookupMobile = $baleLookupMobile ?: $mobile;
-        $subscriber = DB::table('bale_subscribers')
-            ->where(function ($query) use ($lookupMobile, $user) {
-                if (filled($lookupMobile)) {
-                    $query->where('mobile', $lookupMobile);
-                }
-                if ($user) {
-                    $query->orWhere('user_id', $user->id);
-                }
-            })
-            ->whereNotNull('started_at')
-            ->first();
+        $subscriber = null;
+        if (filled($lookupMobile) || $user) {
+            $subscriber = DB::table('bale_subscribers')
+                ->where(function ($query) use ($lookupMobile, $user) {
+                    if (filled($lookupMobile)) {
+                        $query->where('mobile', $lookupMobile);
+                    }
+                    if ($user) {
+                        $query->orWhere('user_id', $user->id);
+                    }
+                })
+                ->whereNotNull('started_at')
+                ->first();
+        }
 
         $chatId = $baleChatId ?: ($user?->bale_user_id ?: ($subscriber?->bale_user_id ?? null));
         $baleAllowed = !$marketing || (bool) ($subscriber?->marketing_opt_in);
