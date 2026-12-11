@@ -70,7 +70,16 @@ class OrderFulfillmentService {
    $orderId = $order->id;
    DB::afterCommit(function () use ($orderId) {
     $freshOrder = Order::with('items')->find($orderId);
-    if ($freshOrder) app(\App\Services\Bale\BaleNotificationService::class)->notifyOrderPaid($freshOrder);
+    if ($freshOrder) {
+     app(\App\Services\Bale\BaleNotificationService::class)->notifyOrderPaid($freshOrder);
+     try {
+      $sms = app(\App\Services\SmsService::class);
+      $sms->sendOrderPaidOnce($freshOrder);
+      $sms->sendProcessingUpdateOnce($freshOrder);
+     } catch (\Throwable $exception) {
+      report($exception);
+     }
+    }
    });
   }
   return $result;
