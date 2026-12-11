@@ -87,7 +87,7 @@ class BaleMenuService
         if (!$user->isStaffAccount()) {
             $bot->sendMessage(
                 $chatId,
-                "سلام ".$user->name." عزیز 🌸\\nبه ربات فروشگاه خوش آمدی. از منوی زیر استفاده کن.",
+                "سلام ".$user->name." عزیز 🌸\nبه ربات فروشگاه خوش آمدی. از منوی زیر استفاده کن.",
                 [
                     'inline_keyboard' => [
                         [['text' => '🛍 محصولات فروشگاه', 'callback_data' => 'customer.products']],
