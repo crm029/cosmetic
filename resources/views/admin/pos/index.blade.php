@@ -21,7 +21,7 @@
   </form>
  </div>
  <div class="admin-panel pos-recent-sales"><div class="pos-section-heading"><span class="pos-section-icon">◷</span><div>
-  <h2>۲۰ فروش حضوری اخیر</h2><p>آخرین رسیدهای ثبت‌شده در فروشگاه</p></div></div>
+  <h2>{{ $canViewAllSales ? '۲۰ فروش حضوری اخیر' : '۲۰ فروش حضوری اخیر من' }}</h2><p>{{ $canViewAllSales ? 'رسیدهای ثبت‌شده توسط همه کاربران' : 'فقط رسیدهایی که خودت ثبت کرده‌ای' }}</p></div></div>
   <div class="admin-table">
    <div class="admin-row"><strong>شماره رسید</strong><strong>فروشنده</strong><strong>پرداخت</strong><strong>مبلغ</strong><strong>تاریخ</strong></div>
    @forelse($sales as $sale)
