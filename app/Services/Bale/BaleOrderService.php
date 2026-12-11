@@ -65,11 +65,16 @@ class BaleOrderService
         $bot->sendMessage($chatId, $message, $buttons ? ['inline_keyboard' => $buttons] : []);
     }
 
-    public function updateStatus(BaleBotService $bot, User $user, string|int $chatId, int $orderId, string $status, SmsService $sms): void
+    public function updateStatus(BaleBotService $bot, User $user, string|int $chatId, int $orderId, string $status, SmsService $sms, ?string $shippingCarrier = null, ?string $trackingCode = null): void
     {
         abort_unless($user->hasPermission('orders.manage'), 403);
 
-        $order = DB::transaction(function () use ($user, $orderId, $status) {
+        if ($status === 'shipped' && (!$shippingCarrier || !$trackingCode)) {
+            $this->promptShipmentDetails($bot, $user, $chatId, $orderId);
+            return;
+        }
+
+        $order = DB::transaction(function () use ($user, $orderId, $status, $shippingCarrier, $trackingCode) {
             $locked = Order::whereKey($orderId)->lockForUpdate()->firstOrFail();
             abort_unless($locked->payment_status === 'paid' && $locked->stock_deducted_at, 409);
             $allowed = $this->allowedNextStatuses($locked);
@@ -77,7 +82,11 @@ class BaleOrderService
 
             $previous = $locked->status;
             $changes = ['status' => $status];
-            if ($status === 'shipped') $changes['shipped_at'] = $locked->shipped_at ?: now();
+            if ($status === 'shipped') {
+                $changes['shipped_at'] = $locked->shipped_at ?: now();
+                $changes['shipping_carrier'] = $shippingCarrier;
+                $changes['tracking_code'] = $trackingCode;
+            }
             if ($status === 'delivered') $changes['delivered_at'] = $locked->delivered_at ?: now();
             $locked->update($changes);
 
@@ -101,6 +110,59 @@ class BaleOrderService
 
         $bot->sendMessage($chatId, 'وضعیت سفارش '.$order->order_number.' به «'.$status.'» تغییر کرد. ✅');
         $this->detail($bot, $user, $chatId, $order->id);
+    }
+
+    private function promptShipmentDetails(BaleBotService $bot, User $user, string|int $chatId, int $orderId): void
+    {
+        $order = Order::findOrFail($orderId);
+        abort_unless(
+            $order->payment_status === 'paid'
+            && $order->stock_deducted_at
+            && array_key_exists('shipped', $this->allowedNextStatuses($order)),
+            409,
+            'این سفارش در مرحله ثبت ارسال نیست.'
+        );
+
+        DB::table('bale_subscribers')->where('bale_user_id', (string) $user->bale_user_id)->update([
+            'conversation_state' => 'orders.shipment',
+            'conversation_data' => json_encode(['order_id' => $order->id], JSON_UNESCAPED_UNICODE),
+            'updated_at' => now(),
+        ]);
+
+        $bot->sendMessage($chatId, "برای ثبت ارسال سفارش {$order->order_number}، نام شرکت ارسال و کد رهگیری را با علامت | جدا کن.\nمثال: پست | 123456789", [
+            'inline_keyboard' => [[['text' => '❌ لغو', 'callback_data' => 'conversation.cancel']]],
+        ]);
+    }
+
+    public function handleShipmentInput(BaleBotService $bot, User $user, string|int $chatId, string $text, SmsService $sms): void
+    {
+        abort_unless($user->hasPermission('orders.manage'), 403);
+
+        $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $user->bale_user_id)->first();
+        abort_unless($subscriber && $subscriber->conversation_state === 'orders.shipment', 409);
+
+        $data = (array) json_decode($subscriber->conversation_data ?: '{}', true);
+        $orderId = (int) ($data['order_id'] ?? 0);
+        abort_unless($orderId > 0, 409);
+
+        $parts = explode('|', $text, 2);
+        $carrier = trim($parts[0] ?? '');
+        $tracking = trim($parts[1] ?? '');
+
+        if ($carrier === '' || $tracking === '' || strlen($carrier) > 100 || strlen($tracking) > 120) {
+            $bot->sendMessage($chatId, 'اطلاعات کامل یا معتبر نیست. دوباره با قالب «شرکت ارسال | کد رهگیری» بفرست.\nمثال: پست | 123456789', [
+                'inline_keyboard' => [[['text' => '❌ لغو', 'callback_data' => 'conversation.cancel']]],
+            ]);
+            return;
+        }
+
+        $this->updateStatus($bot, $user, $chatId, $orderId, 'shipped', $sms, $carrier, $tracking);
+
+        DB::table('bale_subscribers')->where('bale_user_id', (string) $user->bale_user_id)->update([
+            'conversation_state' => null,
+            'conversation_data' => null,
+            'updated_at' => now(),
+        ]);
     }
 
     public function retryStock(BaleBotService $bot, User $user, string|int $chatId, int $orderId, OrderFulfillmentService $fulfillment, StockReservationService $reservations, SmsService $sms): void
