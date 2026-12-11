@@ -155,7 +155,7 @@ class CardTransferController extends Controller
                 DB::afterCommit(function () use ($orderId, $reason) {
                     $fresh = Order::with('user')->find($orderId);
                     if (!$fresh) return;
-                    app(\\App\\Services\\NotificationDispatcher::class)->dispatch(
+                    app(\App\Services\NotificationDispatcher::class)->dispatch(
                         $fresh->user,
                         $fresh->recipient_mobile,
                         'order:'.$fresh->id.':receipt-rejected:'.optional($fresh->receipt_reviewed_at)->timestamp,
