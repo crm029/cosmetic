@@ -231,7 +231,7 @@ class BalePosService
 
             $unitPrice = (int) $data['unit_price'];
             $total = $unitPrice * $quantity;
-            $receipt = app(\App\Services\\PosOrderSyncService::class)->generateNumber();
+            $receipt = app(\App\Services\PosOrderSyncService::class)->generateNumber();
             $sale = PosSale::create([
                 'receipt_number' => $receipt,
                 'seller_user_id' => $user->id,
@@ -270,7 +270,7 @@ class BalePosService
                 'note' => 'فروش حضوری از بله '.$receipt,
             ]);
 
-            app(\App\Services\\PosOrderSyncService::class)->createOrder($sale->load('items'), $user, 'ثبت فروش حضوری از ربات بله');
+            app(\App\Services\PosOrderSyncService::class)->createOrder($sale->load('items'), $user, 'ثبت فروش حضوری از ربات بله');
 
             AdminAuditLog::create([
                 'user_id' => $user->id,
