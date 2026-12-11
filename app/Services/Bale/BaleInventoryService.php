@@ -57,8 +57,8 @@ class BaleInventoryService
     public function startAdjustment(BaleBotService $bot, User $user, string|int $chatId, int $productId, int $variantId = 0): void
     {
         abort_unless($user->hasPermission('inventory.manage'), 403);
-        $product = Product::with('variants')->findOrFail($productId);
-        $variant = $variantId ? $product->variants->firstWhere('id', $variantId) : null;
+        $product = Product::where('is_active', true)->with('variants')->findOrFail($productId);
+        $variant = $variantId ? $product->variants->first(fn ($item) => (int) $item->id === $variantId && $item->is_active) : null;
         abort_if($variantId && !$variant, 404);
         abort_if(!$variant && $product->variants->where('is_active', true)->isNotEmpty(), 422, 'برای این محصول باید تنوع انتخاب شود.');
 
