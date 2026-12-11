@@ -71,7 +71,9 @@ class BaleUpdateDispatcher
             '📋 سفارش‌های در انتظار' => 'orders.pending',
             '🧾 رسیدهای پرداخت' => 'receipts.pending',
             '📂 فهرست دسته‌بندی‌ها' => 'categories.list',
+            '➕ افزودن دسته‌بندی' => 'categories.create',
             '👥 فهرست مشتریان' => 'customers.list',
+            '🔎 جست‌وجوی مشتری' => 'customers.search',
             '📊 گزارش فروش امروز' => 'reports.today',
             '📉 گزارش موجودی' => 'inventory.low',
             '🏷 فهرست کدهای تخفیف' => 'discounts.list',
@@ -194,12 +196,24 @@ class BaleUpdateDispatcher
             } elseif ($action === 'categories.list') {
                 $handledBeforeStaffDispatch = true;
                 $this->showCategories($bot, $user, $chatId);
+            } elseif ($action === 'categories.create') {
+                $handledBeforeStaffDispatch = true;
+                $this->promptCategoryCreate($bot, $user, $chatId);
+            } elseif (preg_match('/^categories.rename.(\\d+)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
+                $this->promptCategoryRename($bot, $user, $chatId, (int) $match[1]);
+            } elseif (preg_match('/^categories.delete.(\\d+)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
+                $this->deleteCategory($bot, $user, $chatId, (int) $match[1]);
             } elseif (preg_match('/^categories\\.toggle\\.(\\d+)$/', $action, $match)) {
                 $handledBeforeStaffDispatch = true;
                 $this->toggleCategory($bot, $user, $chatId, (int) $match[1]);
             } elseif ($action === 'customers.list') {
                 $handledBeforeStaffDispatch = true;
                 $this->showCustomers($bot, $user, $chatId);
+            } elseif ($action === 'customers.search') {
+                $handledBeforeStaffDispatch = true;
+                $this->promptCustomerSearch($bot, $user, $chatId);
             } elseif (preg_match('/^customers\\.detail\\.(\\d+)$/', $action, $match)) {
                 $handledBeforeStaffDispatch = true;
                 $this->showCustomerDetails($bot, $user, $chatId, (int) $match[1]);
@@ -280,7 +294,11 @@ class BaleUpdateDispatcher
 
             if ($user->isStaffAccount()) {
                 if (!$handledBeforeStaffDispatch) {
-                if ($text !== '' && $subscriber && $subscriber->conversation_state === 'contact.reply') {
+                if ($text !== '' && $subscriber && in_array($subscriber->conversation_state, ['category.create', 'category.rename'], true)) {
+                    $this->handleCategoryInput($bot, $user, $chatId, $text, $subscriber);
+                } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'customer.search') {
+                    $this->showCustomers($bot, $user, $chatId, $text);
+                } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'contact.reply') {
                     $this->handleContactMessageReply($bot, $user, $chatId, $text, $subscriber);
                 } elseif ($text !== '' && $subscriber && in_array($subscriber->conversation_state, ['store.setting', 'loyalty.setting'], true)) {
                     $this->handleAdminSettingInput($bot, $user, $chatId, $text, $subscriber);
@@ -394,35 +412,109 @@ class BaleUpdateDispatcher
     private function showCategories(BaleBotService $bot, User $user, string|int $chatId): void
     {
         abort_unless($user->hasPermission('categories.view'), 403);
-        $categories = Category::withCount('products')->orderBy('sort_order')->orderBy('name')->limit(20)->get();
+        $categories = Category::withCount('products')->orderBy('sort_order')->orderBy('name')->limit(30)->get();
         if ($categories->isEmpty()) { $bot->sendMessage($chatId, 'هنوز دسته‌بندی‌ای ثبت نشده است.'); return; }
         $lines = []; $buttons = [];
         foreach ($categories as $category) {
             $lines[] = '• '.$category->name.' | محصولات: '.$category->products_count.' | '.($category->is_active ? 'فعال' : 'غیرفعال');
-            if ($user->hasPermission('categories.manage')) $buttons[] = [['text' => ($category->is_active ? '⏸ غیرفعال‌کردن ' : '▶️ فعال‌کردن ').$category->name, 'callback_data' => 'categories.toggle.'.$category->id]];
+            if ($user->hasPermission('categories.manage')) {
+                $buttons[] = [
+                    ['text' => ($category->is_active ? '⏸ ' : '▶️ ').$category->name, 'callback_data' => 'categories.toggle.'.$category->id],
+                    ['text' => '✏️ ویرایش', 'callback_data' => 'categories.rename.'.$category->id],
+                    ['text' => '🗑 حذف', 'callback_data' => 'categories.delete.'.$category->id],
+                ];
+            }
         }
         $bot->sendMessage($chatId, "دسته‌بندی‌های فروشگاه:\n".implode("\n", $lines), $buttons ? ['inline_keyboard' => $buttons] : []);
     }
 
-    private function toggleCategory(BaleBotService $bot, User $user, string|int $chatId, int $categoryId): void
+    private function promptCategoryCreate(BaleBotService $bot, User $user, string|int $chatId): void
+    {
+        abort_unless($user->hasPermission('categories.manage'), 403);
+        DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
+            'conversation_state' => 'category.create', 'conversation_data' => null, 'updated_at' => now(),
+        ]);
+        $bot->sendMessage($chatId, 'نام دسته‌بندی جدید را ارسال کن:');
+    }
+
+    private function promptCategoryRename(BaleBotService $bot, User $user, string|int $chatId, int $categoryId): void
     {
         abort_unless($user->hasPermission('categories.manage'), 403);
         $category = Category::findOrFail($categoryId);
-        $category->update(['is_active' => !$category->is_active]);
-        AdminAuditLog::create(['user_id'=>$user->id,'source'=>'bale','action'=>'category.visibility.toggled','subject_type'=>Category::class,'subject_id'=>$category->id,'metadata'=>['is_active'=>(bool)$category->is_active]]);
-        $bot->sendMessage($chatId, 'وضعیت دسته‌بندی «'.$category->name.'» تغییر کرد. ✅');
+        DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
+            'conversation_state' => 'category.rename',
+            'conversation_data' => json_encode(['category_id' => $category->id], JSON_UNESCAPED_UNICODE),
+            'updated_at' => now(),
+        ]);
+        $bot->sendMessage($chatId, 'نام جدید دسته‌بندی «'.$category->name.'» را ارسال کن:');
+    }
+
+    private function handleCategoryInput(BaleBotService $bot, User $user, string|int $chatId, string $value, object $subscriber): void
+    {
+        abort_unless($user->hasPermission('categories.manage'), 403);
+        $name = trim($value);
+        if ($name === '' || mb_strlen($name) > 120) {
+            $bot->sendMessage($chatId, 'نام دسته‌بندی باید بین ۱ تا ۱۲۰ نویسه باشد. دوباره ارسال کن:');
+            return;
+        }
+
+        $data = (array) json_decode($subscriber->conversation_data ?: '{}', true);
+        if ($subscriber->conversation_state === 'category.create') {
+            $category = Category::create([
+                'name' => $name,
+                'slug' => 'category-'.\\Illuminate\\Support\\Str::lower(\\Illuminate\\Support\\Str::random(10)),
+                'is_active' => true,
+                'sort_order' => ((int) Category::max('sort_order')) + 1,
+            ]);
+            $action = 'category.created';
+        } else {
+            $category = Category::findOrFail((int) ($data['category_id'] ?? 0));
+            $category->update(['name' => $name]);
+            $action = 'category.renamed';
+        }
+
+        AdminAuditLog::create([
+            'user_id' => $user->id, 'source' => 'bale', 'action' => $action,
+            'subject_type' => Category::class, 'subject_id' => $category->id,
+            'metadata' => ['name' => $name],
+        ]);
+        DB::table('bale_subscribers')->where('id', $subscriber->id)->update([
+            'conversation_state' => null, 'conversation_data' => null, 'updated_at' => now(),
+        ]);
+        $bot->sendMessage($chatId, 'دسته‌بندی ذخیره شد. ✅');
         $this->showCategories($bot, $user, $chatId);
     }
 
-    private function showCustomers(BaleBotService $bot, User $user, string|int $chatId): void
+    private function deleteCategory(BaleBotService $bot, User $user, string|int $chatId, int $categoryId): void
+    {
+        abort_unless($user->hasPermission('categories.manage'), 403);
+        $category = Category::withCount('products')->findOrFail($categoryId);
+        abort_unless($category->products_count === 0, 409, 'ابتدا محصولات این دسته‌بندی را به دسته دیگری منتقل کن.');
+        $name = $category->name;
+        $id = $category->id;
+        $category->delete();
+        AdminAuditLog::create([
+            'user_id' => $user->id, 'source' => 'bale', 'action' => 'category.deleted',
+            'subject_type' => Category::class, 'subject_id' => $id,
+            'metadata' => ['name' => $name],
+        ]);
+        $bot->sendMessage($chatId, 'دسته‌بندی «'.$name.'» حذف شد. ✅');
+        $this->showCategories($bot, $user, $chatId);
+    }
+
+    private function showCustomers(BaleBotService $bot, User $user, string|int $chatId, ?string $term = null): void
     {
         abort_unless($user->hasPermission('orders.view'), 403);
-        $customers = User::query()
+        $query = User::query()
             ->where('is_admin', false)->where('is_super_admin', false)
-            ->whereDoesntHave('roles', fn ($q) => $q->whereIn('name', ['admin', 'warehouse', 'seller']))
-            ->latest()->limit(10)->get();
+            ->whereDoesntHave('roles', fn ($q) => $q->whereIn('name', ['admin', 'warehouse', 'seller']));
+        if (filled($term)) {
+            $term = mb_substr(trim($term), 0, 100);
+            $query->where(fn ($q) => $q->where('name', 'like', '%'.$term.'%')->orWhere('mobile', 'like', '%'.$term.'%')->orWhere('email', 'like', '%'.$term.'%'));
+        }
+        $customers = $query->latest()->limit(15)->get();
         if ($customers->isEmpty()) {
-            $bot->sendMessage($chatId, 'مشتری‌ای برای نمایش پیدا نشد.');
+            $bot->sendMessage($chatId, filled($term) ? 'مشتری‌ای با این مشخصات پیدا نشد.' : 'مشتری‌ای برای نمایش پیدا نشد.');
             return;
         }
         $lines = []; $buttons = [];
@@ -430,7 +522,16 @@ class BaleUpdateDispatcher
             $lines[] = '• '.$customer->name.' | '.($customer->mobile ?: 'بدون موبایل');
             $buttons[] = [['text' => 'جزئیات '.$customer->name, 'callback_data' => 'customers.detail.'.$customer->id]];
         }
-        $bot->sendMessage($chatId, "آخرین مشتریان ثبت‌شده؛ برای مشاهده سفارش‌ها انتخاب کن:\n".implode("\n", $lines), ['inline_keyboard' => $buttons]);
+        $bot->sendMessage($chatId, (filled($term) ? "نتایج جست‌وجوی مشتری:\n" : "آخرین مشتریان ثبت‌شده:\n").implode("\n", $lines), ['inline_keyboard' => $buttons]);
+    }
+
+    private function promptCustomerSearch(BaleBotService $bot, User $user, string|int $chatId): void
+    {
+        abort_unless($user->hasPermission('orders.view'), 403);
+        DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
+            'conversation_state' => 'customer.search', 'conversation_data' => null, 'updated_at' => now(),
+        ]);
+        $bot->sendMessage($chatId, 'نام، شماره موبایل یا ایمیل مشتری را ارسال کن:');
     }
 
     private function showCustomerDetails(BaleBotService $bot, User $user, string|int $chatId, int $customerId): void
