@@ -91,7 +91,9 @@ class BaleUpdateDispatcher
 
             $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $senderId)->first();
             if ($user->isStaffAccount()) {
-                if ($text !== '' && $subscriber && str_starts_with((string) $subscriber->conversation_state, 'pos.')) {
+                if ($text !== '' && $subscriber && $subscriber->conversation_state === 'product.edit') {
+                    $this->products->handleEditInput($bot, $user, $chatId, $text);
+                } elseif ($text !== '' && $subscriber && str_starts_with((string) $subscriber->conversation_state, 'pos.')) {
                     $this->pos->handleInput($bot, $user, $chatId, $text);
                 } elseif ($text !== '' && $subscriber && str_starts_with((string) $subscriber->conversation_state, 'inventory.')) {
                     $this->inventory->handleInput($bot, $user, $chatId, $text);
@@ -138,6 +140,12 @@ class BaleUpdateDispatcher
                     $this->reports->today($bot, $user, $chatId);
                 } elseif ($action === 'products.search') {
                     $this->products->prompt($bot, $user, $chatId);
+                } elseif (preg_match('/^products\\.edit\\.(\\d+)$/', $action, $match)) {
+                    $this->products->startEdit($bot, $user, $chatId, (int) $match[1]);
+                } elseif (preg_match('/^products\\.field\\.(\\d+)\\.([a-z_]+)$/', $action, $match)) {
+                    $this->products->chooseField($bot, $user, $chatId, (int) $match[1], $match[2]);
+                } elseif (preg_match('/^products\\.active\\.(\\d+)$/', $action, $match)) {
+                    $this->products->toggleActive($bot, $user, $chatId, (int) $match[1]);
                 } elseif ($action === 'link.pos') {
                     $bot->sendMessage($chatId, 'ثبت فروش حضوری:', ['inline_keyboard' => [[['text' => 'ورود به صفحه ثبت فروش', 'url' => route('admin.pos', [], true)]]]]);
                 } elseif ($action === 'link.support') {
