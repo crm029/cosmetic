@@ -82,6 +82,47 @@ class BaleStaffCreationTest extends TestCase
         );
     }
 
+    public function test_unlinked_staff_receives_a_one_time_authenticated_link_without_auto_linking(): void
+    {
+        $staff = User::factory()->create([
+            'mobile' => '09123456789',
+            'is_admin' => false,
+            'is_super_admin' => false,
+        ]);
+        $staff->roles()->attach(Role::where('name', 'warehouse')->firstOrFail());
+
+        $bot = app(BaleBotService::class);
+        $dispatcher = app(BaleUpdateDispatcher::class);
+
+        $this->dispatchMessage($dispatcher, $bot, '444444', '/start', 40);
+        $dispatcher->dispatch([
+            'update_id' => 41,
+            'message' => [
+                'from' => ['id' => 444444, 'first_name' => 'کارمند'],
+                'chat' => ['id' => 444444, 'type' => 'private'],
+                'contact' => ['user_id' => 444444, 'phone_number' => '+989123456789'],
+            ],
+        ], $bot);
+
+        $this->assertNull($staff->fresh()->bale_user_id);
+        $this->assertDatabaseHas('bale_subscribers', [
+            'bale_user_id' => '444444',
+            'user_id' => null,
+            'mobile' => '09123456789',
+        ]);
+        $this->assertDatabaseHas('bale_link_tokens', [
+            'bale_user_id' => '444444',
+            'consumed_at' => null,
+        ]);
+
+        Http::assertSent(fn ($request) =>
+            str_ends_with($request->url(), '/sendMessage')
+            && (string) $request['chat_id'] === '444444'
+            && str_contains((string) $request['text'], '۱۵ دقیقه')
+            && str_contains((string) data_get($request->data(), 'reply_markup.inline_keyboard.0.0.url', ''), '/bale/connect/')
+        );
+    }
+
     public function test_existing_mobile_number_cannot_be_duplicated_as_a_new_staff_account(): void
     {
         $actor = User::factory()->create([
