@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 class CustomerAccountAndReviewTest extends TestCase {
  use RefreshDatabase;
+ protected function setUp(): void { parent::setUp(); \\Illuminate\\Support\\Carbon::setTestNow(\\Illuminate\\Support\\Carbon::parse('2026-12-11 12:00:00', 'Asia/Tehran')); }
+ protected function tearDown(): void { \\Illuminate\\Support\\Carbon::setTestNow(); parent::tearDown(); }
  private static string $otp='';
  private function customer(string $mobile='09123456781'): User {
   return User::create(['name'=>'مشتری تست','mobile'=>$mobile,'password'=>'a-secure-test-password','is_admin'=>false]);
