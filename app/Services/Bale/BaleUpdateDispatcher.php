@@ -139,6 +139,13 @@ class BaleUpdateDispatcher
                 } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'support.reply') {
                     $this->replyToTicketFromBale($bot, $user, $chatId, $text, (array) json_decode($subscriber->conversation_data ?: '{}', true));
                 } elseif ($action === 'support.open') {
+                    if ($subscriber && $subscriber->conversation_state === 'support.reply') {
+                        DB::table('bale_subscribers')->where('bale_user_id', (string) $senderId)->update([
+                            'conversation_state' => null,
+                            'conversation_data' => null,
+                            'updated_at' => now(),
+                        ]);
+                    }
                     $this->showSupportInbox($bot, $user, $chatId);
                 } elseif (preg_match('/^support.close\\.(\\d+)$/', $action, $match)) {
                     $this->closeTicketFromBale($bot, $user, $chatId, (int) $match[1]);
