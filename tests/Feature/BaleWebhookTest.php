@@ -58,7 +58,7 @@ class BaleWebhookTest extends TestCase
         ])->assertNotFound();
     }
 
-    public function test_webhook_queues_a_link_flow_for_unlinked_users(): void
+    public function test_webhook_requests_the_users_own_phone_contact_before_linking(): void
     {
         Http::fake(['https://tapi.bale.ai/*' => Http::response(['ok' => true, 'result' => []], 200)]);
         Queue::fake();
@@ -87,11 +87,63 @@ class BaleWebhookTest extends TestCase
             app(BaleBotService::class)
         );
 
-        $this->assertDatabaseHas('bale_link_tokens', ['bale_user_id' => '999']);
+        $this->assertDatabaseMissing('bale_link_tokens', ['bale_user_id' => '999']);
+        $this->assertDatabaseHas('bale_subscribers', ['bale_user_id' => '999']);
         Http::assertSent(fn ($request) =>
             str_ends_with($request->url(), '/sendMessage')
-            && $request['chat_id'] === '999'
-            && str_contains($request['text'], '/bale/connect/')
+            && (string) $request['chat_id'] === '999'
+            && data_get($request->all(), 'reply_markup.keyboard.0.0.request_contact') === true
+        );
+    }
+
+    public function test_staff_to_customer_role_change_refreshes_menu_before_old_action_runs(): void
+    {
+        Http::fake(['https://tapi.bale.ai/*' => Http::response(['ok' => true, 'result' => []], 200)]);
+
+        IntegrationSetting::current()->update([
+            'bale_bot_enabled' => true,
+            'bale_bot_token' => 'test-token',
+            'bale_webhook_secret' => str_repeat('a', 40),
+        ]);
+
+        $user = User::factory()->create(['bale_user_id' => '123456']);
+        $role = Role::where('name', 'warehouse')->firstOrFail();
+        $user->roles()->attach($role);
+
+        $bot = app(BaleBotService::class);
+        app(\\App\\Services\\Bale\\BaleMenuService::class)->send($bot, $user, '123456');
+
+        $user->roles()->detach();
+
+        $payload = [
+            'update_id' => 104,
+            'callback_query' => [
+                'id' => 'callback-104',
+                'from' => ['id' => 123456],
+                'data' => 'orders.pending',
+                'message' => [
+                    'chat' => ['id' => 123456, 'type' => 'private'],
+                ],
+            ],
+        ];
+
+        app(BaleUpdateDispatcher::class)->dispatch($payload, $bot);
+
+        $this->assertDatabaseHas('bale_subscribers', [
+            'bale_user_id' => '123456',
+            'menu_role_label' => 'مشتری',
+        ]);
+
+        Http::assertSent(fn ($request) =>
+            str_ends_with($request->url(), '/sendMessage')
+            && (string) $request['chat_id'] === '123456'
+            && str_contains($request['text'], 'نقش شما از')
+        );
+
+        Http::assertSent(fn ($request) =>
+            str_ends_with($request->url(), '/sendMessage')
+            && (string) $request['chat_id'] === '123456'
+            && data_get($request->all(), 'reply_markup.inline_keyboard.0.0.callback_data') === 'customer.products'
         );
     }
 
