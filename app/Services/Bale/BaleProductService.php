@@ -71,9 +71,6 @@ class BaleProductService
             }
 
             $row = [];
-            if ($user->hasPermission('catalog.manage')) {
-                $row[] = ['text' => 'ویرایش سریع '.$product->name, 'callback_data' => 'products.edit.'.$product->id];
-            }
             $row[] = ['text' => 'مشاهده محصول', 'url' => route('products.show', $product, true)];
             $buttons[] = $row;
         }
