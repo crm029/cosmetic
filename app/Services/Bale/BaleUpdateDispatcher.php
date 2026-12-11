@@ -396,7 +396,7 @@ class BaleUpdateDispatcher
         foreach ($customers as $customer) {
             $lines[] = '• '.$customer->name.' | '.($customer->mobile ?: 'بدون موبایل');
         }
-        $bot->sendMessage($chatId, "آخرین مشتریان ثبت‌شده:\n".implode("\n", $lines), $buttons ? ['inline_keyboard' => $buttons] : []);
+        $bot->sendMessage($chatId, "آخرین مشتریان ثبت‌شده:\n".implode("\n", $lines));
     }
 
     private function showCoupons(BaleBotService $bot, User $user, string|int $chatId): void
@@ -485,7 +485,7 @@ class BaleUpdateDispatcher
                 $buttons[] = [['text' => '✅ علامت‌گذاری خوانده‌شده #'.$message->id, 'callback_data' => 'message.read.'.$message->id]];
             }
         }
-        $bot->sendMessage($chatId, implode("\n\n—\n\n", $lines), $buttons ? ['inline_keyboard' => $buttons] : []);
+        $bot->sendMessage($chatId, implode("\n\n—\n\n", $lines), $buttons ? ['inline_keyboard' => $buttons] : null);
     }
 
     private function markContactMessageRead(BaleBotService $bot, User $user, string|int $chatId, int $messageId): void
@@ -505,8 +505,7 @@ class BaleUpdateDispatcher
             "⚙️ خلاصه تنظیمات فروشگاه\nنام فروشگاه: {$settings->store_name}\nموبایل پشتیبانی: ".($settings->support_mobile ?: 'ثبت نشده')
             ."\nایمیل پشتیبانی: ".($settings->support_email ?: 'ثبت نشده')
             ."\nهزینه ارسال: ".number_format((int) $settings->shipping_fee_toman)." تومان"
-            ."\nارسال رایگان از: ".number_format((int) $settings->free_shipping_threshold_toman)." تومان",
-            []
+            ."\nارسال رایگان از: ".number_format((int) $settings->free_shipping_threshold_toman)." تومان"
         );
     }
 
