@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Models\Permission;
 use App\Models\Product;
 use App\Models\ProductReview;
+use App\Models\Role;
 use App\Models\StoreSetting;
 use App\Models\SupportTicket;
 use App\Models\User;
@@ -87,6 +88,7 @@ class BaleUpdateDispatcher
             '🎁 وضعیت برنامه وفاداری' => 'loyalty.summary',
             '🛒 ثبت فروش جدید' => 'pos.start',
             '👤 انتخاب کارمند برای مدیریت' => 'staff.open',
+            '➕ ایجاد کارمند' => 'staff.create',
             '↩️ بازگشت به منوی اصلی' => 'menu.back',
             '❌ لغو عملیات' => 'menu.cancel',
             '🛍 محصولات فروشگاه' => 'customer.products',
@@ -280,6 +282,12 @@ class BaleUpdateDispatcher
             } elseif ($action === 'staff.open') {
                 $handledBeforeStaffDispatch = true;
                 $this->showStaffList($bot, $user, $chatId);
+            } elseif ($action === 'staff.create') {
+                $handledBeforeStaffDispatch = true;
+                $this->promptStaffCreate($bot, $user, $chatId);
+            } elseif (preg_match('/^staff\\.create\\.role\\.(admin|warehouse|seller)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
+                $this->startStaffCreate($bot, $user, $chatId, $match[1], (string) $senderId);
             } elseif (preg_match('/^staff\\.permissions\\.(\\d+)$/', $action, $match)) {
                 $handledBeforeStaffDispatch = true;
                 $this->showStaffPermissions($bot, $user, $chatId, (int) $match[1]);
@@ -315,7 +323,9 @@ class BaleUpdateDispatcher
 
             if ($user->isStaffAccount()) {
                 if (!$handledBeforeStaffDispatch) {
-                if ($text !== '' && $subscriber && in_array($subscriber->conversation_state, ['category.create', 'category.rename'], true)) {
+                if ($text !== '' && $subscriber && $subscriber->conversation_state === 'staff.create.input') {
+                    $this->handleStaffCreateInput($bot, $user, $chatId, $text, $subscriber);
+                } elseif ($text !== '' && $subscriber && in_array($subscriber->conversation_state, ['category.create', 'category.rename'], true)) {
                     $this->handleCategoryInput($bot, $user, $chatId, $text, $subscriber);
                 } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'reports.range') {
                     $this->handleSalesReportRange($bot, $user, $chatId, $text, $subscriber);
@@ -1117,6 +1127,139 @@ class BaleUpdateDispatcher
         return $query->orderBy('name')->limit(15)->get();
     }
 
+    private function promptStaffCreate(BaleBotService $bot, User $actor, string|int $chatId): void
+    {
+        abort_unless($actor->is_active && $actor->hasPermission('users.manage'), 403);
+        $roles = $actor->is_super_admin
+            ? ['admin' => 'مدیر فروشگاه', 'warehouse' => 'انباردار', 'seller' => 'فروشنده']
+            : ['warehouse' => 'انباردار', 'seller' => 'فروشنده'];
+
+        $buttons = [];
+        foreach ($roles as $name => $label) {
+            $buttons[] = [['text' => $label, 'callback_data' => 'staff.create.role.'.$name]];
+        }
+        $buttons[] = [['text' => '❌ لغو عملیات', 'callback_data' => 'conversation.cancel']];
+        $bot->sendMessage($chatId, 'سمت کارمند جدید را انتخاب کن:', ['inline_keyboard' => $buttons]);
+    }
+
+    private function startStaffCreate(BaleBotService $bot, User $actor, string|int $chatId, string $role, string $senderId): void
+    {
+        abort_unless($actor->is_active && $actor->hasPermission('users.manage'), 403);
+        $allowedRoles = $actor->is_super_admin ? ['admin', 'warehouse', 'seller'] : ['warehouse', 'seller'];
+        abort_unless(in_array($role, $allowedRoles, true), 403);
+        $roleModel = Role::where('name', $role)->firstOrFail();
+
+        DB::table('bale_subscribers')->where('bale_user_id', $senderId)->update([
+            'conversation_state' => 'staff.create.input',
+            'conversation_data' => json_encode(['step' => 'name', 'role_id' => $roleModel->id], JSON_UNESCAPED_UNICODE),
+            'updated_at' => now(),
+        ]);
+        $bot->sendMessage($chatId, 'نام و نام خانوادگی کارمند را ارسال کن:', [
+            'inline_keyboard' => [[['text' => '❌ لغو عملیات', 'callback_data' => 'conversation.cancel']]],
+        ]);
+    }
+
+    private function handleStaffCreateInput(BaleBotService $bot, User $actor, string|int $chatId, string $value, object $subscriber): void
+    {
+        abort_unless($actor->is_active && $actor->hasPermission('users.manage'), 403);
+        $data = (array) json_decode($subscriber->conversation_data ?: '{}', true);
+        $role = Role::findOrFail((int) ($data['role_id'] ?? 0));
+        $allowedRoles = $actor->is_super_admin ? ['admin', 'warehouse', 'seller'] : ['warehouse', 'seller'];
+        abort_unless(in_array($role->name, $allowedRoles, true), 403);
+
+        if (($data['step'] ?? null) === 'name') {
+            $name = trim($value);
+            if (mb_strlen($name) < 2 || mb_strlen($name) > 120) {
+                $bot->sendMessage($chatId, 'نام باید بین ۲ تا ۱۲۰ نویسه باشد. دوباره ارسال کن:');
+                return;
+            }
+            $data['name'] = $name;
+            $data['step'] = 'mobile';
+            DB::table('bale_subscribers')->where('id', $subscriber->id)->update([
+                'conversation_data' => json_encode($data, JSON_UNESCAPED_UNICODE),
+                'updated_at' => now(),
+            ]);
+            $bot->sendMessage($chatId, 'شماره موبایل کارمند را وارد کن (مثال: 09123456789):');
+            return;
+        }
+
+        if (($data['step'] ?? null) !== 'mobile') {
+            DB::table('bale_subscribers')->where('id', $subscriber->id)->update([
+                'conversation_state' => null, 'conversation_data' => null, 'updated_at' => now(),
+            ]);
+            $bot->sendMessage($chatId, 'فرایند ایجاد کارمند نامعتبر بود؛ دوباره از منوی کارکنان شروع کن.');
+            return;
+        }
+
+        $mobile = preg_replace('/[\s\-()]+/u', '', trim($value));
+        $mobile = strtr($mobile, [
+            '۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9',
+            '٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9',
+        ]);
+        if (!preg_match('/^09[0-9]{9}$/', $mobile)) {
+            $bot->sendMessage($chatId, 'شماره موبایل معتبر نیست. شماره را با ۰۹ و ۱۱ رقم وارد کن:');
+            return;
+        }
+
+        if (User::where('mobile', $mobile)->exists()) {
+            $bot->sendMessage($chatId, 'این شماره قبلاً در سایت حساب کاربری دارد. برای جلوگیری از ساخت حساب تکراری، نقش همان حساب را از پنل کارکنان سایت تغییر بده یا شماره دیگری وارد کن.');
+            return;
+        }
+
+        $rolePermissionIds = DB::table('permission_role')
+            ->where('role_id', $role->id)
+            ->pluck('permission_id');
+
+        if (!$actor->is_super_admin) {
+            $allowedIds = $actor->permissions()->pluck('permissions.id');
+            $rolePermissionIds = $rolePermissionIds->intersect($allowedIds)->values();
+            $forbiddenIds = Permission::whereIn('name', ['users.manage', 'security.manage'])->pluck('id');
+            $rolePermissionIds = $rolePermissionIds->diff($forbiddenIds)->values();
+        }
+
+        $temporaryPassword = \Illuminate\Support\Str::random(24);
+        $newStaff = DB::transaction(function () use ($actor, $data, $mobile, $role, $rolePermissionIds, $temporaryPassword) {
+            $staff = User::create([
+                'name' => $data['name'],
+                'mobile' => $mobile,
+                'password' => $temporaryPassword,
+                'is_admin' => false,
+                'is_super_admin' => false,
+                'is_active' => true,
+            ]);
+            $staff->roles()->sync([$role->id]);
+            $staff->permissions()->sync($rolePermissionIds->all());
+
+            AdminAuditLog::create([
+                'user_id' => $actor->id,
+                'source' => 'bale',
+                'action' => 'staff.created',
+                'subject_type' => User::class,
+                'subject_id' => $staff->id,
+                'metadata' => [
+                    'role' => $role->name,
+                    'mobile' => $mobile,
+                    'permission_ids' => $rolePermissionIds->all(),
+                ],
+            ]);
+
+            return $staff;
+        });
+
+        DB::table('bale_subscribers')->where('id', $subscriber->id)->update([
+            'conversation_state' => null, 'conversation_data' => null, 'updated_at' => now(),
+        ]);
+
+        $bot->sendMessage($chatId,
+            "✅ حساب کارمند ساخته شد.\n\nنام: {$newStaff->name}\nسمت: ".($role->label ?: $role->name)."\nموبایل: {$mobile}\n\nرمز عبور موقت (فقط همین بار نمایش داده می‌شود):\n{$temporaryPassword}\n\nاین رمز را فقط از راه امن به خود کارمند تحویل بده. کارمند با موبایل و رمز وارد سایت شود و در اولین ورود، تأیید دومرحله‌ای را فعال کند.",
+            ['inline_keyboard' => [
+                [['text' => '👤 مدیریت همین کارمند', 'callback_data' => 'staff.permissions.'.$newStaff->id]],
+                [['text' => '↩️ فهرست کارکنان', 'callback_data' => 'staff.open']],
+            ]]
+        );
+        $this->showStaffList($bot, $actor, $chatId);
+    }
+
     private function assertCanManageStaffMember(User $actor, User $target): void
     {
         abort_unless($actor->is_active && $actor->hasPermission('users.manage'), 403);
@@ -1135,14 +1278,15 @@ class BaleUpdateDispatcher
         abort_unless($actor->hasPermission('users.manage'), 403);
         $staff = $this->manageableStaff($actor);
 
+        $buttons = [[['text' => '➕ ایجاد کارمند جدید', 'callback_data' => 'staff.create']]];
         if ($staff->isEmpty()) {
-            $bot->sendMessage($chatId, 'کارمند یا ادمینی برای مدیریت پیدا نشد.', [
-                'inline_keyboard' => [[['text' => '↩️ منوی اصلی', 'callback_data' => 'menu']]],
+            $bot->sendMessage($chatId, 'هنوز کارمند یا ادمینی برای مدیریت ثبت نشده است.', [
+                'inline_keyboard' => array_merge($buttons, [[['text' => '↩️ منوی اصلی', 'callback_data' => 'menu']]]),
             ]);
             return;
         }
 
-        $buttons = [];
+
         $lines = [];
         foreach ($staff as $member) {
             $role = $member->is_admin || $member->hasRole('admin')
