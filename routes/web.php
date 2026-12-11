@@ -22,6 +22,7 @@ use App\Http\Controllers\PosController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\LoyaltyProgramController;
+use App\Http\Controllers\CustomerAccountController;
 use App\Models\StoreSetting;
 use Illuminate\Support\Facades\Route;
 Route::get('/',[HomeController::class,'index'])->name('home');
