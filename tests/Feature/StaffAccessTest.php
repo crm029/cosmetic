@@ -187,4 +187,64 @@ class StaffAccessTest extends TestCase
         $this->assertStringContainsString('مریم احمدی', $mobileResponse->json('html'));
         $this->assertStringNotContainsString('علی رضایی', $mobileResponse->json('html'));
     }
+
+    public function test_seller_is_redirected_to_the_first_page_allowed_by_its_role(): void
+    {
+        $seller = User::factory()->create([
+            'is_admin' => false,
+            'is_super_admin' => false,
+            'is_active' => true,
+            'totp_enabled_at' => now(),
+        ]);
+        $seller->roles()->attach(Role::where('name', 'seller')->firstOrFail());
+
+        $this->actingAs($seller)->withSession(['admin_mfa_verified' => true])
+            ->get('/admin')
+            ->assertRedirect(route('admin.pos'));
+    }
+
+    public function test_warehouse_is_redirected_to_orders_instead_of_forbidden_sales_dashboard(): void
+    {
+        $warehouse = User::factory()->create([
+            'is_admin' => false,
+            'is_super_admin' => false,
+            'is_active' => true,
+            'totp_enabled_at' => now(),
+        ]);
+        $warehouse->roles()->attach(Role::where('name', 'warehouse')->firstOrFail());
+
+        $this->actingAs($warehouse)->withSession(['admin_mfa_verified' => true])
+            ->get('/admin')
+            ->assertRedirect(route('admin.orders'));
+    }
+
+    public function test_admin_role_is_redirected_to_the_reporting_overview(): void
+    {
+        $admin = User::factory()->create([
+            'is_admin' => false,
+            'is_super_admin' => false,
+            'is_active' => true,
+            'totp_enabled_at' => now(),
+        ]);
+        $admin->roles()->attach(Role::where('name', 'admin')->firstOrFail());
+
+        $this->actingAs($admin)->withSession(['admin_mfa_verified' => true])
+            ->get('/admin')
+            ->assertRedirect(route('admin.overview'));
+    }
+
+    public function test_superadmin_capability_alone_is_sufficient_for_superadmin_routes(): void
+    {
+        $superadmin = User::factory()->create([
+            'is_admin' => false,
+            'is_super_admin' => true,
+            'is_active' => true,
+            'totp_enabled_at' => now(),
+        ]);
+
+        $this->actingAs($superadmin)->withSession(['admin_mfa_verified' => true])
+            ->get(route('admin.staff'))
+            ->assertOk();
+    }
+
 }
