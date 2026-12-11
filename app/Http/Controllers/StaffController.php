@@ -28,7 +28,7 @@ class StaffController extends Controller
     private function usersQuery(Request $request)
     {
         $actor = $request->user();
-        $query = User::with('roles')->orderBy('name');
+        $query = User::with('roles')->where('id', '!=', $actor->id)->orderBy('name');
 
         if (!$actor->is_super_admin) {
             $query->where('is_super_admin', false)
