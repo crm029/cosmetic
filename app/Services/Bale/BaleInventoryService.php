@@ -127,15 +127,30 @@ class BaleInventoryService
                 return true;
             }
 
-            $products = Product::where('is_active', true)
-                ->where(function ($query) use ($term) {
-                    $query->where('name', 'like', '%'.$term.'%')
-                        ->orWhere('sku', 'like', '%'.$term.'%')
-                        ->orWhereHas('variants', fn ($variant) => $variant->where('is_active', true)
-                            ->where(fn ($search) => $search->where('name', 'like', '%'.$term.'%')->orWhere('sku', 'like', '%'.$term.'%')));
-                })
-                ->with(['variants' => fn ($query) => $query->where('is_active', true)])
-                ->orderBy('name')->limit(8)->get();
+            $exactVariant = ProductVariant::query()
+                ->where('sku', $term)
+                ->where('is_active', true)
+                ->whereHas('product', fn ($query) => $query->where('is_active', true))
+                ->first();
+
+            if ($exactVariant) {
+                $products = Product::whereKey($exactVariant->product_id)
+                    ->with(['variants' => fn ($query) => $query->whereKey($exactVariant->id)->where('is_active', true)])
+                    ->get();
+            } else {
+                $exactProduct = Product::where('is_active', true)
+                    ->where('sku', $term)
+                    ->with(['variants' => fn ($query) => $query->where('is_active', true)])
+                    ->first();
+
+                $products = $exactProduct
+                    ? collect([$exactProduct])
+                    : Product::where('is_active', true)
+                        ->where(fn ($query) => $query->where('name', 'like', '%'.$term.'%')
+                            ->orWhereHas('variants', fn ($variant) => $variant->where('is_active', true)->where('name', 'like', '%'.$term.'%')))
+                        ->with(['variants' => fn ($query) => $query->where('is_active', true)])
+                        ->orderBy('name')->limit(8)->get();
+            }
 
             if ($products->isEmpty()) {
                 $bot->sendMessage($chatId, 'محصولی پیدا نشد. نام یا SKU دیگری ارسال کن:', [
