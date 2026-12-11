@@ -21,6 +21,7 @@ class BaleUpdateDispatcher
         private readonly BaleReportService $reports,
         private readonly BaleProductService $products,
         private readonly BaleNotificationService $notifications,
+        private readonly BalePosService $pos,
     ) {
     }
 
@@ -90,7 +91,9 @@ class BaleUpdateDispatcher
 
             $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $senderId)->first();
             if ($user->isStaffAccount()) {
-                if ($text !== '' && $subscriber && str_starts_with((string) $subscriber->conversation_state, 'inventory.')) {
+                if ($text !== '' && $subscriber && str_starts_with((string) $subscriber->conversation_state, 'pos.')) {
+                    $this->pos->handleInput($bot, $user, $chatId, $text);
+                } elseif ($text !== '' && $subscriber && str_starts_with((string) $subscriber->conversation_state, 'inventory.')) {
                     $this->inventory->handleInput($bot, $user, $chatId, $text);
                 } elseif (preg_match('/^inventory\\.adjust\\.(\\d+)\\.(\\d+)$/', $action, $match)) {
                     $this->inventory->startAdjustment($bot, $user, $chatId, (int) $match[1], (int) $match[2]);
@@ -111,6 +114,14 @@ class BaleUpdateDispatcher
                     $bot->sendMessage($chatId, 'پاسخ تیکت #'.$ticket->id.' را ارسال کن:');
                 } elseif ($text === '/start' || $action === 'menu') {
                     $this->menu->send($bot, $user, $chatId);
+                } elseif ($action === 'pos.start') {
+                    $this->pos->start($bot, $user, $chatId);
+                } elseif (preg_match('/^pos\\.select\\.(\\d+)\\.(\\d+)$/', $action, $match)) {
+                    $this->pos->selectProduct($bot, $user, $chatId, (int) $match[1], (int) $match[2]);
+                } elseif ($action === 'pos.price.website' || $action === 'pos.price.custom') {
+                    $this->pos->choosePrice($bot, $user, $chatId, str_ends_with($action, '.website') ? 'website' : 'custom');
+                } elseif ($action === 'pos.payment.cash' || $action === 'pos.payment.card') {
+                    $this->pos->choosePayment($bot, $user, $chatId, str_ends_with($action, '.cash') ? 'cash' : 'card');
                 } elseif ($action === 'orders.pending') {
                     $this->orders->pending($bot, $user, $chatId);
                 } elseif ($action === 'receipts.pending') {
