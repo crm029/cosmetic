@@ -51,6 +51,7 @@ class PosOrderSyncService
             'payment_method' => $sale->payment_method,
             'payment_channel' => 'in_person',
             'paid_at' => $sale->created_at ?: now(),
+            'delivered_at' => $sale->created_at ?: now(),
             'stock_deducted_at' => now(),
             'notes' => $note,
         ]);
