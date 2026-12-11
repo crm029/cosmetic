@@ -90,9 +90,6 @@ class SendBaleCampaign implements ShouldQueue
 
                 $user = $recipient->user_id ? User::find($recipient->user_id) : null;
                 $campaignMessage = trim($campaign->message.$details);
-                if ($campaign->image_url) {
-                    $campaignMessage .= "\n\nمشاهده تصویر: ".$campaign->image_url;
-                }
 
                 $delivery = $notifications->dispatch(
                     $user,
@@ -102,7 +99,8 @@ class SendBaleCampaign implements ShouldQueue
                     true,
                     'bale',
                     $recipient->mobile,
-                    $recipient->bale_user_id
+                    $recipient->bale_user_id,
+                    $campaign->image_url
                 );
 
                 if (!$delivery['sent']) {
@@ -155,7 +153,7 @@ class SendBaleCampaign implements ShouldQueue
                 $user,
                 $user->mobile,
                 $userEventKey,
-                trim($campaign->message.$details.($campaign->image_url ? "\n\nمشاهده تصویر: ".$campaign->image_url : '')),
+                trim($campaign->message.$details),
                 true,
                 'sms'
             );
