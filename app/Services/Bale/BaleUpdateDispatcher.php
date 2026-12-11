@@ -488,7 +488,7 @@ class BaleUpdateDispatcher
         if ($subscriber->conversation_state === 'category.create') {
             $category = Category::create([
                 'name' => $name,
-                'slug' => 'category-'.\\Illuminate\\Support\\Str::lower(\\Illuminate\\Support\\Str::random(10)),
+                'slug' => 'category-'.\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(10)),
                 'is_active' => true,
                 'sort_order' => ((int) Category::max('sort_order')) + 1,
             ]);
