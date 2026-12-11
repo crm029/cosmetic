@@ -190,6 +190,7 @@ class BaleMenuService
 
             case 'reports':
                 $add('📊 گزارش فروش امروز', 'reports.view');
+                $add('📅 گزارش بازه دلخواه', 'reports.view');
                 break;
 
             case 'inventory':
