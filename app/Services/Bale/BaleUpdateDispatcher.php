@@ -77,6 +77,7 @@ class BaleUpdateDispatcher
             '📊 گزارش فروش امروز' => 'reports.today',
             '📉 گزارش موجودی' => 'inventory.low',
             '🏷 فهرست کدهای تخفیف' => 'discounts.list',
+            '➕ ساخت کد تخفیف' => 'discounts.create',
             '⭐ نظرات در انتظار بررسی' => 'reviews.list',
             '💬 مشاهده صندوق تیکت‌ها' => 'support.open',
             '✉️ پیام‌های فرم تماس' => 'messages.list',
@@ -220,6 +221,15 @@ class BaleUpdateDispatcher
             } elseif ($action === 'discounts.list') {
                 $handledBeforeStaffDispatch = true;
                 $this->showCoupons($bot, $user, $chatId);
+            } elseif ($action === 'discounts.create') {
+                $handledBeforeStaffDispatch = true;
+                $this->promptCouponInput($bot, $user, $chatId, 'create');
+            } elseif (preg_match('/^coupon.edit.(\\d+)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
+                $this->promptCouponInput($bot, $user, $chatId, 'edit', (int) $match[1]);
+            } elseif (preg_match('/^coupon.delete.(\\d+)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
+                $this->deleteCoupon($bot, $user, $chatId, (int) $match[1]);
             } elseif (preg_match('/^coupon\\.toggle\\.(\\d+)$/', $action, $match)) {
                 $handledBeforeStaffDispatch = true;
                 $this->toggleCoupon($bot, $user, $chatId, (int) $match[1]);
@@ -296,6 +306,8 @@ class BaleUpdateDispatcher
                 if (!$handledBeforeStaffDispatch) {
                 if ($text !== '' && $subscriber && in_array($subscriber->conversation_state, ['category.create', 'category.rename'], true)) {
                     $this->handleCategoryInput($bot, $user, $chatId, $text, $subscriber);
+                } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'coupon.edit') {
+                    $this->handleCouponInput($bot, $user, $chatId, $text, $subscriber);
                 } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'customer.search') {
                     $this->showCustomers($bot, $user, $chatId, $text);
                 } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'contact.reply') {
@@ -573,12 +585,102 @@ class BaleUpdateDispatcher
         foreach ($coupons as $coupon) {
             $value = $coupon->type === 'percent' ? $coupon->value.'٪' : number_format($coupon->value).' تومان';
             $lines[] = '• '.$coupon->code.' | '.$value.' | استفاده: '.$coupon->used_count.' | '.($coupon->is_active ? 'فعال' : 'غیرفعال');
-            $buttons[] = [[
-                'text' => ($coupon->is_active ? '⏸ غیرفعال‌کردن ' : '▶️ فعال‌کردن ').$coupon->code,
-                'callback_data' => 'coupon.toggle.'.$coupon->id,
-            ]];
+            $buttons[] = [
+                ['text' => ($coupon->is_active ? '⏸ ' : '▶️ ').$coupon->code, 'callback_data' => 'coupon.toggle.'.$coupon->id],
+                ['text' => '✏️ ویرایش', 'callback_data' => 'coupon.edit.'.$coupon->id],
+                ['text' => '🗑 حذف', 'callback_data' => 'coupon.delete.'.$coupon->id],
+            ];
         }
         $bot->sendMessage($chatId, "کدهای تخفیف:\n".implode("\n", $lines), ['inline_keyboard' => $buttons]);
+    }
+
+    private function promptCouponInput(BaleBotService $bot, User $user, string|int $chatId, string $mode, ?int $couponId = null): void
+    {
+        abort_unless($user->hasPermission('settings.manage'), 403);
+        abort_unless(in_array($mode, ['create', 'edit'], true), 422);
+        if ($mode === 'edit') Coupon::findOrFail((int) $couponId);
+        DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
+            'conversation_state' => 'coupon.edit',
+            'conversation_data' => json_encode(['mode' => $mode, 'coupon_id' => $couponId], JSON_UNESCAPED_UNICODE),
+            'updated_at' => now(),
+        ]);
+        $bot->sendMessage($chatId,
+            ($mode === 'create' ? 'ساخت کد تخفیف جدید' : 'ویرایش کد تخفیف')."\n".
+            "اطلاعات را در یک خط و با | جدا کن:\n".
+            "کد|نوع(percent یا fixed)|مقدار|حداقل خرید تومان|سقف تعداد استفاده\n".
+            "مثال: YALDA20|percent|20|500000|100\n".
+            "برای حداقل خرید یا سقف استفاده اختیاری، عدد ۰ بگذار."
+        );
+    }
+
+    private function handleCouponInput(BaleBotService $bot, User $user, string|int $chatId, string $value, object $subscriber): void
+    {
+        abort_unless($user->hasPermission('settings.manage'), 403);
+        $data = (array) json_decode($subscriber->conversation_data ?: '{}', true);
+        $parts = array_map('trim', explode('|', $value));
+        if (count($parts) !== 5) {
+            $bot->sendMessage($chatId, 'فرمت صحیح نیست. پنج مقدار را با | جدا کن: کد|نوع|مقدار|حداقل خرید|سقف استفاده');
+            return;
+        }
+        [$code, $type, $rawValue, $rawMinimum, $rawLimit] = $parts;
+        $code = mb_strtoupper($code);
+        $normalized = strtr($rawValue.'|'.$rawMinimum.'|'.$rawLimit, ['۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']);
+        [$rawValue, $rawMinimum, $rawLimit] = explode('|', $normalized);
+        $amount = filter_var($rawValue, FILTER_VALIDATE_INT);
+        $minimum = filter_var($rawMinimum, FILTER_VALIDATE_INT);
+        $limit = filter_var($rawLimit, FILTER_VALIDATE_INT);
+        if (!preg_match('/^[A-Z0-9_-]{3,40}$/', $code) || !in_array($type, ['percent', 'fixed'], true)
+            || $amount === false || $amount < 1 || ($type === 'percent' && $amount > 100)
+            || $minimum === false || $minimum < 0 || $minimum > 1000000000
+            || $limit === false || $limit < 0 || $limit > 1000000) {
+            $bot->sendMessage($chatId, 'اطلاعات واردشده معتبر نیست. نوع باید percent یا fixed باشد و مقادیر عددی صحیح باشند.');
+            return;
+        }
+
+        $mode = $data['mode'] ?? 'create';
+        $couponId = (int) ($data['coupon_id'] ?? 0);
+        $coupon = $mode === 'edit' ? Coupon::findOrFail($couponId) : new Coupon();
+        $duplicate = Coupon::where('code', $code)->when($coupon->exists, fn ($q) => $q->whereKeyNot($coupon->id))->exists();
+        if ($duplicate) {
+            $bot->sendMessage($chatId, 'این کد تخفیف قبلاً ثبت شده است. کد دیگری انتخاب کن.');
+            return;
+        }
+        $coupon->fill([
+            'code' => $code, 'type' => $type, 'value' => $amount,
+            'minimum_order_toman' => $minimum,
+            'usage_limit' => $limit > 0 ? $limit : null,
+        ]);
+        if (!$coupon->exists) $coupon->used_count = 0;
+        $coupon->save();
+
+        AdminAuditLog::create([
+            'user_id' => $user->id, 'source' => 'bale',
+            'action' => $mode === 'edit' ? 'coupon.updated' : 'coupon.created',
+            'subject_type' => Coupon::class, 'subject_id' => $coupon->id,
+            'metadata' => ['code' => $code, 'type' => $type, 'value' => $amount],
+        ]);
+        DB::table('bale_subscribers')->where('id', $subscriber->id)->update([
+            'conversation_state' => null, 'conversation_data' => null, 'updated_at' => now(),
+        ]);
+        $bot->sendMessage($chatId, 'کد تخفیف ذخیره شد. ✅');
+        $this->showCoupons($bot, $user, $chatId);
+    }
+
+    private function deleteCoupon(BaleBotService $bot, User $user, string|int $chatId, int $couponId): void
+    {
+        abort_unless($user->hasPermission('settings.manage'), 403);
+        $coupon = Coupon::findOrFail($couponId);
+        abort_unless((int) $coupon->used_count === 0 && !$coupon->orders()->exists(), 409, 'کدی که استفاده شده یا به سفارش متصل است قابل حذف نیست؛ آن را غیرفعال کن.');
+        $code = $coupon->code;
+        $id = $coupon->id;
+        $coupon->delete();
+        AdminAuditLog::create([
+            'user_id' => $user->id, 'source' => 'bale', 'action' => 'coupon.deleted',
+            'subject_type' => Coupon::class, 'subject_id' => $id,
+            'metadata' => ['code' => $code],
+        ]);
+        $bot->sendMessage($chatId, 'کد تخفیف '.$code.' حذف شد. ✅');
+        $this->showCoupons($bot, $user, $chatId);
     }
 
     private function toggleCoupon(BaleBotService $bot, User $user, string|int $chatId, int $couponId): void
