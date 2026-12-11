@@ -267,7 +267,12 @@ class StaffAccessTest extends TestCase
 
     public function test_superadmin_can_grant_individual_permissions_to_a_staff_member(): void
     {
-        $superadmin = User::factory()->create(['is_admin' => true, 'is_super_admin' => true, 'totp_enabled_at' => now()]);
+        $superadmin = User::factory()->create([
+            'is_admin' => true,
+            'is_super_admin' => true,
+            'totp_secret' => app(\App\Services\TotpService::class)->generateSecret(),
+            'totp_enabled_at' => now(),
+        ]);
         $staff = User::factory()->create(['is_admin' => false, 'is_super_admin' => false]);
         $staff->roles()->attach(Role::where('name', 'seller')->firstOrFail());
 
