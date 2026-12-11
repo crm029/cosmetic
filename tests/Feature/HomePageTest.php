@@ -344,11 +344,11 @@ class HomePageTest extends TestCase
             'message' => 'لطفاً درباره روش استفاده از این محصول راهنمایی کنید.',
         ])->assertRedirect('/contact');
 
-        $this->assertDatabaseHas('contact_messages', [
-            'name' => 'مشتری تست',
+        $this->assertDatabaseHas('support_tickets', [
+            'customer_name' => 'مشتری تست',
             'mobile' => '09123456789',
             'subject' => 'پرسش درباره محصول',
-            'is_read' => false,
+            'status' => 'open',
         ]);
     }
 
