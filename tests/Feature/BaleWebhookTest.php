@@ -94,7 +94,7 @@ class BaleWebhookTest extends TestCase
         Http::assertSent(fn ($request) =>
             str_ends_with($request->url(), '/sendMessage')
             && (string) $request['chat_id'] === '999'
-            && data_get($request->all(), 'reply_markup.keyboard.0.0.request_contact') === true
+            && data_get($request->data(), 'reply_markup.keyboard.0.0.request_contact') === true
         );
     }
 
@@ -145,7 +145,7 @@ class BaleWebhookTest extends TestCase
         Http::assertSent(fn ($request) =>
             str_ends_with($request->url(), '/sendMessage')
             && (string) $request['chat_id'] === '123456'
-            && data_get($request->all(), 'reply_markup.inline_keyboard.0.0.callback_data') === 'customer.products'
+            && data_get($request->data(), 'reply_markup.inline_keyboard.0.0.callback_data') === 'customer.products'
         );
     }
 
@@ -316,10 +316,10 @@ class BaleWebhookTest extends TestCase
         Http::assertSent(fn ($request) =>
             str_ends_with($request->url(), '/sendMessage')
             && (string) $request['chat_id'] === '777777'
-            && str_contains(json_encode($request->all()), 'orders.pending')
-            && str_contains(json_encode($request->all()), 'receipts.pending')
-            && str_contains(json_encode($request->all()), 'support.open')
-            && str_contains(json_encode($request->all()), 'inventory.search')
+            && str_contains(json_encode($request->data()), 'orders.pending')
+            && str_contains(json_encode($request->data()), 'receipts.pending')
+            && str_contains(json_encode($request->data()), 'support.open')
+            && str_contains(json_encode($request->data()), 'inventory.search')
         );
     }
 
@@ -362,8 +362,8 @@ class BaleWebhookTest extends TestCase
             str_ends_with($request->url(), '/sendMessage')
             && (string) $request['chat_id'] === '888888'
             && str_contains((string) $request['text'], 'متن پیام آزمایشی برای بررسی صندوق پشتیبانی')
-            && str_contains(json_encode($request->all()), 'support.reply.'.$ticket->id)
-            && str_contains(json_encode($request->all()), 'support.close.'.$ticket->id)
+            && str_contains(json_encode($request->data()), 'support.reply.'.$ticket->id)
+            && str_contains(json_encode($request->data()), 'support.close.'.$ticket->id)
         );
     }
 
