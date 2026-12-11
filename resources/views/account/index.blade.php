@@ -76,13 +76,13 @@
         <div class="customer-sidebar-brand"><b>TAHA COSMETIC</b><small>MY ACCOUNT</small></div>
         <div class="customer-sidebar-label">حساب کاربری من</div>
         <nav>
-            <a class="customer-side-link active" href="#overview"><span>⌂</span>داشبورد</a>
-            <a class="customer-side-link" href="#profile"><span>♙</span>پروفایل من</a>
-            <a class="customer-side-link" href="#addresses"><span>⌖</span>آدرس‌ها</a>
-            <a class="customer-side-link" href="#orders"><span>▤</span>سفارش‌های من</a>
-            <a class="customer-side-link" href="#referral"><span>♧</span>کد معرف</a>
+            <a class="customer-side-link {{ $section === 'overview' ? 'active' : '' }}" href="{{ route('account.index') }}"><span>⌂</span>داشبورد</a>
+            <a class="customer-side-link {{ $section === 'profile' ? 'active' : '' }}" href="{{ route('account.profile') }}"><span>♙</span>پروفایل من</a>
+            <a class="customer-side-link {{ $section === 'addresses' ? 'active' : '' }}" href="{{ route('account.addresses') }}"><span>⌖</span>آدرس‌ها</a>
+            <a class="customer-side-link {{ $section === 'orders' ? 'active' : '' }}" href="{{ route('account.orders') }}"><span>▤</span>سفارش‌های من</a>
+            <a class="customer-side-link {{ $section === 'referral' ? 'active' : '' }}" href="{{ route('account.referral') }}"><span>♧</span>کد معرف</a>
             @if($user->loyalty_points > 0 || $transactions->isNotEmpty())
-                <a class="customer-side-link" href="#loyalty"><span>✦</span>امتیازهای من</a>
+                <a class="customer-side-link {{ $section === 'loyalty' ? 'active' : '' }}" href="{{ route('account.loyalty') }}"><span>✦</span>امتیازهای من</a>
             @endif
         </nav>
         <div class="customer-sidebar-bottom">
@@ -92,6 +92,7 @@
     </aside>
 
     <div class="customer-main">
+        @if($section === 'overview')
         <section class="customer-welcome" id="overview">
             <span class="customer-kicker">TAHA COSMETIC · CUSTOMER SPACE</span>
             <h1>سلام {{ $user->name }} عزیز 🌷</h1>
@@ -107,6 +108,8 @@
             @endif
         </div>
 
+        @endif
+        @if($section === 'profile')
         <section class="customer-panel" id="profile">
             <div class="customer-panel-head"><div><h2>پروفایل من</h2><p>مشخصات ثبت‌شده در حساب کاربری</p></div></div>
             <form method="POST" action="{{ route('account.profile.update') }}" class="customer-profile-grid">
@@ -119,6 +122,8 @@
             </form>
         </section>
 
+        @endif
+        @if($section === 'addresses')
         <section class="customer-panel" id="addresses">
             <div class="customer-panel-head"><div><h2>آدرس‌های من</h2><p>آدرس‌های ارسال سفارش را ذخیره و مدیریت کن.</p></div></div>
             @if($addresses->isNotEmpty())
@@ -170,6 +175,8 @@
             </details>
         </section>
 
+        @endif
+        @if($section === 'orders')
         <section class="customer-panel" id="orders">
             <div class="customer-panel-head"><div><h2>سفارش‌های من</h2><p>آخرین خریدها و وضعیت سفارش‌ها</p></div><a class="customer-secondary-button" href="{{ route('orders.track') }}">پیگیری سفارش</a></div>
             @forelse($orders as $order)
@@ -185,6 +192,8 @@
             <div class="pagination-wrap">{{ $orders->links() }}</div>
         </section>
 
+        @endif
+        @if($section === 'referral')
         <section class="customer-panel" id="referral">
             <div class="customer-panel-head"><div><h2>کد معرف من</h2><p>کد اختصاصی خودت رو با دوستانت به اشتراک بذار.</p></div></div>
             <div class="customer-referral-box">
@@ -194,6 +203,8 @@
             <p class="customer-note">تعداد ثبت‌نام‌هایی که با کد شما انجام شده: {{ number_format($referralCount) }} نفر. در حال حاضر برای معرفی، پاداش یا تخفیف خودکاری تعریف نشده است.</p>
         </section>
 
+        @endif
+        @if($section === 'loyalty')
         <section class="customer-panel" id="loyalty">
             <div class="customer-panel-head"><div><h2>امتیاز وفاداری شما</h2><p>هر ۱۰٬۰۰۰ تومان خرید خالص = ۱ امتیاز</p></div></div>
             <div class="customer-stat"><span>موجودی امتیاز شما</span><strong>{{ number_format($user->loyalty_points) }}</strong></div>
@@ -203,6 +214,7 @@
                 <p class="customer-note">با تکمیل خریدهای واجد شرایط، امتیازهای وفاداری در این بخش نمایش داده می‌شوند.</p>
             @endforelse
         </section>
+        @endif
     </div>
 </div>
 @endsection
