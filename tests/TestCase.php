@@ -1,5 +1,6 @@
 <?php
 namespace Tests;
+use App\Models\Permission;
 use App\Models\User;
 use App\Services\TotpService;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
