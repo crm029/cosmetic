@@ -8,6 +8,7 @@ use App\Models\PosSaleItem;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\StockMovement;
+use App\Services\StockReservationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -33,7 +34,7 @@ class PosController extends Controller
         ]);
     }
 
-    public function searchProducts(Request $request)
+    public function searchProducts(Request $request, StockReservationService $reservations)
     {
         $data = $request->validate(['q' => ['required', 'string', 'min:1', 'max:100']]);
         $term = trim($data['q']);
@@ -54,12 +55,15 @@ class PosController extends Controller
             'name' => $product->name,
             'sku' => $product->sku,
             'price' => $product->price,
+            'stock' => $product->stock,
+            'available_stock' => $reservations->availableQuantity($product),
             'variants' => $product->variants->map(fn ($variant) => [
                 'id' => $variant->id,
                 'name' => $variant->name,
                 'sku' => $variant->sku,
                 'price' => $variant->price,
                 'stock' => $variant->stock,
+                'available_stock' => $reservations->availableQuantity($product, $variant),
             ])->values(),
         ])->values());
     }
@@ -127,7 +131,7 @@ class PosController extends Controller
                 $lines[] = compact('product', 'variant', 'quantity', 'price');
             }
 
-            $receipt = app(\App\Services\PosOrderSyncService::class)->generateNumber();
+            $receipt = app(\\App\\Services\\PosOrderSyncService::class)->generateNumber();
             $sale = PosSale::create([
                 'receipt_number' => $receipt,
                 'seller_user_id' => $request->user()->id,
@@ -177,7 +181,7 @@ class PosController extends Controller
                 ]);
             }
 
-            app(\App\Services\PosOrderSyncService::class)->createOrder($sale->load('items'), $request->user(), 'ثبت فروش حضوری از پنل سایت');
+            app(\\App\\Services\\PosOrderSyncService::class)->createOrder($sale->load('items'), $request->user(), 'ثبت فروش حضوری از پنل سایت');
 
             AdminAuditLog::create([
                 'user_id' => $request->user()->id,
@@ -196,8 +200,8 @@ class PosController extends Controller
         $details = "🧾 فروش حضوری ثبت شد\nفاکتور: {$sale->receipt_number}\nفروشنده: ".($sale->seller?->name ?: 'کاربر')."\n";
         $details .= $sale->items->map(fn ($item) => $item->product_name.($item->variant_name ? ' · '.$item->variant_name : '').' × '.$item->quantity.' | '.number_format($item->unit_price).' تومان')->implode("\n");
         $details .= "\nمبلغ نهایی: ".number_format($sale->total)." تومان";
-        app(\App\Services\Bale\BaleNotificationService::class)->notifyStoreManager($details);
-        app(\App\Services\Bale\BaleNotificationService::class)->notifySuperAdmins('فاکتور '.$sale->receipt_number.' صادر شد.');
+        app(\\App\\Services\\Bale\\BaleNotificationService::class)->notifyStoreManager($details);
+        app(\\App\\Services\\Bale\\BaleNotificationService::class)->notifySuperAdmins('فاکتور '.$sale->receipt_number.' صادر شد.');
 
         return redirect()->route('admin.pos')->with('success', 'فروش حضوری ثبت شد؛ رسید '.$sale->receipt_number.' | مبلغ '.number_format($sale->total).' تومان');
     }
