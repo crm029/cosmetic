@@ -81,3 +81,4 @@ class BaleProductService
             $buttons ? ['inline_keyboard' => $buttons] : []
         );
 }
+}
