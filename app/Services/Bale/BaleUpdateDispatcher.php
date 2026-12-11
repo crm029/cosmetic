@@ -64,6 +64,7 @@ class BaleUpdateDispatcher
             '🛒 فروش حضوری' => 'menu.section.pos',
             '👤 مدیریت کارکنان' => 'menu.section.staff',
             '🚀 انتشار نسخه سایت' => 'menu.section.deploy',
+            '🚀 درخواست انتشار نسخه سایت' => 'superadmin.deploy',
             '🔎 جست‌وجو و مشاهده محصول' => 'products.search',
             '✏️ جست‌وجو برای ویرایش محصول' => 'products.search',
             '📦 اصلاح موجودی' => 'inventory.search',
@@ -199,13 +200,13 @@ class BaleUpdateDispatcher
             } elseif ($action === 'discounts.list') {
                 $handledBeforeStaffDispatch = true;
                 $this->showCoupons($bot, $user, $chatId);
-            } elseif (preg_match('/^coupon.toggle.(\\d+)$/', $action, $match)) {
+            } elseif (preg_match('/^coupon\\.toggle\\.(\\d+)$/', $action, $match)) {
                 $handledBeforeStaffDispatch = true;
                 $this->toggleCoupon($bot, $user, $chatId, (int) $match[1]);
             } elseif ($action === 'reviews.list') {
                 $handledBeforeStaffDispatch = true;
                 $this->showReviews($bot, $user, $chatId);
-            } elseif (preg_match('/^review.moderate.(\\d+).(approved|rejected)$/', $action, $match)) {
+            } elseif (preg_match('/^review\\.moderate\\.(\\d+)\\.(approved|rejected)$/', $action, $match)) {
                 $handledBeforeStaffDispatch = true;
                 $this->moderateReview($bot, $user, $chatId, (int) $match[1], $match[2]);
             } elseif ($action === 'messages.list') {
