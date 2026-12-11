@@ -46,6 +46,23 @@ class NotificationDispatcher
 
         $result = ['sent' => false, 'channel' => null, 'bale_error' => null, 'sms_error' => null];
 
+        $alreadySent = DB::table('notification_deliveries')
+            ->where('event_key', $eventKey)->where('status', 'sent')->first();
+        if ($alreadySent) {
+            if ($alreadySent->channel === 'bale') {
+                $this->recordSkipped($eventKey, 'sms', $user, $mobile, 'bale_delivered');
+            }
+            return ['sent' => true, 'channel' => $alreadySent->channel, 'bale_error' => null, 'sms_error' => null];
+        }
+
+        if ($preferredChannel !== 'sms') {
+            $inFlightBale = DB::table('notification_deliveries')
+                ->where('event_key', $eventKey)->where('channel', 'bale')->where('status', 'sending')->first();
+            if ($inFlightBale && $inFlightBale->updated_at && strtotime($inFlightBale->updated_at) > now()->subMinutes(5)->timestamp) {
+                return ['sent' => false, 'channel' => null, 'bale_error' => 'ارسال بله هنوز در حال پردازش است.', 'sms_error' => null];
+            }
+        }
+
         if ($preferredChannel !== 'sms' && filled($chatId)) {
             if (!$baleAllowed) {
                 $this->recordSkipped($eventKey, 'bale', $user, $mobile, 'marketing_opt_in_required');
@@ -56,6 +73,7 @@ class NotificationDispatcher
                 });
 
                 if ($sent) {
+                    $this->recordSkipped($eventKey, 'sms', $user, $mobile, 'bale_delivered');
                     return ['sent' => true, 'channel' => 'bale', 'bale_error' => null, 'sms_error' => null];
                 }
 
@@ -79,8 +97,17 @@ class NotificationDispatcher
             return $result;
         }
 
-        $sent = $this->attempt($eventKey, 'sms', $user, $mobile, function () use ($mobile, $message, &$result) {
-            $ok = $this->sms->sendMessageToMobile((string) $mobile, $message);
+        $inFlightSms = DB::table('notification_deliveries')
+            ->where('event_key', $eventKey)->where('channel', 'sms')->where('status', 'sending')->first();
+        if ($inFlightSms && $inFlightSms->updated_at && strtotime($inFlightSms->updated_at) > now()->subMinutes(5)->timestamp) {
+            return ['sent' => false, 'channel' => null, 'bale_error' => $result['bale_error'], 'sms_error' => 'ارسال پیامک هنوز در حال پردازش است.'];
+        }
+
+        $smsMessage = mb_strlen($message, 'UTF-8') > 64
+            ? mb_substr($message, 0, 61, 'UTF-8').'...'
+            : $message;
+        $sent = $this->attempt($eventKey, 'sms', $user, $mobile, function () use ($mobile, $smsMessage, &$result) {
+            $ok = $this->sms->sendMessageToMobile((string) $mobile, $smsMessage);
             if (!$ok) $result['sms_error'] = $this->sms->lastErrorMessage() ?: 'ارسال پیامک ناموفق بود.';
             return $ok;
         });
