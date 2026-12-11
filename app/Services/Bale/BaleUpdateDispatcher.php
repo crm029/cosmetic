@@ -496,7 +496,7 @@ class BaleUpdateDispatcher
 
     private function closeTicketFromBale(BaleBotService $bot, User $user, string|int $chatId, int $ticketId): void
     {
-        abort_unless(($user->is_super_admin || $user->hasRole('admin')) && $user->hasPermission('support.manage'), 403);
+        abort_unless($user->hasPermission('support.manage'), 403);
         $ticket = SupportTicket::findOrFail($ticketId);
         $ticket->update(['status' => 'closed']);
         AdminAuditLog::create([
@@ -525,7 +525,7 @@ class BaleUpdateDispatcher
 
     private function replyToTicketFromBale(BaleBotService $bot, User $user, string|int $chatId, string $reply, array $data): void
     {
-        abort_unless(($user->is_super_admin || $user->hasRole('admin')) && $user->hasPermission('support.manage'), 403);
+        abort_unless($user->hasPermission('support.manage'), 403);
         $ticket = SupportTicket::findOrFail((int) ($data['ticket_id'] ?? 0));
         $ticket->update([
             'status' => 'answered',
