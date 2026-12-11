@@ -10,6 +10,7 @@ use App\Models\ProductVariant;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\BaleBotService;
+use App\Services\StockReservationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -64,7 +65,8 @@ class BalePosService
                     ? collect([$exactProduct])
                     : Product::where('is_active', true)
                         ->where(fn ($query) => $query->where('name', 'like', '%'.$term.'%')
-                            ->orWhereHas('variants', fn ($variant) => $variant->where('is_active', true)->where('name', 'like', '%'.$term.'%')))
+                            ->orWhereHas('variants', fn ($variant) => $variant->where('is_active', true)->where('name', 'like', '%'.$term.'%'))
+                        )
                         ->with(['variants' => fn ($query) => $query->where('is_active', true)])
                         ->orderBy('name')->limit(8)->get();
             }
@@ -74,20 +76,23 @@ class BalePosService
                 return true;
             }
 
+            $reservations = app(StockReservationService::class);
             $buttons = [];
             foreach ($products as $product) {
                 if ($product->variants->isNotEmpty()) {
                     foreach ($product->variants as $variant) {
                         $price = $variant->price === null ? 'قیمت نامشخص' : number_format($variant->price).' تومان';
+                        $available = $reservations->availableQuantity($product, $variant);
                         $buttons[] = [[
-                            'text' => $product->name.' · '.$variant->name.' | SKU: '.($variant->sku ?: '—').' | '.$price.' | موجودی '.$variant->stock,
+                            'text' => $product->name.' · '.$variant->name.' | SKU: '.($variant->sku ?: '—').' | '.$price.' | موجودی آزاد '.$available,
                             'callback_data' => 'pos.select.'.$product->id.'.'.$variant->id,
                         ]];
                     }
                 } else {
                     $price = $product->price === null ? 'قیمت نامشخص' : number_format($product->price).' تومان';
+                    $available = $reservations->availableQuantity($product);
                     $buttons[] = [[
-                        'text' => $product->name.' | SKU: '.($product->sku ?: '—').' | '.$price.' | موجودی '.$product->stock,
+                        'text' => $product->name.' | SKU: '.($product->sku ?: '—').' | '.$price.' | موجودی آزاد '.$available,
                         'callback_data' => 'pos.select.'.$product->id.'.0',
                     ]];
                 }
@@ -146,6 +151,12 @@ class BalePosService
         abort_if($variantId && (!$variant || !$variant->is_active), 404);
         abort_if(!$variant && $product->variants->where('is_active', true)->isNotEmpty(), 422);
 
+        $available = app(StockReservationService::class)->availableQuantity($product, $variant);
+        if ($available < 1) {
+            $bot->sendMessage($chatId, 'موجودی آزاد این کالا برای فروش حضوری کافی نیست؛ ممکن است موجودی آن برای سفارش‌های اینترنتی رزرو شده باشد.');
+            return;
+        }
+
         $data = [
             'product_id' => $product->id,
             'variant_id' => $variant?->id,
@@ -161,7 +172,7 @@ class BalePosService
         $name = $product->name.($variant ? ' · '.$variant->name : '');
         $sku = $variant?->sku ?: $product->sku ?: 'ثبت نشده';
         $price = $data['website_price'] === null ? 'قیمت سایت ثبت نشده' : number_format($data['website_price']).' تومان';
-        $bot->sendMessage($chatId, "محصول: {$name}\nSKU: {$sku}\nقیمت سایت: {$price}\nتعداد فروش را وارد کن:");
+        $bot->sendMessage($chatId, "محصول: {$name}\nSKU: {$sku}\nقیمت سایت: {$price}\nموجودی آزاد: {$available}\nتعداد فروش را وارد کن:");
     }
 
     public function choosePrice(BaleBotService $bot, User $user, string|int $chatId, string $mode): void
@@ -220,7 +231,7 @@ class BalePosService
 
             $unitPrice = (int) $data['unit_price'];
             $total = $unitPrice * $quantity;
-            $receipt = app(\App\Services\PosOrderSyncService::class)->generateNumber();
+            $receipt = app(\\App\\Services\\PosOrderSyncService::class)->generateNumber();
             $sale = PosSale::create([
                 'receipt_number' => $receipt,
                 'seller_user_id' => $user->id,
@@ -259,7 +270,7 @@ class BalePosService
                 'note' => 'فروش حضوری از بله '.$receipt,
             ]);
 
-            app(\App\Services\PosOrderSyncService::class)->createOrder($sale->load('items'), $user, 'ثبت فروش حضوری از ربات بله');
+            app(\\App\\Services\\PosOrderSyncService::class)->createOrder($sale->load('items'), $user, 'ثبت فروش حضوری از ربات بله');
 
             AdminAuditLog::create([
                 'user_id' => $user->id,
