@@ -532,9 +532,17 @@ class BaleUpdateDispatcher
             'replied_by' => $user->id,
             'replied_at' => now(),
         ]);
-        if ($ticket->source === 'bale' && filled($ticket->bale_user_id)) {
-            $bot->sendMessage($ticket->bale_user_id, "پاسخ پشتیبانی فروشگاه به تیکت #{$ticket->id}:\n".$reply);
-        }
+        app(\App\Services\NotificationDispatcher::class)->dispatch(
+            $ticket->user,
+            $ticket->user?->mobile,
+            'support-ticket:'.$ticket->id.':reply:'.optional($ticket->replied_at)->timestamp.':'.hash('sha256', $reply),
+            "پاسخ پشتیبانی فروشگاه به تیکت #{$ticket->id}:\n".$reply,
+            false,
+            'bale',
+            $ticket->mobile,
+            $ticket->bale_user_id,
+            'پاسخ تیکت #'.$ticket->id.' ثبت شد. وارد حساب کاربری شوید.'
+        );
         DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
             'conversation_state' => null,
             'conversation_data' => null,
