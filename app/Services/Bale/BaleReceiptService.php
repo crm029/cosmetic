@@ -16,7 +16,7 @@ class BaleReceiptService
 {
     public function pending(BaleBotService $bot, User $user, string|int $chatId): void
     {
-        abort_unless($user->hasRole('admin') && !$user->is_super_admin && $user->hasPermission('receipts.review'), 403);
+        abort_unless(($user->is_super_admin || $user->hasRole('admin')) && $user->hasPermission('receipts.review'), 403);
         $orders = Order::where('payment_method', 'card_to_card')
             ->where('payment_status', 'unpaid')
             ->where('receipt_status', 'pending')
