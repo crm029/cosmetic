@@ -1,13 +1,13 @@
 <?php
 
-namespace App\\Http\\Controllers;
+namespace App\Http\Controllers;
 
-use App\\Models\\ContactMessage;
-use App\\Models\\StoreSetting;
-use App\\Services\\Bale\\BaleNotificationService;
-use Illuminate\\Http\\RedirectResponse;
-use Illuminate\\Http\\Request;
-use Illuminate\\View\\View;
+use App\Models\ContactMessage;
+use App\Models\StoreSetting;
+use App\Services\Bale\BaleNotificationService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class ContactController extends Controller
 {
@@ -42,7 +42,7 @@ class ContactController extends Controller
         ]);
 
         $notifications->notifyStoreManager(
-            "✉️ پیام جدید از فرم تماس سایت ثبت شد.\\nشماره: #{$message->id}\\nنام: {$message->name}\\nموضوع: ".($message->subject ?: 'بدون موضوع')
+            "✉️ پیام جدید از فرم تماس سایت ثبت شد.\nشماره: #{$message->id}\nنام: {$message->name}\nموضوع: ".($message->subject ?: 'بدون موضوع')
         );
 
         return redirect()->route('contact.index')->with('success', 'پیام شما با موفقیت ثبت شد. از اینکه با ما در ارتباط هستید سپاسگزاریم.');
