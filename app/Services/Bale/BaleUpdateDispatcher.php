@@ -390,6 +390,8 @@ class BaleUpdateDispatcher
                     $this->orders->detail($bot, $user, $chatId, (int) $match[1]);
                 } elseif (preg_match('/^orders\\.status\\.(\\d+)\\.([a-z_]+)$/', $action, $match)) {
                     $this->orders->updateStatus($bot, $user, $chatId, (int) $match[1], $match[2], app(\App\Services\SmsService::class));
+                } elseif (preg_match('/^orders\\.stock\\.retry\\.(\\d+)$/', $action, $match)) {
+                    $this->orders->retryStock($bot, $user, $chatId, (int) $match[1], app(\App\Services\OrderFulfillmentService::class), app(\App\Services\StockReservationService::class), app(\App\Services\SmsService::class));
                 } elseif ($action === 'receipts.pending') {
                     $this->receipts->pending($bot, $user, $chatId);
                 } elseif (preg_match('/^receipts\\.(approve|reject)\\.(\\d+)$/', $action, $match)) {

@@ -6,7 +6,10 @@ use App\Models\Order;
 use App\Models\OrderStatusHistory;
 use App\Models\User;
 use App\Services\BaleBotService;
+use App\Services\OrderFulfillmentService;
+use App\Services\StockReservationService;
 use App\Services\SmsService;
+use RuntimeException;
 use Illuminate\Support\Facades\DB;
 
 class BaleOrderService
@@ -50,6 +53,10 @@ class BaleOrderService
         if ($isManager) $message .= "\nمبلغ کل: ".number_format($order->total)." تومان";
 
         $buttons = [];
+        if ($order->payment_status === 'paid' && $order->status === 'paid_stock_issue' && !$order->stock_deducted_at && $user->hasPermission('inventory.manage')) {
+            $buttons[] = [['text' => '🔄 تلاش مجدد کسر موجودی', 'callback_data' => 'orders.stock.retry.'.$order->id]];
+        }
+
         foreach ($this->allowedNextStatuses($order) as $status => $label) {
             if ($user->hasPermission('orders.manage')) {
                 $buttons[] = [['text' => $label, 'callback_data' => 'orders.status.'.$order->id.'.'.$status]];
@@ -94,6 +101,55 @@ class BaleOrderService
 
         $bot->sendMessage($chatId, 'وضعیت سفارش '.$order->order_number.' به «'.$status.'» تغییر کرد. ✅');
         $this->detail($bot, $user, $chatId, $order->id);
+    }
+
+    public function retryStock(BaleBotService $bot, User $user, string|int $chatId, int $orderId, OrderFulfillmentService $fulfillment, StockReservationService $reservations, SmsService $sms): void
+    {
+        abort_unless($user->hasPermission('inventory.manage'), 403);
+
+        $order = Order::findOrFail($orderId);
+        abort_unless(
+            $order->payment_status === 'paid'
+            && $order->status === 'paid_stock_issue'
+            && !$order->stock_deducted_at,
+            409,
+            'این سفارش در وضعیت نیازمند تطبیق موجودی نیست.'
+        );
+
+        try {
+            $deducted = DB::transaction(function () use ($orderId, $reservations, $fulfillment) {
+                $locked = Order::whereKey($orderId)->lockForUpdate()->firstOrFail();
+                abort_unless(
+                    $locked->payment_status === 'paid'
+                    && $locked->status === 'paid_stock_issue'
+                    && !$locked->stock_deducted_at,
+                    409,
+                    'وضعیت سفارش تغییر کرده است؛ جزئیات را دوباره بررسی کن.'
+                );
+
+                $reservations->reserveForOrder($locked);
+
+                return $fulfillment->deductStock($locked);
+            });
+        } catch (RuntimeException $exception) {
+            $reservations->releaseForOrder($order);
+            $bot->sendMessage($chatId, 'کسر موجودی سفارش '.$order->order_number.' انجام نشد: '.$exception->getMessage());
+            $this->detail($bot, $user, $chatId, $orderId);
+            return;
+        }
+
+        if (!$deducted) {
+            $bot->sendMessage($chatId, 'موجودی سفارش '.$order->order_number.' هنوز قابل تطبیق نیست. وضعیت سفارش برای بررسی مدیر حفظ شد.');
+            $this->detail($bot, $user, $chatId, $orderId);
+            return;
+        }
+
+        $fresh = $order->fresh();
+        $sms->sendOrderPaidOnce($fresh);
+        $sms->sendProcessingUpdateOnce($fresh);
+
+        $bot->sendMessage($chatId, 'موجودی سفارش '.$fresh->order_number.' با موفقیت کسر شد و سفارش به مرحله آماده‌سازی برگشت. ✅');
+        $this->detail($bot, $user, $chatId, $orderId);
     }
 
     private function allowedNextStatuses(Order $order): array
