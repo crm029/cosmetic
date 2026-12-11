@@ -129,6 +129,16 @@
                 <label class="customer-field full"><span><input type="checkbox" name="sms_marketing_opt_in" value="1" {{ old('sms_marketing_opt_in', $user->sms_marketing_opt_in) ? 'checked' : '' }}> مایلم پیامک‌های تبلیغاتی و پیشنهادهای فروشگاه را دریافت کنم.</span></label>
                 <div class="customer-field full"><button class="customer-primary-button" type="submit">ذخیره تغییرات پروفایل</button></div>
             </form>
+            <div style="margin-top:28px;padding-top:22px;border-top:1px solid color-mix(in srgb,var(--ink) 12%,white)">
+                <h2 style="font-size:16px;margin-bottom:14px">تغییر رمز عبور</h2>
+                <form method="POST" action="{{ route('account.password.update') }}" class="customer-profile-grid">
+                    @csrf @method('PUT')
+                    <label class="customer-field">رمز عبور فعلی<input type="password" name="current_password" required autocomplete="current-password"></label>
+                    <label class="customer-field">رمز عبور جدید (حداقل ۸ کاراکتر)<input type="password" name="password" minlength="8" required autocomplete="new-password"></label>
+                    <label class="customer-field">تکرار رمز عبور جدید<input type="password" name="password_confirmation" minlength="8" required autocomplete="new-password"></label>
+                    <div class="customer-field full"><button class="customer-primary-button" type="submit">تغییر رمز عبور</button></div>
+                </form>
+            </div>
         </section>
 
         @endif
