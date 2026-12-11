@@ -98,15 +98,7 @@ Route::middleware(['auth','admin'])->prefix('admin')->name('admin.')->group(func
  Route::put('/profile/password',[AccountSecurityController::class,'updatePassword'])->name('profile.password.update');
 });
 Route::middleware(['auth','admin'])->prefix('admin')->name('admin.')->group(function(){
- Route::get('/', function () {
-  $user = auth()->user();
-  if($user->hasPermission('reports.view'))return redirect()->route('admin.overview');
-  if($user->hasPermission('orders.view'))return redirect()->route('admin.orders');
-  if($user->hasPermission('sales.create'))return redirect()->route('admin.pos');
-  if($user->hasPermission('catalog.view'))return redirect()->route('admin.products');
-  if($user->hasPermission('inventory.view'))return redirect()->route('admin.reports.inventory');
-  return redirect()->route('admin.profile')->with('warning','برای این حساب هنوز دسترسی عملیاتی تعریف نشده است.');
- })->name('dashboard');
+ Route::get('/', fn () => view('admin.dashboard'))->name('dashboard');
  Route::get('/overview',[AdminController::class,'dashboard'])->middleware('permission:reports.view')->name('overview');
  Route::get('/pos',[PosController::class,'index'])->middleware('permission:sales.create')->name('pos');
  Route::get('/pos/products',[PosController::class,'searchProducts'])->middleware('permission:sales.create')->name('pos.products');
