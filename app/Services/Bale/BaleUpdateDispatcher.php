@@ -376,10 +376,6 @@ class BaleUpdateDispatcher
         $buttons = [];
         foreach ($categories as $category) {
             $lines[] = '• '.$category->name.' | محصولات: '.$category->products_count.' | '.($category->is_active ? 'فعال' : 'غیرفعال');
-            $buttons[] = [[
-                'text' => 'ویرایش '.$category->name,
-                'url' => route('admin.categories.edit', $category, true),
-            ]];
         }
         $buttons[] = [['text' => '➕ افزودن دسته‌بندی', 'url' => route('admin.categories.create', [], true)]];
         $bot->sendMessage($chatId, "دسته‌بندی‌های فروشگاه:\n".implode("\n", $lines), ['inline_keyboard' => $buttons]);
@@ -400,12 +396,6 @@ class BaleUpdateDispatcher
         $buttons = [];
         foreach ($customers as $customer) {
             $lines[] = '• '.$customer->name.' | '.($customer->mobile ?: 'بدون موبایل');
-            if (filled($customer->mobile)) {
-                $buttons[] = [[
-                    'text' => 'جزئیات '.$customer->name,
-                    'url' => route('admin.customers.show', ['mobile' => $customer->mobile], true),
-                ]];
-            }
         }
         $bot->sendMessage($chatId, "آخرین مشتریان ثبت‌شده:\n".implode("\n", $lines), $buttons ? ['inline_keyboard' => $buttons] : []);
     }
@@ -415,9 +405,7 @@ class BaleUpdateDispatcher
         abort_unless($user->hasPermission('settings.manage'), 403);
         $coupons = Coupon::latest()->limit(15)->get();
         if ($coupons->isEmpty()) {
-            $bot->sendMessage($chatId, 'کد تخفیفی ثبت نشده است.', [
-                'inline_keyboard' => [[['text' => '➕ ساخت کد تخفیف در پنل', 'url' => route('admin.coupons', [], true)]]],
-            ]);
+            $bot->sendMessage($chatId, 'کد تخفیفی ثبت نشده است.');
             return;
         }
         $lines = [];
@@ -430,7 +418,6 @@ class BaleUpdateDispatcher
                 'callback_data' => 'coupon.toggle.'.$coupon->id,
             ]];
         }
-        $buttons[] = [['text' => '➕ ساخت کد تخفیف', 'url' => route('admin.coupons', [], true)]];
         $bot->sendMessage($chatId, "کدهای تخفیف:\n".implode("\n", $lines), ['inline_keyboard' => $buttons]);
     }
 
@@ -521,7 +508,7 @@ class BaleUpdateDispatcher
             ."\nایمیل پشتیبانی: ".($settings->support_email ?: 'ثبت نشده')
             ."\nهزینه ارسال: ".number_format((int) $settings->shipping_fee_toman)." تومان"
             ."\nارسال رایگان از: ".number_format((int) $settings->free_shipping_threshold_toman)." تومان",
-            ['inline_keyboard' => [[['text' => '✏️ ویرایش کامل تنظیمات', 'url' => route('admin.settings', [], true)]]]]
+            []
         );
     }
 
@@ -536,9 +523,7 @@ class BaleUpdateDispatcher
             'دعوت‌کننده: '.($settings->referral_owner_enabled ? $settings->referral_owner_points.' امتیاز' : 'غیرفعال'),
             'خرید: '.($settings->purchase_enabled ? 'هر '.number_format($settings->purchase_amount_per_point).' تومان یک امتیاز' : 'غیرفعال'),
         ];
-        $bot->sendMessage($chatId, "🎁 برنامه وفاداری\n".implode("\n", $lines), [
-            'inline_keyboard' => [[['text' => '✏️ ویرایش برنامه وفاداری', 'url' => route('admin.loyalty', [], true)]]],
-        ]);
+        $bot->sendMessage($chatId, "🎁 برنامه وفاداری\n".implode("\n", $lines));
     }
 
     private function manageableStaff(User $actor)
