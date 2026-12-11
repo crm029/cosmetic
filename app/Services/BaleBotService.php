@@ -30,7 +30,7 @@ class BaleBotService
             ->post('https://tapi.bale.ai/bot'.$settings->bale_bot_token.'/'.$method, $payload);
 
         if (!$response->successful() || !$response->json('ok')) {
-            throw new RuntimeException('ارتباط با API بله ناموفق بود.');
+            throw new RuntimeException('خطای API بله (HTTP '.$response->status().'): '.mb_substr((string) ($response->json('description') ?: $response->body()), 0, 500));
         }
 
         return (array) $response->json('result', []);
