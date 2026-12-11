@@ -66,6 +66,7 @@ class BaleUpdateDispatcher
             '🚀 انتشار نسخه سایت' => 'menu.section.deploy',
             '🚀 درخواست انتشار نسخه سایت' => 'superadmin.deploy',
             '🔎 جست‌وجو و مشاهده محصول' => 'products.search',
+            '➕ افزودن محصول' => 'products.create',
             '✏️ جست‌وجو برای ویرایش محصول' => 'products.search',
             '📦 اصلاح موجودی' => 'inventory.search',
             '📋 سفارش‌های در انتظار' => 'orders.pending',
@@ -314,6 +315,8 @@ class BaleUpdateDispatcher
                     $this->handleContactMessageReply($bot, $user, $chatId, $text, $subscriber);
                 } elseif ($text !== '' && $subscriber && in_array($subscriber->conversation_state, ['store.setting', 'loyalty.setting'], true)) {
                     $this->handleAdminSettingInput($bot, $user, $chatId, $text, $subscriber);
+                } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'product.create') {
+                    $this->handleProductCreate($bot, $user, $chatId, $text, $subscriber);
                 } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'product.edit') {
                     $this->products->handleEditInput($bot, $user, $chatId, $text);
                 } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'product.search') {
@@ -378,6 +381,8 @@ class BaleUpdateDispatcher
                     $this->reports->today($bot, $user, $chatId);
                 } elseif ($action === 'products.search') {
                     $this->products->prompt($bot, $user, $chatId);
+                } elseif ($action === 'products.create') {
+                    $this->promptProductCreate($bot, $user, $chatId);
                 } elseif (preg_match('/^products\\.edit\\.(\\d+)$/', $action, $match)) {
                     $this->products->startEdit($bot, $user, $chatId, (int) $match[1]);
                 } elseif (preg_match('/^products\\.field\\.(\\d+)\\.([a-z_]+)$/', $action, $match)) {
@@ -420,6 +425,66 @@ class BaleUpdateDispatcher
         }
     }
 
+
+    private function promptProductCreate(BaleBotService $bot, User $user, string|int $chatId): void
+    {
+        abort_unless($user->hasPermission('catalog.manage'), 403);
+        DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
+            'conversation_state' => 'product.create', 'conversation_data' => null, 'updated_at' => now(),
+        ]);
+        $bot->sendMessage($chatId,
+            "افزودن محصول جدید به‌صورت پیش‌نویس:\n".
+            "نام|قیمت تومان|موجودی|SKU یا خالی|برند یا خالی\n".
+            "مثال: کرم آبرسان|250000|12|CRM-100|برند نمونه\n".
+            "محصول پس از ایجاد غیرفعال می‌ماند تا تصویر و جزئیاتش را در سایت تکمیل و منتشر کنی."
+        );
+    }
+
+    private function handleProductCreate(BaleBotService $bot, User $user, string|int $chatId, string $value, object $subscriber): void
+    {
+        abort_unless($user->hasPermission('catalog.manage'), 403);
+        $parts = array_map('trim', explode('|', $value));
+        if (count($parts) !== 5) {
+            $bot->sendMessage($chatId, 'فرمت صحیح نیست. پنج مقدار را با | جدا کن: نام|قیمت|موجودی|SKU|برند');
+            return;
+        }
+        [$name, $rawPrice, $rawStock, $sku, $brand] = $parts;
+        $normalized = strtr($rawPrice.'|'.$rawStock, ['۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']);
+        [$rawPrice, $rawStock] = explode('|', $normalized);
+        $price = filter_var($rawPrice, FILTER_VALIDATE_INT);
+        $stock = filter_var($rawStock, FILTER_VALIDATE_INT);
+        if ($name === '' || mb_strlen($name) > 180 || $price === false || $price < 0 || $price > 1000000000000
+            || $stock === false || $stock < 0 || $stock > 1000000
+            || mb_strlen($sku) > 80 || mb_strlen($brand) > 120) {
+            $bot->sendMessage($chatId, 'اطلاعات محصول معتبر نیست. نام، قیمت و موجودی را بررسی و دوباره ارسال کن.');
+            return;
+        }
+        if ($sku !== '' && Product::where('sku', $sku)->exists()) {
+            $bot->sendMessage($chatId, 'این SKU قبلاً برای محصول دیگری ثبت شده است. یک کد دیگر وارد کن.');
+            return;
+        }
+
+        $product = Product::create([
+            'name' => $name,
+            'slug' => 'product-'.\Illuminate\Support\Str::lower(\Illuminate\Support\Str::random(12)),
+            'sku' => $sku !== '' ? $sku : null,
+            'brand' => $brand !== '' ? $brand : null,
+            'price' => $price,
+            'stock' => $stock,
+            'is_active' => false,
+            'is_featured' => false,
+        ]);
+        AdminAuditLog::create([
+            'user_id' => $user->id, 'source' => 'bale', 'action' => 'product.created_as_draft',
+            'subject_type' => Product::class, 'subject_id' => $product->id,
+            'metadata' => ['name' => $name, 'sku' => $sku ?: null, 'price' => $price, 'stock' => $stock],
+        ]);
+        DB::table('bale_subscribers')->where('id', $subscriber->id)->update([
+            'conversation_state' => null, 'conversation_data' => null, 'updated_at' => now(),
+        ]);
+        $bot->sendMessage($chatId, 'پیش‌نویس محصول «'.$product->name.'» ساخته شد. برای انتشار، تصویر و توضیحات را در سایت تکمیل کن. ✅');
+        $this->products->prompt($bot, $user, $chatId);
+    }
 
     private function showCategories(BaleBotService $bot, User $user, string|int $chatId): void
     {
