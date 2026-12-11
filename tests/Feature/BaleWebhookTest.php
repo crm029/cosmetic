@@ -145,7 +145,7 @@ class BaleWebhookTest extends TestCase
         Http::assertSent(fn ($request) =>
             str_ends_with($request->url(), '/sendMessage')
             && (string) $request['chat_id'] === '123456'
-            && data_get($request->data(), 'reply_markup.inline_keyboard.0.0.callback_data') === 'customer.products'
+            && data_get($request->data(), 'reply_markup.keyboard.0.0.text') === '🛍 محصولات فروشگاه'
         );
     }
 
@@ -163,11 +163,12 @@ class BaleWebhookTest extends TestCase
         $role = Role::where('name', 'warehouse')->firstOrFail();
         $user->roles()->attach($role);
 
-        $permission = $role->permissions()->firstOrFail();
+        $permission = Permission::where('name', 'inventory.view')->firstOrFail();
+        $user->permissions()->sync([$permission->id]);
         $bot = app(BaleBotService::class);
         app(\App\Services\Bale\BaleMenuService::class)->send($bot, $user, '654321');
 
-        $role->permissions()->detach($permission->id);
+        $user->permissions()->detach($permission->id);
 
         $payload = [
             'update_id' => 105,
@@ -203,6 +204,7 @@ class BaleWebhookTest extends TestCase
 
         $user = User::factory()->create(['bale_user_id' => '123456']);
         $user->roles()->attach(Role::where('name', 'warehouse')->firstOrFail());
+        $user->permissions()->sync(Permission::where('name', 'inventory.view')->pluck('id'));
 
         $payload = [
             'update_id' => 102,
@@ -225,7 +227,8 @@ class BaleWebhookTest extends TestCase
         Http::assertSent(fn ($request) =>
             str_ends_with($request->url(), '/sendMessage')
             && (string) $request['chat_id'] === '123456'
-            && isset($request['reply_markup']['inline_keyboard'])
+            && isset($request['reply_markup']['keyboard'])
+            && str_contains(json_encode($request->data()), '📉 گزارش موجودی')
         );
     }
 
@@ -316,10 +319,10 @@ class BaleWebhookTest extends TestCase
         Http::assertSent(fn ($request) =>
             str_ends_with($request->url(), '/sendMessage')
             && (string) $request['chat_id'] === '777777'
-            && str_contains(json_encode($request->data()), 'orders.pending')
-            && str_contains(json_encode($request->data()), 'receipts.pending')
-            && str_contains(json_encode($request->data()), 'support.open')
-            && str_contains(json_encode($request->data()), 'inventory.search')
+            && str_contains(json_encode($request->data()), '📦 سفارش‌ها')
+            && str_contains(json_encode($request->data()), '🧴 محصولات')
+            && str_contains(json_encode($request->data()), '👤 مدیریت کارکنان')
+            && str_contains(json_encode($request->data()), '🚀 انتشار نسخه سایت')
         );
     }
 
