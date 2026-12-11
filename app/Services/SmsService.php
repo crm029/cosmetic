@@ -152,17 +152,18 @@ class SmsService
 
     private function send(Order $order, string $message): bool
     {
-        $mobile = $order->recipient_mobile ?: $order->mobile;
+        $user = $order->user;
+        $lookupMobile = $order->recipient_mobile ?: $order->mobile;
         $eventKey = 'order:'.$order->id.':notification:'.hash('sha256', $message);
 
         return app(NotificationDispatcher::class)->dispatch(
-            $order->user,
-            $mobile,
+            $user,
+            $user?->mobile,
             $eventKey,
             $message,
             false,
             'bale',
-            $mobile
+            $lookupMobile
         )['sent'];
     }
 
