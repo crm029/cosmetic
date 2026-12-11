@@ -27,12 +27,15 @@ class BaleProductService
         $lines = $products->map(fn (Product $product) =>
             $product->name.' | '.($product->sku ?: 'بدون SKU').' | '.($product->price === null ? 'استعلام قیمت' : number_format($product->price).' تومان').' | موجودی: '.(int) $product->stock
         );
-        $buttons = $products->map(fn (Product $product) => [[
-            'text' => ($user->hasPermission('catalog.manage') ? 'ویرایش سریع ' : 'مشاهده ').$product->name,
-            ...($user->hasPermission('catalog.manage')
-                ? ['callback_data' => 'products.edit.'.$product->id]
-                : ['url' => route('products.show', $product, true)]),
-        ]])->all();
+        $buttons = $products->flatMap(function (Product $product) use ($user) {
+            if ($user->hasPermission('catalog.manage')) {
+                return [[
+                    ['text' => 'ویرایش سریع '.$product->name, 'callback_data' => 'products.edit.'.$product->id],
+                    ['text' => 'مشاهده محصول', 'url' => route('products.show', $product, true)],
+                ]];
+            }
+            return [[['text' => 'مشاهده '.$product->name, 'url' => route('products.show', $product, true)]]];
+        })->values()->all();
 
         $bot->sendMessage($chatId, $lines->isEmpty() ? 'محصولی با این نام یا کد پیدا نشد.' : "نتیجه جست‌وجو:\n".implode("\n", $lines->all()), $buttons ? ['inline_keyboard' => $buttons] : []);
     }
