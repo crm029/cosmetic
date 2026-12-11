@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('content')
 <section class="admin-wrap">
-<div class="admin-top"><div><span class="eyebrow">INVENTORY AUDIT</span><h1>تاریخچه موجودی</h1><p>{{ $product->name }} — موجودی فعلی: {{ number_format($product->variants->isNotEmpty() ? $product->variants->sum('stock') : $product->stock) }}</p></div><a class="text-link" href="{{ route('admin.products.edit',$product) }}">ویرایش محصول ←</a></div>
+<div class="admin-top"><div><span class="eyebrow">INVENTORY AUDIT</span><h1>تاریخچه موجودی</h1><p>{{ $product->name }} — موجودی فعلی: {{ number_format($product->variants->isNotEmpty() ? $product->variants->sum('stock') : $product->stock) }}</p></div>@if(auth()->user()->hasPermission('catalog.manage'))<a class="text-link" href="{{ route('admin.products.edit',$product) }}">ویرایش محصول ←</a>@endif</div>
 @if(session('success'))<p class="notice-success">{{ session('success') }}</p>@endif
 @if($errors->any())<div class="notice-error">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
 @if(auth()->user()->hasPermission('inventory.manage'))
