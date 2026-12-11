@@ -21,6 +21,7 @@ use App\Http\Controllers\BaleSupportController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\ContactController;
+use App\Http\Controllers\LoyaltyProgramController;
 use App\Models\StoreSetting;
 use Illuminate\Support\Facades\Route;
 Route::get('/',[HomeController::class,'index'])->name('home');
@@ -63,7 +64,12 @@ Route::get('/account/login',[CustomerAuthController::class,'show'])->name('custo
 Route::get('/register',[CustomerAuthController::class,'show'])->name('customer.register');
 Route::post('/account/send-code',[CustomerAuthController::class,'sendCode'])->middleware('throttle:customer-otp-send')->name('customer.send-code');
 Route::post('/account/verify',[CustomerAuthController::class,'verify'])->middleware('throttle:customer-otp-verify')->name('customer.verify');
-Route::get('/account',[CustomerAuthController::class,'index'])->name('account.index');
+Route::get('/account',[CustomerAuthController::class,'index'])->defaults('section','overview')->name('account.index');
+Route::get('/account/profile',[CustomerAuthController::class,'index'])->defaults('section','profile')->middleware('auth')->name('account.profile');
+Route::get('/account/addresses',[CustomerAuthController::class,'index'])->defaults('section','addresses')->middleware('auth')->name('account.addresses');
+Route::get('/account/orders',[CustomerAuthController::class,'index'])->defaults('section','orders')->middleware('auth')->name('account.orders');
+Route::get('/account/referral',[CustomerAuthController::class,'index'])->defaults('section','referral')->middleware('auth')->name('account.referral');
+Route::get('/account/loyalty',[CustomerAuthController::class,'index'])->defaults('section','loyalty')->middleware('auth')->name('account.loyalty');
 Route::middleware('auth')->group(function(){
  Route::post('/account/logout',[CustomerAuthController::class,'logout'])->name('account.logout');
  Route::put('/account/profile',[CustomerAuthController::class,'updateProfile'])->name('account.profile.update');
@@ -94,6 +100,8 @@ Route::middleware(['auth','admin','permission:catalog.view'])->prefix('admin')->
  Route::put('/categories/{category}',[AdminController::class,'updateCategory'])->middleware('permission:catalog.manage')->name('categories.update');
  Route::delete('/categories/{category}',[AdminController::class,'deleteCategory'])->middleware('permission:catalog.manage')->name('categories.delete');
  Route::get('/settings',[AdminController::class,'settings'])->middleware('permission:settings.manage')->name('settings');
+ Route::get('/loyalty',[LoyaltyProgramController::class,'edit'])->middleware('permission:settings.manage')->name('loyalty');
+ Route::put('/loyalty',[LoyaltyProgramController::class,'update'])->middleware('permission:settings.manage')->name('loyalty.update');
  Route::get('/reviews',[ProductReviewController::class,'index'])->middleware('permission:reviews.manage')->name('reviews');
  Route::patch('/reviews/{review}',[ProductReviewController::class,'moderate'])->middleware('permission:reviews.manage')->name('reviews.moderate');
  Route::get('/coupons',[AdminController::class,'coupons'])->middleware('permission:settings.manage')->name('coupons');
