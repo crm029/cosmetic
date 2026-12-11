@@ -162,6 +162,7 @@ class BaleUpdateDispatcher
             }
 
             $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $senderId)->first();
+            $handledBeforeStaffDispatch = false;
             if ($action === 'menu.back' || $action === 'menu.cancel') {
                 DB::table('bale_subscribers')->where('bale_user_id', (string) $senderId)->update([
                     'conversation_state' => null, 'conversation_data' => null,
@@ -183,12 +184,16 @@ class BaleUpdateDispatcher
                 $this->menu->submenu($bot, $user, $chatId, $section);
                 return;
             } elseif ($action === 'staff.open') {
+                $handledBeforeStaffDispatch = true;
                 $this->showStaffList($bot, $user, $chatId);
             } elseif (preg_match('/^staff\\.permissions\\.(\\d+)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
                 $this->showStaffPermissions($bot, $user, $chatId, (int) $match[1]);
             } elseif (preg_match('/^staff\\.toggle\\.(\\d+)\\.(\\d+)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
                 $this->toggleStaffPermission($bot, $user, $chatId, (int) $match[1], (int) $match[2]);
             } elseif ($action === 'superadmin.deploy') {
+                $handledBeforeStaffDispatch = true;
                 abort_unless($user->is_super_admin, 403);
                 $bot->sendMessage($chatId, '⚠️ درخواست انتشار نسخه جدید سایت ثبت شود؟', [
                     'inline_keyboard' => [
@@ -197,6 +202,7 @@ class BaleUpdateDispatcher
                     ],
                 ]);
             } elseif ($action === 'superadmin.deploy.confirm') {
+                $handledBeforeStaffDispatch = true;
                 abort_unless($user->is_super_admin, 403);
                 $this->requestDeploymentFromBale($bot, $user, $chatId);
             } elseif ($action === 'conversation.cancel') {
@@ -210,7 +216,7 @@ class BaleUpdateDispatcher
                 return;
             }
 
-            if ($user->isStaffAccount()) {
+            if ($user->isStaffAccount() && !$handledBeforeStaffDispatch) {
                 if ($text !== '' && $subscriber && $subscriber->conversation_state === 'product.edit') {
                     $this->products->handleEditInput($bot, $user, $chatId, $text);
                 } elseif ($text !== '' && $subscriber && str_starts_with((string) $subscriber->conversation_state, 'pos.')) {
