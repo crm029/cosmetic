@@ -21,27 +21,27 @@
 <hr><p>جمع کالاها: {{ number_format($order->subtotal) }} تومان</p><p>روش دریافت: {{ $order->shipping_method==='pickup'?'تحویل حضوری':'ارسال با پست / پیک' }}</p><p>هزینه ارسال: {{ number_format($order->shipping_amount) }} تومان</p>@if($order->coupon_code)<p>کد تخفیف: {{ $order->coupon_code }} — مبلغ تخفیف: {{ number_format($order->discount_amount) }} تومان</p>@endif<p>جمع کل: <strong>{{ number_format($order->total) }} تومان</strong></p><p>وضعیت پرداخت: {{ ['unpaid'=>'پرداخت‌نشده','paid'=>'پرداخت‌شده','failed'=>'ناموفق','refunded'=>'بازپرداخت‌شده'][$order->payment_status] ?? $order->payment_status }}</p>
 @if($order->payment_status==='refunded')<p>مرجع بازپرداخت: {{ $order->refund_ref_id }}</p><p>تاریخ ثبت بازپرداخت: {{ $order->refunded_at?->format('Y/m/d H:i') }}</p><p>یادداشت بازپرداخت: {{ $order->refund_note }}</p>@endif<p>وضعیت سفارش: {{ ['pending'=>'در انتظار','processing'=>'در حال بسته‌بندی','handed_to_shipping'=>'تحویل واحد ارسال','shipped'=>'ارسال‌شده','delivered'=>'تحویل‌شده','cancelled'=>'لغوشده','paid_stock_issue'=>'مشکل موجودی؛ نیازمند بررسی دستی','refund_required'=>'پرداخت موفق؛ بازپرداخت وجه نیازمند اقدام دستی'][$order->status] ?? $order->status }}</p>@if(($order->payment_channel ?? '') !== 'in_person')<div class="order-sms-status">
 <p>اعلان تأیید پرداخت: {{ $order->sms_sent_at ? $order->sms_sent_at->format('Y/m/d H:i') : 'ارسال نشده' }}</p>
-@if(!$order->sms_sent_at && $order->payment_status==='paid' && !in_array($order->status,['refund_required','cancelled'],true))
+@if(auth()->user()->hasPermission('orders.manage') && !$order->sms_sent_at && $order->payment_status==='paid' && !in_array($order->status,['refund_required','cancelled'],true))
 <form method="POST" action="{{ route('admin.orders.sms.retry',[$order,'payment']) }}">@csrf<button class="button button-dark" type="submit">تلاش مجدد اعلان پرداخت</button></form>
 @endif
 <p>اعلان مرحله بسته‌بندی: {{ $order->processing_sms_sent_at ? $order->processing_sms_sent_at->format('Y/m/d H:i') : 'ارسال نشده' }}</p>
-@if(!$order->processing_sms_sent_at && $order->payment_status==='paid' && in_array($order->status,['processing','handed_to_shipping','shipped','delivered'],true))
+@if(auth()->user()->hasPermission('orders.manage') && !$order->processing_sms_sent_at && $order->payment_status==='paid' && in_array($order->status,['processing','handed_to_shipping','shipped','delivered'],true))
 <form method="POST" action="{{ route('admin.orders.sms.retry',[$order,'processing']) }}">@csrf<button class="button button-dark" type="submit">تلاش مجدد اعلان بسته‌بندی</button></form>
 @endif
 <p>اعلان تحویل به واحد ارسال: {{ $order->shipping_handoff_sms_sent_at ? $order->shipping_handoff_sms_sent_at->format('Y/m/d H:i') : 'ارسال نشده' }}</p>
-@if(!$order->shipping_handoff_sms_sent_at && $order->payment_status==='paid' && in_array($order->status,['handed_to_shipping','shipped','delivered'],true))
+@if(auth()->user()->hasPermission('orders.manage') && !$order->shipping_handoff_sms_sent_at && $order->payment_status==='paid' && in_array($order->status,['handed_to_shipping','shipped','delivered'],true))
 <form method="POST" action="{{ route('admin.orders.sms.retry',[$order,'handoff']) }}">@csrf<button class="button button-dark" type="submit">تلاش مجدد اعلان تحویل به واحد ارسال</button></form>
 @endif
 <p>اعلان ارسال مرسوله: {{ $order->shipment_sms_sent_at ? $order->shipment_sms_sent_at->format('Y/m/d H:i') : 'ارسال نشده' }}</p>
-@if(!$order->shipment_sms_sent_at && $order->payment_status==='paid' && in_array($order->status,['shipped','delivered'],true))
+@if(auth()->user()->hasPermission('orders.manage') && !$order->shipment_sms_sent_at && $order->payment_status==='paid' && in_array($order->status,['shipped','delivered'],true))
 <form method="POST" action="{{ route('admin.orders.sms.retry',[$order,'shipment']) }}">@csrf<button class="button button-dark" type="submit">تلاش مجدد اعلان ارسال</button></form>
 @endif
 <p>اعلان تأیید تحویل: {{ $order->delivery_sms_sent_at ? $order->delivery_sms_sent_at->format('Y/m/d H:i') : 'ارسال نشده' }}</p>
-@if(!$order->delivery_sms_sent_at && $order->payment_status==='paid' && $order->status==='delivered')
+@if(auth()->user()->hasPermission('orders.manage') && !$order->delivery_sms_sent_at && $order->payment_status==='paid' && $order->status==='delivered')
 <form method="POST" action="{{ route('admin.orders.sms.retry',[$order,'delivery']) }}">@csrf<button class="button button-dark" type="submit">تلاش مجدد اعلان تحویل</button></form>
 @endif
 </div>@endif
-@if($order->payment_status==='paid' && !$order->stock_deducted_at && $order->status!=='refund_required')
+@if(auth()->user()->hasPermission('inventory.manage') && $order->payment_status==='paid' && !$order->stock_deducted_at && $order->status!=='refund_required')
 <form method="POST" action="{{ route('admin.orders.reconcile',$order) }}" class="order-status-form">
 @csrf
 <button class="button button-dark" type="submit">تلاش مجدد برای کسر موجودی و آماده‌سازی</button>
@@ -58,7 +58,7 @@
 @endif
 @if(in_array($order->status,['paid_stock_issue','refund_required','cancelled'],true))
 <p class="notice-error">@if($order->status==='paid_stock_issue')تا زمان رفع مشکل موجودی، تغییر وضعیت سفارش غیرفعال است.@elseif($order->status==='refund_required')تا زمان ثبت بازپرداخت، تغییر وضعیت سفارش غیرفعال است.@else این سفارش لغو شده و امکان فعال‌سازی مجدد آن وجود ندارد.@endif</p>
-@else
+@elseif(auth()->user()->hasPermission('orders.manage'))
 <form method="POST" action="{{ route('admin.orders.update',$order) }}" class="order-status-form">@csrf @method('PATCH')
 <label>شرکت یا روش ارسال<input name="shipping_carrier" value="{{ old('shipping_carrier',$order->shipping_carrier) }}" maxlength="100" placeholder="پست، تیپاکس، پیک فروشگاه..."></label>
 <label>کد رهگیری مرسوله<input name="tracking_code" value="{{ old('tracking_code',$order->tracking_code) }}" maxlength="120"></label>
@@ -75,6 +75,8 @@ default=>[],
 @endphp
 @foreach($statusOptions as $value=>$label)<option value="{{ $value }}" @selected($order->status===$value)>{{ $label }}</option>@endforeach
 </select></label><button class="button button-dark">ذخیره وضعیت</button></form>
+@else
+<p class="settings-hint">این حساب فقط اجازه مشاهده جزئیات سفارش را دارد.</p>
 @endif
 <hr>
 <section class="order-history">
