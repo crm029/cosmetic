@@ -8,6 +8,7 @@ use App\Models\PosSaleItem;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\StockMovement;
+use App\Services\StockReservationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -33,7 +34,7 @@ class PosController extends Controller
         ]);
     }
 
-    public function searchProducts(Request $request)
+    public function searchProducts(Request $request, StockReservationService $reservations)
     {
         $data = $request->validate(['q' => ['required', 'string', 'min:1', 'max:100']]);
         $term = trim($data['q']);
@@ -54,12 +55,15 @@ class PosController extends Controller
             'name' => $product->name,
             'sku' => $product->sku,
             'price' => $product->price,
+            'stock' => $product->stock,
+            'available_stock' => $reservations->availableQuantity($product),
             'variants' => $product->variants->map(fn ($variant) => [
                 'id' => $variant->id,
                 'name' => $variant->name,
                 'sku' => $variant->sku,
                 'price' => $variant->price,
                 'stock' => $variant->stock,
+                'available_stock' => $reservations->availableQuantity($product, $variant),
             ])->values(),
         ])->values());
     }
