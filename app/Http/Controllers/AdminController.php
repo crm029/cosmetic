@@ -530,7 +530,7 @@ class AdminController extends Controller {
   };
   if(!$eligible)return back()->withErrors(['sms'=>'با وضعیت فعلی سفارش، ارسال این پیامک مجاز نیست.']);
   $order->refresh();
-  if($order->{$sentColumn})return back()->with('success','این پیامک قبلاً با موفقیت ثبت شده است و دوباره ارسال نشد.');
+  if($order->{$sentColumn})return back()->with('success','این اعلان قبلاً با موفقیت ثبت شده است و دوباره ارسال نشد.');
   $sent=match($type){
    'payment'=>$sms->sendOrderPaidOnce($order),
    'processing'=>$sms->sendProcessingUpdateOnce($order),
@@ -539,8 +539,8 @@ class AdminController extends Controller {
    'delivery'=>$sms->sendDeliveryUpdateOnce($order),
   };
   return $sent
-   ? back()->with('success','پیامک با موفقیت ارسال و ثبت شد.')
-   : back()->withErrors(['sms'=>'ارسال پیامک تأیید نشد. تنظیمات و اعتبار پنل پیامکی را بررسی کن و دوباره تلاش کن.']);
+   ? back()->with('success','اعلان با موفقیت ارسال یا برای ساعت مجاز زمان‌بندی شد.')
+   : back()->withErrors(['sms'=>'ارسال اعلان از طریق بله یا پیامک انجام نشد. تنظیمات ربات و پنل پیامکی را بررسی کن.']);
  }
  public function recordRefund(Request $request,Order $order) {
   $data=$request->validate(['refund_ref_id'=>['required','string','max:120'],'refund_note'=>['required','string','min:5','max:1000']]);
