@@ -53,7 +53,7 @@ class BaleReceiptService
         abort_unless($user->hasPermission('receipts.review'), 403);
         abort_unless(in_array($decision, ['approve', 'reject'], true), 422);
 
-        $order = DB::transaction(function () use ($user, $orderId, $decision, $fulfillment) {
+        $result = DB::transaction(function () use ($user, $orderId, $decision, $fulfillment) {
             $locked = Order::whereKey($orderId)->lockForUpdate()->firstOrFail();
             abort_unless(
                 $locked->payment_method === 'card_to_card'
@@ -72,6 +72,7 @@ class BaleReceiptService
                 ...($approved ? ['payment_status' => 'paid', 'paid_at' => now()] : []),
             ]);
 
+            $stockDeducted = null;
             if ($approved) {
                 OrderStatusHistory::create([
                     'order_id' => $locked->id,
@@ -81,7 +82,7 @@ class BaleReceiptService
                     'admin_user_id' => $user->id,
                     'note' => 'رسید کارت‌به‌کارت از طریق بله بررسی و پرداخت تأیید شد.',
                 ]);
-                $fulfillment->deductStock($locked->fresh());
+                $stockDeducted = $fulfillment->deductStock($locked->fresh());
             }
 
             AdminAuditLog::create([
@@ -90,11 +91,29 @@ class BaleReceiptService
                 'action' => $approved ? 'payment_receipt.approved' : 'payment_receipt.rejected',
                 'subject_type' => Order::class,
                 'subject_id' => $locked->id,
-                'metadata' => ['order_number' => $locked->order_number, 'decision' => $decision],
+                'metadata' => [
+                    'order_number' => $locked->order_number,
+                    'decision' => $decision,
+                    'stock_deducted' => $stockDeducted,
+                ],
             ]);
 
-            return $locked->fresh();
+            return [
+                'order' => $locked->fresh(),
+                'stock_deducted' => $stockDeducted,
+            ];
         });
+
+        $order = $result['order'];
+
+        if ($decision === 'approve' && !$result['stock_deducted']) {
+            $reason = $order->status === 'refund_required'
+                ? 'سفارش قبلاً لغو شده و باید بازپرداخت آن بررسی شود.'
+                : 'کسر موجودی انجام نشد و سفارش برای بررسی مدیر علامت‌گذاری شد.';
+
+            $bot->sendMessage($chatId, 'پرداخت سفارش '.$order->order_number.' تأیید شد، اما سفارش برای آماده‌سازی ارسال نشد. '.$reason);
+            return;
+        }
 
         $bot->sendMessage($chatId, $decision === 'approve'
             ? 'پرداخت سفارش '.$order->order_number.' تأیید شد و سفارش برای آماده‌سازی ارسال شد. ✅'
