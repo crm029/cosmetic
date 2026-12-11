@@ -156,17 +156,17 @@ class SmsService
     {
         $this->lastNotificationQueued = false;
         $user = $order->user;
-        $lookupMobile = $order->recipient_mobile ?: $order->mobile;
+        $mobile = $order->recipient_mobile;
         $eventKey = 'order:'.$order->id.':notification:'.hash('sha256', $message);
 
         $delivery = app(NotificationDispatcher::class)->dispatch(
             $user,
-            $user?->mobile,
+            $mobile,
             $eventKey,
             $message,
             false,
             'bale',
-            $lookupMobile
+            $mobile
         );
 
         $this->lastNotificationQueued = $delivery['channel'] === 'queued';
