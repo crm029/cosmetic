@@ -844,7 +844,7 @@ class HomePageTest extends TestCase
             ->assertDontSee('موجودی کافی')
             ->assertDontSee('ناموجود انبار');
 
-        $this->get('/admin')->assertOk()->assertSee('محصولات با موجودی کم (1)');
+        $this->get(route('admin.overview'))->assertOk()->assertSee('محصولات با موجودی کم (1)');
     }
 
     public function test_admin_dashboard_summarizes_paid_revenue_and_unpaid_orders(): void
@@ -853,7 +853,7 @@ class HomePageTest extends TestCase
         Order::create(['order_number' => 'CS-REVENUE-01', 'customer_name' => 'مشتری پرداخت‌شده', 'mobile' => '09123456789', 'shipping_address' => 'تهران، نشانی نمونه', 'subtotal' => 250000, 'shipping_amount' => 0, 'total' => 250000, 'status' => 'processing', 'payment_status' => 'paid']);
         Order::create(['order_number' => 'CS-REVENUE-02', 'customer_name' => 'مشتری پرداخت‌نشده', 'mobile' => '09123456780', 'shipping_address' => 'تهران، نشانی نمونه', 'subtotal' => 90000, 'shipping_amount' => 0, 'total' => 90000, 'status' => 'pending', 'payment_status' => 'unpaid']);
 
-        $this->actingAsAdmin($admin)->get('/admin')
+        $this->actingAsAdmin($admin)->get(route('admin.overview'))
             ->assertOk()
             ->assertSee('250,000')
             ->assertSee('سفارش‌های پرداخت‌نشده');
@@ -1567,7 +1567,7 @@ class HomePageTest extends TestCase
             'payment_status' => 'unpaid',
         ]);
 
-        $this->actingAsAdmin($admin)->get(route('admin.dashboard'))
+        $this->actingAsAdmin($admin)->get(route('admin.overview'))
             ->assertOk()
             ->assertSee(route('admin.orders.show', $order), false)
             ->assertSee('CS-DASHBOARD-LINK-01')
