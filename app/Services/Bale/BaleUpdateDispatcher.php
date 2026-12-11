@@ -743,7 +743,7 @@ class BaleUpdateDispatcher
         $lines = [];
         $buttons = [];
         foreach ($messages as $message) {
-            $lines[] = "✉️ #{$message->id} | {$message->name} | ".($message->mobile ?: $message->email ?: 'راه ارتباطی ثبت نشده')." | ".($message->is_read ? 'خوانده‌شده' : 'خوانده‌نشده')."\nموضوع: {$message->subject}\n".mb_substr($message->message, 0, 250);
+            $lines[] = "✉️ #{$message->id} | {$message->name} | ".($message->mobile ?: $message->email ?: 'راه ارتباطی ثبت نشده')." | ".($message->is_read ? 'خوانده‌شده' : 'خوانده‌نشده').' | '.($message->replied_at ? 'پاسخ داده شده' : 'بدون پاسخ')."\nموضوع: {$message->subject}\n".mb_substr($message->message, 0, 250);
             $buttons[] = [['text' => 'مشاهده کامل پیام #'.$message->id, 'callback_data' => 'messages.detail.'.$message->id]];
         }
         if ($buttons) {
