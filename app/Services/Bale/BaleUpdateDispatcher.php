@@ -224,6 +224,9 @@ class BaleUpdateDispatcher
             } elseif (preg_match('/^message\\.read\\.(\\d+)$/', $action, $match)) {
                 $handledBeforeStaffDispatch = true;
                 $this->markContactMessageRead($bot, $user, $chatId, (int) $match[1]);
+            } elseif (preg_match('/^messages\\.reply\\.(\\d+)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
+                $this->promptContactMessageReply($bot, $user, $chatId, (int) $match[1]);
             } elseif ($action === 'settings.summary') {
                 $handledBeforeStaffDispatch = true;
                 $this->showStoreSettings($bot, $user, $chatId);
@@ -277,7 +280,9 @@ class BaleUpdateDispatcher
 
             if ($user->isStaffAccount()) {
                 if (!$handledBeforeStaffDispatch) {
-                if ($text !== '' && $subscriber && in_array($subscriber->conversation_state, ['store.setting', 'loyalty.setting'], true)) {
+                if ($text !== '' && $subscriber && $subscriber->conversation_state === 'contact.reply') {
+                    $this->handleContactMessageReply($bot, $user, $chatId, $text, $subscriber);
+                } elseif ($text !== '' && $subscriber && in_array($subscriber->conversation_state, ['store.setting', 'loyalty.setting'], true)) {
                     $this->handleAdminSettingInput($bot, $user, $chatId, $text, $subscriber);
                 } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'product.edit') {
                     $this->products->handleEditInput($bot, $user, $chatId, $text);
@@ -536,8 +541,77 @@ class BaleUpdateDispatcher
         abort_unless($user->hasPermission('reports.view'), 403);
         $message = ContactMessage::findOrFail($messageId);
         if (!$message->is_read) $message->update(['is_read' => true]);
-        $body = "✉️ پیام فرم تماس #{$message->id}\nنام: {$message->name}\nموبایل: ".($message->mobile ?: 'ثبت نشده')."\nایمیل: ".($message->email ?: 'ثبت نشده')."\nموضوع: {$message->subject}\n\nمتن کامل پیام:\n".$message->message;
-        $bot->sendMessage($chatId, $body, ['inline_keyboard' => [[['text'=>'↩️ بازگشت به پیام‌های تماس','callback_data'=>'messages.list']]]]);
+        $body = "✉️ پیام فرم تماس #{$message->id}\nنام: {$message->name}\nموبایل: ".($message->mobile ?: 'ثبت نشده')."\nایمیل: ".($message->email ?: 'ثبت نشده')."\nموضوع: {$message->subject}\nوضعیت پاسخ: ".($message->replied_at ? 'پاسخ داده شده' : 'بدون پاسخ')."\n\nمتن کامل پیام:\n".$message->message;
+        $buttons = [];
+        if (filled($message->mobile)) $buttons[] = [['text' => '✍️ پاسخ به پیام', 'callback_data' => 'messages.reply.'.$message->id]];
+        $buttons[] = [['text'=>'↩️ بازگشت به پیام‌های تماس','callback_data'=>'messages.list']];
+        $bot->sendMessage($chatId, $body, ['inline_keyboard' => $buttons]);
+    }
+
+    private function promptContactMessageReply(BaleBotService $bot, User $user, string|int $chatId, int $messageId): void
+    {
+        abort_unless($user->hasPermission('reports.view'), 403);
+        $message = ContactMessage::findOrFail($messageId);
+        abort_unless(filled($message->mobile), 422, 'برای این پیام شماره موبایل ثبت نشده است.');
+
+        DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
+            'conversation_state' => 'contact.reply',
+            'conversation_data' => json_encode(['message_id' => $message->id], JSON_UNESCAPED_UNICODE),
+            'updated_at' => now(),
+        ]);
+
+        $bot->sendMessage($chatId, 'پاسخ پیام #'.$message->id.' را بنویس و ارسال کن. برای لغو، دکمه لغو عملیات را بزن.');
+    }
+
+    private function handleContactMessageReply(BaleBotService $bot, User $user, string|int $chatId, string $reply, object $subscriber): void
+    {
+        abort_unless($user->hasPermission('reports.view'), 403);
+        $reply = trim($reply);
+        if ($reply === '' || mb_strlen($reply) > 2000) {
+            $bot->sendMessage($chatId, 'متن پاسخ باید بین ۱ تا ۲۰۰۰ نویسه باشد. دوباره ارسال کن.');
+            return;
+        }
+
+        $data = (array) json_decode($subscriber->conversation_data ?: '{}', true);
+        $message = ContactMessage::findOrFail((int) ($data['message_id'] ?? 0));
+        abort_unless(filled($message->mobile), 422, 'شماره موبایل پیام موجود نیست.');
+
+        $delivery = app(NotificationDispatcher::class)->dispatch(
+            null,
+            $message->mobile,
+            'contact-message-reply-'.$message->id,
+            "پاسخ فروشگاه به پیام شما:\n".$reply
+        );
+
+        if (!$delivery['sent']) {
+            $bot->sendMessage($chatId, 'ارسال پاسخ موفق نبود. وضعیت ارسال را بررسی کن و دوباره تلاش کن.');
+            return;
+        }
+
+        $message->update([
+            'admin_reply' => $reply,
+            'replied_by' => $user->id,
+            'replied_at' => now(),
+            'is_read' => true,
+        ]);
+
+        AdminAuditLog::create([
+            'user_id' => $user->id,
+            'source' => 'bale',
+            'action' => 'contact_message.replied',
+            'subject_type' => ContactMessage::class,
+            'subject_id' => $message->id,
+            'metadata' => ['delivery_channel' => $delivery['channel']],
+        ]);
+
+        DB::table('bale_subscribers')->where('id', $subscriber->id)->update([
+            'conversation_state' => null,
+            'conversation_data' => null,
+            'updated_at' => now(),
+        ]);
+
+        $bot->sendMessage($chatId, 'پاسخ ثبت شد و از مسیر '.($delivery['channel'] === 'bale' ? 'بله' : 'پیامک/صف ارسال').' ارسال شد. ✅');
+        $this->showContactMessageDetails($bot, $user, $chatId, $message->id);
     }
 
     private function markContactMessageRead(BaleBotService $bot, User $user, string|int $chatId, int $messageId): void
