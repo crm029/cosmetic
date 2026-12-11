@@ -109,7 +109,7 @@ class BaleUpdateDispatcher
         try {
             if ($callback) $bot->answerCallback((string) data_get($callback, 'id'));
 
-            if ($user->isStaffAccount() && $this->menu->refreshIfChanged($bot, $user, $chatId)) {
+            if ($this->menu->refreshIfChanged($bot, $user, $chatId)) {
                 return;
             }
 
