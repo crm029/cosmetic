@@ -3,54 +3,54 @@
 @push('head')
 <style>
 .customer-workspace{max-width:1320px;margin:42px auto 90px;padding:0 24px;display:grid;grid-template-columns:255px minmax(0,1fr);gap:26px;direction:rtl}
-.customer-sidebar{background:#29251f;color:#f8f2e9;border-radius:20px;padding:24px 16px;height:max-content;position:sticky;top:24px;box-shadow:0 18px 45px #29251f20}
+.customer-sidebar{background:var(--ink);color:color-mix(in srgb,var(--ink) 8%,white);border-radius:20px;padding:24px 16px;height:max-content;position:sticky;top:24px;box-shadow:0 18px 45px var(--ink)20}
 .customer-sidebar-brand{padding:4px 10px 24px;border-bottom:1px solid #ffffff20;margin-bottom:18px}
-.customer-sidebar-brand b{display:block;font:600 16px Georgia,serif;letter-spacing:2px;color:#e3c9a9}
-.customer-sidebar-brand small{display:block;font-size:9px;letter-spacing:2px;color:#c5b7a4;margin-top:6px}
-.customer-sidebar-label{font-size:10px;color:#b9a994;margin:18px 10px 8px}
-.customer-side-link{display:flex;align-items:center;gap:12px;padding:12px 13px;border-radius:11px;color:#e9dfd2;font-size:12px;transition:.2s}
-.customer-side-link:hover,.customer-side-link.active{background:#ffffff16;color:#e5c28f}
+.customer-sidebar-brand b{display:block;font:600 16px Georgia,serif;letter-spacing:2px;color:var(--clay)}
+.customer-sidebar-brand small{display:block;font-size:9px;letter-spacing:2px;color:color-mix(in srgb,var(--ink) 45%,white);margin-top:6px}
+.customer-sidebar-label{font-size:10px;color:color-mix(in srgb,var(--ink) 55%,white);margin:18px 10px 8px}
+.customer-side-link{display:flex;align-items:center;gap:12px;padding:12px 13px;border-radius:11px;color:color-mix(in srgb,var(--ink) 15%,white);font-size:12px;transition:.2s}
+.customer-side-link:hover,.customer-side-link.active{background:#ffffff16;color:var(--clay)}
 .customer-side-link span{width:20px;text-align:center;font-size:16px}
 .customer-sidebar-bottom{border-top:1px solid #ffffff20;margin-top:22px;padding-top:16px;display:grid;gap:12px}
-.customer-sidebar-bottom a,.customer-sidebar-bottom button{font:12px Vazirmatn;color:#e9dfd2;background:none;border:0;text-align:right;cursor:pointer;padding:7px 10px}
+.customer-sidebar-bottom a,.customer-sidebar-bottom button{font:12px Vazirmatn;color:color-mix(in srgb,var(--ink) 15%,white);background:none;border:0;text-align:right;cursor:pointer;padding:7px 10px}
 .customer-main{min-width:0}
-.customer-welcome{padding:32px 34px;border-radius:20px;background:linear-gradient(125deg,#f3e7d8,#fffaf3 58%,#ead8c4);border:1px solid #d9c7b2;position:relative;overflow:hidden}
+.customer-welcome{padding:32px 34px;border-radius:20px;background:linear-gradient(125deg,color-mix(in srgb,var(--clay) 15%,white),color-mix(in srgb,var(--clay) 5%,white) 58%,color-mix(in srgb,var(--clay) 20%,white));border:1px solid color-mix(in srgb,var(--ink) 18%,white);position:relative;overflow:hidden}
 .customer-welcome:after{content:"T";position:absolute;left:34px;top:-42px;font:190px Georgia,serif;color:#b18b5b13}
-.customer-kicker{font-size:10px;letter-spacing:2px;color:#a77d52}
-.customer-welcome h1{font-size:clamp(24px,3vw,34px);font-weight:400;margin:12px 0 6px;color:#40342b}
-.customer-welcome p{font-size:12px;color:#7e7063;margin:0;line-height:2}
+.customer-kicker{font-size:10px;letter-spacing:2px;color:var(--clay)}
+.customer-welcome h1{font-size:clamp(24px,3vw,34px);font-weight:400;margin:12px 0 6px;color:var(--ink)}
+.customer-welcome p{font-size:12px;color:color-mix(in srgb,var(--ink) 65%,white);margin:0;line-height:2}
 .customer-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin:18px 0 28px}
-.customer-stat{padding:20px;border:1px solid #e8ded2;border-radius:16px;background:#fffdf9;box-shadow:0 8px 25px #55402a0a;display:grid;gap:8px}
-.customer-stat span{font-size:11px;color:#897b6c}
-.customer-stat strong{font:30px Georgia,serif;color:#a77d52}
-.customer-panel{background:#fffdf9;border:1px solid #e8ded2;border-radius:18px;padding:25px;margin:18px 0;box-shadow:0 8px 25px #55402a08;scroll-margin-top:24px}
+.customer-stat{padding:20px;border:1px solid color-mix(in srgb,var(--ink) 12%,white);border-radius:16px;background:color-mix(in srgb,var(--ink) 2%,white);box-shadow:0 8px 25px #55402a0a;display:grid;gap:8px}
+.customer-stat span{font-size:11px;color:color-mix(in srgb,var(--ink) 55%,white)}
+.customer-stat strong{font:30px Georgia,serif;color:var(--clay)}
+.customer-panel{background:color-mix(in srgb,var(--ink) 2%,white);border:1px solid color-mix(in srgb,var(--ink) 12%,white);border-radius:18px;padding:25px;margin:18px 0;box-shadow:0 8px 25px #55402a08;scroll-margin-top:24px}
 .customer-panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}
-.customer-panel h2{font-size:17px;font-weight:500;color:#493b30;margin:0}
-.customer-panel-head p{font-size:11px;color:#948577;margin:4px 0 0}
+.customer-panel h2{font-size:17px;font-weight:500;color:var(--ink);margin:0}
+.customer-panel-head p{font-size:11px;color:color-mix(in srgb,var(--ink) 50%,white);margin:4px 0 0}
 .customer-profile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .customer-field{display:grid;gap:7px;font-size:11px;color:#8b7b6c}
-.customer-field input,.customer-field textarea{width:100%;padding:12px 13px;border:1px solid #e5d9cc;border-radius:10px;background:#fff;color:#493b30;font:12px Vazirmatn;outline-color:#b58d60}
+.customer-field input,.customer-field textarea{width:100%;padding:12px 13px;border:1px solid color-mix(in srgb,var(--ink) 15%,white);border-radius:10px;background:#fff;color:var(--ink);font:12px Vazirmatn;outline-color:var(--clay)}
 .customer-field textarea{min-height:88px;resize:vertical}
 .customer-field.full{grid-column:1/-1}
-.customer-primary-button{border:0;border-radius:10px;padding:12px 22px;background:#594333;color:#fff;font:12px Vazirmatn;cursor:pointer}
-.customer-primary-button:hover{background:#7a5a40}
+.customer-primary-button{border:0;border-radius:10px;padding:12px 22px;background:var(--ink);color:#fff;font:12px Vazirmatn;cursor:pointer}
+.customer-primary-button:hover{background:color-mix(in srgb,var(--ink) 75%,var(--clay))}
 .customer-secondary-button{border:1px solid #d9c9b8;border-radius:9px;padding:8px 13px;background:transparent;color:#7b6047;font:11px Vazirmatn;cursor:pointer}
 .customer-address-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
-.customer-address-card{border:1px solid #e9ded2;border-radius:14px;padding:17px;background:#fff}
-.customer-address-card.default{border-color:#b58d60;background:#fffaf3}
-.customer-address-card h3{font-size:13px;font-weight:500;margin:0 0 10px;color:#594333}
-.customer-address-card p{font-size:11px;color:#817466;line-height:2;margin:4px 0}
+.customer-address-card{border:1px solid color-mix(in srgb,var(--ink) 12%,white);border-radius:14px;padding:17px;background:#fff}
+.customer-address-card.default{border-color:var(--clay);background:color-mix(in srgb,var(--clay) 5%,white)}
+.customer-address-card h3{font-size:13px;font-weight:500;margin:0 0 10px;color:var(--ink)}
+.customer-address-card p{font-size:11px;color:color-mix(in srgb,var(--ink) 60%,white);line-height:2;margin:4px 0}
 .customer-address-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .customer-order{display:grid;grid-template-columns:1.2fr 1fr 1fr auto;align-items:center;gap:12px;padding:15px 4px;border-bottom:1px solid #eee6dd;font-size:11px}
 .customer-order:last-child{border-bottom:0}
-.customer-order strong{font-weight:600;color:#594333}
-.customer-order span{color:#817466}
-.customer-order a{color:#a77d52}
-.customer-empty{padding:20px;border:1px dashed #dfd1c2;border-radius:12px;color:#928475;font-size:12px;text-align:center;line-height:2}
-.customer-referral-box{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:18px;border-radius:13px;background:#f7f0e7;border:1px dashed #cdb79c}
-.customer-referral-box strong{font:20px Georgia,serif;letter-spacing:1.5px;color:#795a3c}
-.customer-referral-box small{display:block;color:#8c7c6c;font-size:10px;margin-top:6px}
-.customer-note{font-size:11px;color:#928475;line-height:2;margin-top:14px}
+.customer-order strong{font-weight:600;color:var(--ink)}
+.customer-order span{color:color-mix(in srgb,var(--ink) 60%,white)}
+.customer-order a{color:var(--clay)}
+.customer-empty{padding:20px;border:1px dashed color-mix(in srgb,var(--ink) 18%,white);border-radius:12px;color:color-mix(in srgb,var(--ink) 50%,white);font-size:12px;text-align:center;line-height:2}
+.customer-referral-box{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:18px;border-radius:13px;background:color-mix(in srgb,var(--clay) 10%,white);border:1px dashed color-mix(in srgb,var(--clay) 35%,white)}
+.customer-referral-box strong{font:20px Georgia,serif;letter-spacing:1.5px;color:var(--ink)}
+.customer-referral-box small{display:block;color:color-mix(in srgb,var(--ink) 55%,white);font-size:10px;margin-top:6px}
+.customer-note{font-size:11px;color:color-mix(in srgb,var(--ink) 50%,white);line-height:2;margin-top:14px}
 .customer-logout-mobile{display:none}
 @media(max-width:850px){.customer-workspace{grid-template-columns:1fr;margin-top:22px;padding:0 14px}.customer-sidebar{position:static;padding:14px;border-radius:15px}.customer-sidebar-brand{padding:4px 8px 14px;margin-bottom:10px}.customer-sidebar-label,.customer-sidebar-bottom{display:none}.customer-sidebar nav{display:flex;gap:6px;overflow-x:auto;padding-bottom:3px}.customer-side-link{white-space:nowrap;padding:9px 11px;font-size:11px}.customer-side-link span{display:none}.customer-welcome{padding:25px 22px}.customer-panel{padding:19px}}
 @media(max-width:560px){.customer-profile-grid{grid-template-columns:1fr}.customer-field.full{grid-column:auto}.customer-order{grid-template-columns:1fr 1fr;gap:7px}.customer-order a{grid-column:1/-1}.customer-referral-box{align-items:flex-start;flex-direction:column}.customer-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -81,9 +81,7 @@
             <a class="customer-side-link {{ $section === 'addresses' ? 'active' : '' }}" href="{{ route('account.addresses') }}"><span>⌖</span>آدرس‌ها</a>
             <a class="customer-side-link {{ $section === 'orders' ? 'active' : '' }}" href="{{ route('account.orders') }}"><span>▤</span>سفارش‌های من</a>
             <a class="customer-side-link {{ $section === 'referral' ? 'active' : '' }}" href="{{ route('account.referral') }}"><span>♧</span>کد معرف</a>
-            @if($user->loyalty_points > 0 || $transactions->isNotEmpty())
-                <a class="customer-side-link {{ $section === 'loyalty' ? 'active' : '' }}" href="{{ route('account.loyalty') }}"><span>✦</span>امتیازهای من</a>
-            @endif
+            <a class="customer-side-link {{ $section === 'loyalty' ? 'active' : '' }}" href="{{ route('account.loyalty') }}"><span>✦</span>امتیازهای من</a>
         </nav>
         <div class="customer-sidebar-bottom">
             <a href="{{ route('shop') }}">بازگشت به فروشگاه ↗</a>
@@ -97,6 +95,16 @@
             <span class="customer-kicker">TAHA COSMETIC · CUSTOMER SPACE</span>
             <h1>سلام {{ $user->name }} عزیز 🌷</h1>
             <p>به حساب کاربری خودت خوش اومدی. از اینجا می‌تونی اطلاعات، آدرس‌ها و سفارش‌هات رو مدیریت کنی.</p>
+            @if(!$user->bale_user_id && filled($loyaltySettings->bale_bot_url))
+                <div style="margin-top:18px;padding:16px;border:1px solid color-mix(in srgb,var(--clay) 35%,white);border-radius:14px;background:color-mix(in srgb,var(--clay) 9%,white)">
+                    <strong style="color:var(--ink)">🎁 عضویت در ربات بله و دریافت پیشنهادهای ویژه</strong>
+                    <p style="margin:6px 0 12px">برای دریافت تخفیف‌ها، پیشنهادهای اختصاصی و اطلاع از محصولات جدید، به ربات بله بپیوند.</p>
+                    <a class="customer-primary-button" href="{{ $loyaltySettings->bale_bot_url }}" target="_blank" rel="noopener noreferrer">عضویت در ربات بله</a>
+                    <small style="display:block;margin-top:9px;color:var(--ink)">پس از ارسال /start و اتصال حساب سایت، امتیاز عضویت به‌صورت خودکار ثبت می‌شود.</small>
+                </div>
+            @elseif($user->bale_user_id)
+                <p style="margin-top:12px;color:var(--clay)">✓ حساب بله شما متصل است.</p>
+            @endif
         </section>
 
         <div class="customer-stat-grid">
@@ -206,7 +214,7 @@
         @endif
         @if($section === 'loyalty')
         <section class="customer-panel" id="loyalty">
-            <div class="customer-panel-head"><div><h2>امتیاز وفاداری شما</h2><p>هر ۱۰٬۰۰۰ تومان خرید خالص = ۱ امتیاز</p></div></div>
+            <div class="customer-panel-head"><div><h2>امتیاز وفاداری شما</h2><p>هر {{ number_format($loyaltySettings->purchase_amount_per_point) }} تومان خرید خالص = ۱ امتیاز</p></div></div>
             <div class="customer-stat"><span>موجودی امتیاز شما</span><strong>{{ number_format($user->loyalty_points) }}</strong></div>
             @forelse($transactions as $transaction)
                 <div class="customer-order"><strong>{{ $transaction->description }}</strong><span>{{ $transaction->points > 0 ? '+' : '' }}{{ number_format($transaction->points) }} امتیاز</span><span>{{ $transaction->created_at->format('Y/m/d') }}</span></div>
