@@ -110,6 +110,32 @@ class SendBaleCampaign implements ShouldQueue
                     $bot->sendMessage($recipient->bale_user_id, trim($campaign->message.$details));
                 }
 
+                $subscriberForLog = DB::table('bale_subscribers')->where('id', $recipient->subscriber_id)->first();
+                DB::table('notification_deliveries')->updateOrInsert(
+                    ['event_key' => $recipientEventKey, 'channel' => 'bale'],
+                    [
+                        'status' => 'sent',
+                        'user_id' => $subscriberForLog?->user_id,
+                        'mobile_suffix' => $subscriberForLog?->mobile ? substr($subscriberForLog->mobile, -3) : null,
+                        'attempts' => max(1, (int) $recipient->attempts + 1),
+                        'last_error' => null,
+                        'sent_at' => now(),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]
+                );
+                DB::table('notification_deliveries')->insertOrIgnore([
+                    'event_key' => $recipientEventKey,
+                    'channel' => 'sms',
+                    'status' => 'skipped',
+                    'user_id' => $subscriberForLog?->user_id,
+                    'mobile_suffix' => $subscriberForLog?->mobile ? substr($subscriberForLog->mobile, -3) : null,
+                    'attempts' => 0,
+                    'last_error' => 'bale_delivered',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
                 DB::table('bale_campaign_recipients')->where('id', $recipient->id)->update([
                     'status' => 'sent',
                     'sent_at' => now(),
