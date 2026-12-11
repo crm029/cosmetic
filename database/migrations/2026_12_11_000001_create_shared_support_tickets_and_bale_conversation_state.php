@@ -13,7 +13,7 @@ return new class extends Migration {
             $table->json('conversation_data')->nullable();
         });
 
-        Schema::create('support_tickets', function (Blueprint $table) {
+        Schema::table('stock_movements', function (Blueprint $table) {\n            $table->string('source', 20)->default('web')->after('type')->index();\n        });\n\n        Schema::create('support_tickets', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->nullable()->constrained()->nullOnDelete();
             $table->string('source', 20)->default('website')->index();
@@ -69,7 +69,7 @@ return new class extends Migration {
 
     public function down(): void
     {
-        Schema::dropIfExists('support_tickets');
+        Schema::dropIfExists('support_tickets');\n        Schema::table('stock_movements', function (Blueprint $table) {\n            $table->dropColumn('source');\n        });
         Schema::table('bale_subscribers', function (Blueprint $table) {
             $table->dropColumn(['conversation_state', 'conversation_data']);
         });
