@@ -152,7 +152,7 @@ class CardTransferController extends Controller
                 $orderId = $locked->id;
                 DB::afterCommit(function () use ($orderId) {
                     $fresh = Order::with('user')->find($orderId);
-                    if ($fresh) app(\\App\\Services\\SmsService::class)->sendOrderPaidOnce($fresh);
+                    if ($fresh) app(\App\Services\SmsService::class)->sendOrderPaidOnce($fresh);
                 });
             } else {
                 $orderId = $locked->id;
