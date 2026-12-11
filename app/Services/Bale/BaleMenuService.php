@@ -166,6 +166,9 @@ class BaleMenuService
 
             case 'reports':
                 $add('📊 گزارش فروش امروز', 'reports.view');
+                break;
+
+            case 'inventory':
                 $add('📉 گزارش موجودی', 'inventory.view');
                 break;
 
