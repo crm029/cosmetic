@@ -140,7 +140,7 @@ class NotificationDispatcher
                 ->lockForUpdate()->first();
 
             if (!$row || $row->status === 'sent') return false;
-            if ($row->status === 'sending' && $row->updated_at && now()->diffInMinutes($row->updated_at) < 5) return false;
+            if ($row->status === 'sending' && $row->updated_at && strtotime($row->updated_at) > now()->subMinutes(5)->timestamp) return false;
 
             DB::table('notification_deliveries')->where('id', $row->id)->update([
                 'status' => 'sending',
