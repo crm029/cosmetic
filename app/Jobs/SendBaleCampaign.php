@@ -106,7 +106,7 @@ class SendBaleCampaign implements ShouldQueue
                 );
 
                 if (!$delivery['sent']) {
-                    throw new \\RuntimeException($delivery['sms_error'] ?: $delivery['bale_error'] ?: 'Campaign delivery failed.');
+                    throw new \RuntimeException($delivery['sms_error'] ?: $delivery['bale_error'] ?: 'Campaign delivery failed.');
                 }
 
                 DB::table('bale_campaign_recipients')->where('id', $recipient->id)->update([
