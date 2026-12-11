@@ -111,7 +111,7 @@ class BaleWebhookTest extends TestCase
         $user->roles()->attach($role);
 
         $bot = app(BaleBotService::class);
-        app(\\App\\Services\\Bale\\BaleMenuService::class)->send($bot, $user, '123456');
+        app(\App\Services\Bale\BaleMenuService::class)->send($bot, $user, '123456');
 
         $user->roles()->detach();
 
