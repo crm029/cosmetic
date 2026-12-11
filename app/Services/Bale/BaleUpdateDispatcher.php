@@ -453,7 +453,7 @@ class BaleUpdateDispatcher
     private function showSupportInbox(BaleBotService $bot, User $user, string|int $chatId): void
     {
         abort_unless(($user->is_super_admin || $user->hasRole('admin')) && $user->hasPermission('support.manage'), 403);
-        $tickets = SupportTicket::with('responder')->latest()->limit(10)->get();
+        $tickets = SupportTicket::with('responder')->latest()->limit(5)->get();
         if ($tickets->isEmpty()) {
             $bot->sendMessage($chatId, 'هنوز تیکتی در صندوق پشتیبانی ثبت نشده است.');
             return;
@@ -470,8 +470,8 @@ class BaleUpdateDispatcher
         foreach ($tickets as $ticket) {
             $source = $ticket->source === 'bale' ? 'بله' : 'سایت';
             $lines[] = "🎫 #{$ticket->id} | {$ticket->customer_name} | {$source} | ".($statusLabels[$ticket->status] ?? $ticket->status);
-            $lines[] = 'پیام: '.mb_substr($ticket->message, 0, 700);
-            if ($ticket->reply) $lines[] = 'پاسخ: '.mb_substr($ticket->reply, 0, 500);
+            $lines[] = 'پیام: '.mb_substr($ticket->message, 0, 300);
+            if ($ticket->reply) $lines[] = 'پاسخ: '.mb_substr($ticket->reply, 0, 200);
             $lines[] = '—';
 
             $row = [];
@@ -491,6 +491,14 @@ class BaleUpdateDispatcher
         abort_unless(($user->is_super_admin || $user->hasRole('admin')) && $user->hasPermission('support.manage'), 403);
         $ticket = SupportTicket::findOrFail($ticketId);
         $ticket->update(['status' => 'closed']);
+        AdminAuditLog::create([
+            'user_id' => $user->id,
+            'source' => 'bale',
+            'action' => 'support.ticket.closed',
+            'subject_type' => SupportTicket::class,
+            'subject_id' => $ticket->id,
+            'metadata' => ['source' => $ticket->source],
+        ]);
 
         $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->first();
         $data = (array) json_decode($subscriber->conversation_data ?? '{}', true);
