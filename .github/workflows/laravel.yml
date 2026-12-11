@@ -36,7 +36,7 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist
       - name: Preserve reproducible Composer lockfile
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: composer-lock
           path: composer.lock
@@ -90,7 +90,7 @@ jobs:
                "storage/framework/views/*" \
                "bootstrap/cache/*.php" "cosmetic-deploy.zip"
       - name: Upload shared-hosting package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cosmetic-hosting-package
           path: cosmetic-deploy.zip
