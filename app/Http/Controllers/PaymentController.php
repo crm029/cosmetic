@@ -133,6 +133,16 @@ class PaymentController extends Controller
                         'order_number' => $order->order_number,
                     ]);
 
+                    app(\App\Services\NotificationDispatcher::class)->dispatch(
+                        $order->user,
+                        $order->recipient_mobile ?: $order->mobile,
+                        'order:'.$order->id.':payment-failed:'.hash('sha256', (string) $order->payment_authority),
+                        'پرداخت سفارش '.$order->order_number.' تأیید نشد. اگر وجه از حسابتان کسر شده، با پشتیبانی تماس بگیرید.',
+                        false,
+                        'bale',
+                        $order->recipient_mobile ?: $order->mobile
+                    );
+
                     // Preserve the authority and reservation when verification fails;
                     // transient gateway errors must not invalidate a real payment.
 
