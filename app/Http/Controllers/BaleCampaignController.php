@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Jobs\SendBaleCampaign;
 use App\Models\AdminAuditLog;
 use App\Models\Product;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -70,8 +71,18 @@ class BaleCampaignController extends Controller
 
         $campaign = DB::table('bale_campaigns')->where('id', $campaignId)->first();
         $pending = DB::table('bale_campaign_recipients')->where('campaign_id', $campaignId)->count();
+        $smsOnlyCount = User::query()
+            ->where('sms_marketing_opt_in', true)
+            ->whereNotExists(function ($query) {
+                $query->select(DB::raw(1))
+                    ->from('bale_subscribers')
+                    ->whereColumn('bale_subscribers.user_id', 'users.id')
+                    ->where('bale_subscribers.marketing_opt_in', true);
+            })
+            ->count();
+        $totalRecipients = $pending + $smsOnlyCount;
 
-        if ($pending === 0) {
+        if ($totalRecipients === 0) {
             DB::table('bale_campaigns')->where('id', $campaignId)->update([
                 'status' => 'no_recipients',
                 'finished_at' => now(),
@@ -88,12 +99,12 @@ class BaleCampaignController extends Controller
             'action' => 'bale.campaign.created',
             'subject_type' => 'bale_campaign',
             'subject_id' => $campaignId,
-            'metadata' => ['recipient_count' => $pending, 'scheduled_at' => $campaign->scheduled_at],
+            'metadata' => ['recipient_count' => $totalRecipients, 'bale_recipients' => $pending, 'sms_only_recipients' => $smsOnlyCount, 'scheduled_at' => $campaign->scheduled_at],
             'ip_address' => $request->ip(),
         ]);
 
-        return back()->with('success', $pending
-            ? 'کمپین ثبت شد و فقط برای اعضای رضایت‌داده ارسال می‌شود.'
-            : 'کمپین ثبت شد؛ هنوز هیچ کاربری عضویت تبلیغاتی را فعال نکرده است.');
+        return back()->with('success', $totalRecipients
+            ? 'کمپین ثبت شد و فقط برای کاربرانی ارسال می‌شود که دریافت پیام تبلیغاتی را در بله یا پیامک تأیید کرده‌اند.'
+            : 'کمپین ثبت شد؛ هنوز هیچ کاربری دریافت پیام تبلیغاتی را در بله یا پیامک فعال نکرده است.');
     }
 }
