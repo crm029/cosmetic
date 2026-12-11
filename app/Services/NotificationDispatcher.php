@@ -103,9 +103,10 @@ class NotificationDispatcher
             return ['sent' => false, 'channel' => null, 'bale_error' => $result['bale_error'], 'sms_error' => 'ارسال پیامک هنوز در حال پردازش است.'];
         }
 
-        $smsMessage = mb_strlen($message, 'UTF-8') > 64
-            ? mb_substr($message, 0, 61, 'UTF-8').'...'
-            : $message;
+        $smsMessage = trim(preg_replace('/[\\r\\n]+/u', ' ', $message) ?? $message);
+        $smsMessage = mb_strlen($smsMessage, 'UTF-8') > 64
+            ? mb_substr($smsMessage, 0, 61, 'UTF-8').'...'
+            : $smsMessage;
         $sent = $this->attempt($eventKey, 'sms', $user, $mobile, function () use ($mobile, $smsMessage, &$result) {
             $ok = $this->sms->sendMessageToMobile((string) $mobile, $smsMessage);
             if (!$ok) $result['sms_error'] = $this->sms->lastErrorMessage() ?: 'ارسال پیامک ناموفق بود.';
