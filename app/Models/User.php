@@ -16,12 +16,14 @@ class User extends Authenticatable {
  public function referrals(): HasMany { return $this->hasMany(User::class, 'referred_by_user_id'); }
  public function loyaltyTransactions(): HasMany { return $this->hasMany(LoyaltyPointTransaction::class)->latest(); }
  public function roles(): BelongsToMany { return $this->belongsToMany(Role::class); }
+ public function permissions(): BelongsToMany { return $this->belongsToMany(Permission::class); }
  public function isStaffAccount(): bool {
   return $this->is_admin || $this->is_super_admin || $this->roles()->exists();
  }
  public function hasPermission(string $permission): bool {
   if($this->is_super_admin)return true;
-  return $this->roles()->whereHas('permissions',fn($q)=>$q->where('permissions.name',$permission))->exists();
+  if(!$this->is_active)return false;
+  return $this->permissions()->where('permissions.name',$permission)->exists();
  }
  public function hasRole(string $role): bool {
   return $this->roles()->where('name',$role)->exists();
