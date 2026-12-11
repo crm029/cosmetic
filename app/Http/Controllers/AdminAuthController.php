@@ -16,7 +16,7 @@ class AdminAuthController extends Controller {
    return back()->withErrors(['mobile'=>'اطلاعات ورود صحیح نیست.'])->onlyInput('mobile');
   }
   $staff=Auth::user();
-  if(!$staff->is_active||(!$staff->is_admin&&!$staff->roles()->exists())){
+  if(!$staff->is_active||(!$staff->is_admin&&!$staff->is_super_admin&&!$staff->roles()->exists())){
    Auth::logout();
    Log::channel('security')->warning('admin_login_not_authorized',['ip'=>$request->ip(),'user_id'=>$staff->id]);
    return back()->withErrors(['mobile'=>'اطلاعات ورود صحیح نیست.'])->onlyInput('mobile');
@@ -29,7 +29,7 @@ class AdminAuthController extends Controller {
   return redirect()->route(Auth::user()->totp_enabled_at?'admin.mfa.verify':'admin.mfa.setup');
  }
  public function logout(Request $request) {
-  abort_unless(Auth::user() && (Auth::user()->is_admin || Auth::user()->roles()->exists()), 403);
+  abort_unless(Auth::user() && (Auth::user()->is_admin || Auth::user()->is_super_admin || Auth::user()->roles()->exists()), 403);
   Auth::logout();$request->session()->invalidate();$request->session()->regenerateToken();
   return redirect()->route('admin.login');
  }
