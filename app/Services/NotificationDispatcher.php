@@ -29,7 +29,8 @@ class NotificationDispatcher
         bool $marketing = false,
         string $preferredChannel = 'bale',
         ?string $baleLookupMobile = null,
-        ?string $baleChatId = null
+        ?string $baleChatId = null,
+        ?string $smsMessage = null
     ): array {
         $mobile = $mobile ?: $user?->mobile;
         $lookupMobile = $baleLookupMobile ?: $mobile;
@@ -117,7 +118,7 @@ class NotificationDispatcher
             return ['sent' => false, 'channel' => null, 'bale_error' => $result['bale_error'], 'sms_error' => 'ارسال پیامک هنوز در حال پردازش است.'];
         }
 
-        $smsMessage = trim(preg_replace('/[\\r\\n]+/u', ' ', $message) ?? $message);
+        $smsMessage = trim(preg_replace('/[\\r\\n]+/u', ' ', $smsMessage ?? $message) ?? ($smsMessage ?? $message));
         $smsMessage = mb_strlen($smsMessage, 'UTF-8') > 64
             ? mb_substr($smsMessage, 0, 61, 'UTF-8').'...'
             : $smsMessage;
