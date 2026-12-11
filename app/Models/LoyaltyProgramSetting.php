@@ -9,6 +9,7 @@ class LoyaltyProgramSetting extends Model
     protected $table = 'loyalty_program_settings';
 
     protected $fillable = [
+        'id',
         'login_enabled', 'login_points', 'bale_enabled', 'bale_points',
         'referral_new_enabled', 'referral_new_points',
         'referral_owner_enabled', 'referral_owner_points',
