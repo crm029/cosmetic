@@ -14,13 +14,22 @@ class BaleProductService
     public function prompt(BaleBotService $bot, User $user, string|int $chatId): void
     {
         abort_unless($user->hasPermission('catalog.view'), 403);
-        $bot->sendMessage($chatId, 'نام محصول یا کد SKU را ارسال کن تا جست‌وجو کنم.');
+        DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
+            'conversation_state' => 'product.search',
+            'conversation_data' => json_encode(['mode' => 'view'], JSON_UNESCAPED_UNICODE),
+            'updated_at' => now(),
+        ]);
+        $bot->sendMessage($chatId, 'نام محصول یا کد SKU را ارسال کن تا جست‌وجو کنم. برای خروج «لغو عملیات» را بزن.');
     }
 
     public function search(BaleBotService $bot, User $user, string|int $chatId, string $term): void
     {
         abort_unless($user->hasPermission('catalog.view'), 403);
         $term = mb_substr(trim($term), 0, 100);
+        if ($term === '') {
+            $bot->sendMessage($chatId, 'عبارت جست‌وجو خالی است؛ نام محصول یا SKU را ارسال کن.');
+            return;
+        }
         $exactVariant = ProductVariant::query()
             ->where('sku', $term)
             ->where('is_active', true)
