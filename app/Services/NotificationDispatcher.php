@@ -27,30 +27,34 @@ class NotificationDispatcher
         string $eventKey,
         string $message,
         bool $marketing = false,
-        string $preferredChannel = 'bale'
+        string $preferredChannel = 'bale',
+        ?string $baleLookupMobile = null,
+        ?string $baleChatId = null
     ): array {
         $mobile = $mobile ?: $user?->mobile;
+        $lookupMobile = $baleLookupMobile ?: $mobile;
         $subscriber = null;
 
         if ($user && !filled($user->bale_user_id) && filled($mobile)) {
             $user = User::query()->find($user->id) ?? $user;
         }
 
-        if (filled($mobile) && DB::getSchemaBuilder()->hasTable('bale_subscribers')) {
-            $subscriber = DB::table('bale_subscribers')->where('mobile', $mobile)->first();
+        if (filled($lookupMobile) && DB::getSchemaBuilder()->hasTable('bale_subscribers')) {
+            $subscriber = DB::table('bale_subscribers')->where('mobile', $lookupMobile)->first();
         }
 
-        $chatId = $user?->bale_user_id ?: ($subscriber?->bale_user_id ?? null);
+        $chatId = $user?->bale_user_id ?: $baleChatId ?: ($subscriber?->bale_user_id ?? null);
         $baleAllowed = !$marketing || (bool) ($subscriber?->marketing_opt_in);
         $smsAllowed = !$marketing || (bool) ($user?->sms_marketing_opt_in);
 
+        $logMobile = $mobile ?: $lookupMobile;
         $result = ['sent' => false, 'channel' => null, 'bale_error' => null, 'sms_error' => null];
 
         $alreadySent = DB::table('notification_deliveries')
             ->where('event_key', $eventKey)->where('status', 'sent')->first();
         if ($alreadySent) {
             if ($alreadySent->channel === 'bale') {
-                $this->recordSkipped($eventKey, 'sms', $user, $mobile, 'bale_delivered');
+                $this->recordSkipped($eventKey, 'sms', $user, $logMobile, 'bale_delivered');
             }
             return ['sent' => true, 'channel' => $alreadySent->channel, 'bale_error' => null, 'sms_error' => null];
         }
@@ -65,27 +69,27 @@ class NotificationDispatcher
 
         if ($preferredChannel !== 'sms' && filled($chatId)) {
             if (!$baleAllowed) {
-                $this->recordSkipped($eventKey, 'bale', $user, $mobile, 'marketing_opt_in_required');
+                $this->recordSkipped($eventKey, 'bale', $user, $logMobile, 'marketing_opt_in_required');
             } else {
-                $sent = $this->attempt($eventKey, 'bale', $user, $mobile, function () use ($chatId, $message) {
+                $sent = $this->attempt($eventKey, 'bale', $user, $logMobile, function () use ($chatId, $message) {
                     $this->bale->sendMessage((string) $chatId, $message);
                     return true;
                 });
 
                 if ($sent) {
-                    $this->recordSkipped($eventKey, 'sms', $user, $mobile, 'bale_delivered');
+                    $this->recordSkipped($eventKey, 'sms', $user, $logMobile, 'bale_delivered');
                     return ['sent' => true, 'channel' => 'bale', 'bale_error' => null, 'sms_error' => null];
                 }
 
                 $result['bale_error'] = 'ارسال از طریق بله انجام نشد.';
             }
         } elseif ($preferredChannel !== 'sms') {
-            $this->recordSkipped($eventKey, 'bale', $user, $mobile, 'not_linked');
+            $this->recordSkipped($eventKey, 'bale', $user, $logMobile, 'not_linked');
             $result['bale_error'] = 'کاربر به ربات بله متصل نیست.';
         }
 
         if (!$smsAllowed) {
-            $this->recordSkipped($eventKey, 'sms', $user, $mobile, 'marketing_opt_in_required');
+            $this->recordSkipped($eventKey, 'sms', $user, $logMobile, 'marketing_opt_in_required');
             $result['sms_error'] = 'کاربر دریافت پیامک تبلیغاتی را تأیید نکرده است.';
             return $result;
         }
@@ -107,7 +111,7 @@ class NotificationDispatcher
         $smsMessage = mb_strlen($smsMessage, 'UTF-8') > 64
             ? mb_substr($smsMessage, 0, 61, 'UTF-8').'...'
             : $smsMessage;
-        $sent = $this->attempt($eventKey, 'sms', $user, $mobile, function () use ($mobile, $smsMessage, &$result) {
+        $sent = $this->attempt($eventKey, 'sms', $user, $logMobile, function () use ($mobile, $smsMessage, &$result) {
             $ok = $this->sms->sendMessageToMobile((string) $mobile, $smsMessage);
             if (!$ok) $result['sms_error'] = $this->sms->lastErrorMessage() ?: 'ارسال پیامک ناموفق بود.';
             return $ok;
