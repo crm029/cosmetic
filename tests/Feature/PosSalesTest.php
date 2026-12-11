@@ -107,4 +107,39 @@ class PosSalesTest extends TestCase
         $this->assertSame(0, PosSale::count());
         $this->assertDatabaseHas('products', ['id' => $product->id, 'stock' => 5]);
     }
+
+    public function test_pos_product_search_returns_available_stock_after_online_reservations(): void
+    {
+        $seller = $this->seller();
+        $product = Product::create([
+            'name' => 'سرم با موجودی رزروشده', 'slug' => 'pos-available-stock-serum',
+            'sku' => 'POS-AVAILABLE-01', 'price' => 90000, 'stock' => 5, 'is_active' => true,
+        ]);
+        $order = Order::create([
+            'order_number' => 'CS-POS-AVAILABLE',
+            'customer_name' => 'مشتری آنلاین',
+            'mobile' => '09123456789',
+            'shipping_address' => 'تهران، نشانی تست',
+            'subtotal' => 360000,
+            'shipping_amount' => 0,
+            'total' => 360000,
+            'status' => 'pending',
+            'payment_status' => 'unpaid',
+        ]);
+        DB::table('stock_reservations')->insert([
+            'order_id' => $order->id,
+            'product_id' => $product->id,
+            'quantity' => 4,
+            'expires_at' => now()->addHour(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $response = $this->actingAs($seller)->withSession(['admin_mfa_verified' => true])
+            ->getJson(route('admin.pos.products', ['q' => 'سرم با موجودی رزروشده']))
+            ->assertOk();
+
+        $response->assertJsonPath('0.stock', 5);
+        $response->assertJsonPath('0.available_stock', 1);
+    }
 }
