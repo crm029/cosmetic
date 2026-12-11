@@ -97,39 +97,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  security-dependency-refresh:
-    name: Refresh vulnerable Composer packages on the maintenance branch
-    if: github.event_name == 'pull_request' && github.head_ref == 'bale-admin-audit-fixes'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: true
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.3'
-          extensions: mbstring, pdo_sqlite, bcmath, gd, fileinfo, openssl, ctype, tokenizer, xml, curl
-          coverage: none
-      - name: Update vulnerable packages and compatible dependencies
-        run: composer update laravel/framework guzzlehttp/guzzle nesbot/carbon --with-all-dependencies --no-interaction --prefer-dist
-      - name: Commit refreshed lockfile
-        run: |
-          if git diff --quiet -- composer.lock; then
-            echo "Composer lockfile already contains patched versions."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add composer.lock
-          git commit -m "chore: update vulnerable Composer dependencies"
-          git fetch origin "${{ github.head_ref }}"
-          git rebase "origin/${{ github.head_ref }}"
-          git push origin HEAD:${{ github.head_ref }}
-
   lockfile:
     name: Generate and commit Composer lockfile
     needs: tests
