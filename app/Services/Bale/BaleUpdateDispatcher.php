@@ -130,6 +130,8 @@ class BaleUpdateDispatcher
                     $this->orders->updateStatus($bot, $user, $chatId, (int) $match[1], $match[2], app(\\App\\Services\\SmsService::class));
                 } elseif ($action === 'receipts.pending') {
                     $this->receipts->pending($bot, $user, $chatId);
+                } elseif (preg_match('/^receipts\\.(approve|reject)\\.(\\d+)$/', $action, $match)) {
+                    $this->receipts->reviewFromBale($bot, $user, $chatId, (int) $match[2], $match[1] === 'approve' ? 'approve' : 'reject', app(\\App\\Services\\OrderFulfillmentService::class));
                 } elseif ($action === 'inventory.low') {
                     $this->inventory->lowStock($bot, $user, $chatId);
                 } elseif ($action === 'reports.today') {
