@@ -68,6 +68,10 @@ class NotificationDispatcher
         $baleError = null;
 
         if ($preferredChannel !== 'sms' && filled($chatId) && $baleAllowed) {
+            if (!$this->claim($eventKey, 'bale', $user, $mobile)) {
+                return ['sent' => false, 'channel' => null, 'bale_error' => 'delivery_in_progress', 'sms_error' => null];
+            }
+
             try {
                 $this->bale->sendMessage((string) $chatId, $message);
                 $this->record($eventKey, 'bale', 'sent', $user, $mobile, null, null, true);
@@ -108,6 +112,10 @@ class NotificationDispatcher
                 $sendAt->addDay();
             }
 
+            if (!$this->claim($eventKey, 'sms', $user, $mobile)) {
+                return ['sent' => false, 'channel' => null, 'bale_error' => $baleError, 'sms_error' => 'delivery_in_progress'];
+            }
+
             $payload = Crypt::encryptString(json_encode([
                 'mobile' => $mobile,
                 'message' => $smsMessage,
@@ -115,6 +123,10 @@ class NotificationDispatcher
 
             $this->record($eventKey, 'sms', 'queued', $user, $mobile, 'quiet_hours_until_08:00', $payload, false, $sendAt);
             return ['sent' => true, 'channel' => 'queued', 'bale_error' => $baleError, 'sms_error' => null];
+        }
+
+        if (!$this->claim($eventKey, 'sms', $user, $mobile)) {
+            return ['sent' => false, 'channel' => null, 'bale_error' => $baleError, 'sms_error' => 'delivery_in_progress'];
         }
 
         $sent = $this->sms->sendMessageToMobile($mobile, $smsMessage);
@@ -126,6 +138,50 @@ class NotificationDispatcher
         $smsError = $this->sms->lastErrorMessage() ?: 'sms_send_failed';
         $this->record($eventKey, 'sms', 'failed', $user, $mobile, $smsError);
         return ['sent' => false, 'channel' => null, 'bale_error' => $baleError, 'sms_error' => $smsError];
+    }
+
+    private function claim(string $eventKey, string $channel, ?User $user, ?string $mobile): bool
+    {
+        return DB::transaction(function () use ($eventKey, $channel, $user, $mobile) {
+            $row = DB::table('notification_deliveries')
+                ->where('event_key', $eventKey)
+                ->where('channel', $channel)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$row) {
+                return DB::table('notification_deliveries')->insertOrIgnore([
+                    'event_key' => $eventKey,
+                    'channel' => $channel,
+                    'status' => 'sending',
+                    'user_id' => $user?->id,
+                    'mobile_suffix' => filled($mobile) ? substr($mobile, -3) : null,
+                    'attempts' => 0,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]) === 1;
+            }
+
+            if (in_array($row->status, ['sent', 'queued'], true)) {
+                return false;
+            }
+
+            if ($row->status === 'sending' && $row->updated_at && strtotime($row->updated_at) > now()->subMinutes(5)->timestamp) {
+                return false;
+            }
+
+            return DB::table('notification_deliveries')
+                ->where('id', $row->id)
+                ->update([
+                    'status' => 'sending',
+                    'user_id' => $user?->id,
+                    'mobile_suffix' => filled($mobile) ? substr($mobile, -3) : null,
+                    'last_error' => null,
+                    'payload' => null,
+                    'available_at' => null,
+                    'updated_at' => now(),
+                ]) > 0;
+        });
     }
 
     private function record(
