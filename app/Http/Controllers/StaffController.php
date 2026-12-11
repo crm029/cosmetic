@@ -97,6 +97,7 @@ class StaffController extends Controller
 
     public function editPermissions(Request $request, User $user): View
     {
+        abort_unless($user->isStaffAccount(), 403, 'ابتدا باید برای کاربر یک نقش عملیاتی تعیین شود.');
         abort_if($user->is_super_admin, 403, 'دسترسی سوپرادمین قابل ویرایش نیست.');
 
         $permissions = Permission::query()
@@ -117,6 +118,7 @@ class StaffController extends Controller
 
     public function updatePermissions(Request $request, User $user)
     {
+        abort_unless($user->isStaffAccount(), 403, 'ابتدا باید برای کاربر یک نقش عملیاتی تعیین شود.');
         abort_if($user->is_super_admin, 403, 'دسترسی سوپرادمین قابل ویرایش نیست.');
 
         $data = $request->validate([
