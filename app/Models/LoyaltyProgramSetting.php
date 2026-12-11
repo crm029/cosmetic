@@ -33,6 +33,17 @@ class LoyaltyProgramSetting extends Model
 
     public static function current(): self
     {
-        return static::query()->firstOrCreate(['id' => 1]);
+        return static::query()->firstOrCreate(['id' => 1], [
+            'login_enabled' => true,
+            'login_points' => 1,
+            'bale_enabled' => true,
+            'bale_points' => 20,
+            'referral_new_enabled' => true,
+            'referral_new_points' => 50,
+            'referral_owner_enabled' => true,
+            'referral_owner_points' => 50,
+            'purchase_enabled' => true,
+            'purchase_amount_per_point' => 10000,
+        ]);
     }
 }
