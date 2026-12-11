@@ -98,7 +98,7 @@ Route::middleware(['auth','admin'])->prefix('admin')->name('admin.')->group(func
  Route::put('/profile/password',[AccountSecurityController::class,'updatePassword'])->name('profile.password.update');
 });
 Route::middleware(['auth','admin'])->prefix('admin')->name('admin.')->group(function(){
- Route::get('/', fn () => view('admin.dashboard'))->name('dashboard');
+ Route::get('/', fn () => view('admin.staff-dashboard'))->name('dashboard');
  Route::get('/overview',[AdminController::class,'dashboard'])->middleware('permission:reports.view')->name('overview');
  Route::get('/pos',[PosController::class,'index'])->middleware('permission:sales.create')->name('pos');
  Route::get('/pos/products',[PosController::class,'searchProducts'])->middleware('permission:sales.create')->name('pos.products');
