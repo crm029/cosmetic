@@ -640,7 +640,7 @@ class BaleUpdateDispatcher
         $mode = $data['mode'] ?? 'create';
         $couponId = (int) ($data['coupon_id'] ?? 0);
         $coupon = $mode === 'edit' ? Coupon::findOrFail($couponId) : new Coupon();
-        $duplicate = Coupon::where('code', $code)->when($coupon->exists, fn ($q) => $q->whereKeyNot($coupon->id))->exists();
+        $duplicate = Coupon::where('code', $code)->when($coupon->exists, fn ($q) => $q->where('id', '<>', $coupon->id))->exists();
         if ($duplicate) {
             $bot->sendMessage($chatId, 'این کد تخفیف قبلاً ثبت شده است. کد دیگری انتخاب کن.');
             return;
