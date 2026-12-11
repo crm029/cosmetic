@@ -26,7 +26,7 @@ class BaleSupportController extends Controller
         $delivery = app(\App\Services\NotificationDispatcher::class)->dispatch(
             $row->user,
             $row->mobile,
-            'support-ticket:'.$row->id.':reply:'.hash('sha256', $data['reply']),
+            'support-ticket:'.$row->id.':reply:'.optional($row->replied_at)->timestamp.':'.hash('sha256', $data['reply']),
             "پاسخ پشتیبانی فروشگاه به تیکت #{$row->id}:\n".$data['reply']
         );
 
