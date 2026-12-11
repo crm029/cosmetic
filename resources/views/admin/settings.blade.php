@@ -16,20 +16,77 @@
 </nav>
 <div class="settings-tab-content">
 <div class="settings-tab-panel is-active" id="settings-panel-store" role="tabpanel">
-<form class="admin-form settings-form settings-main-form" method="POST" enctype="multipart/form-data" action="{{ route('admin.settings.update') }}">@csrf @method('PUT')
-<h3>مشخصات فروشگاه</h3>
-<label>نام فروشگاه<input name="store_name" value="{{ old('store_name',$settings->store_name) }}" maxlength="150" required></label>
-<label>شعار کوتاه فروشگاه<input name="tagline" value="{{ old('tagline',$settings->tagline) }}" maxlength="255"></label>
-<label class="full-field">لوگوی فروشگاه (حداکثر ۲ مگابایت)<input type="file" name="logo" accept="image/jpeg,image/png,image/webp,image/avif"></label>
-@if($settings->logo_path)<img class="settings-logo-preview" src="{{ asset('storage/'.$settings->logo_path) }}" alt="{{ $settings->store_name }}"><label class="full-field"><input type="checkbox" name="remove_logo" value="1"> حذف لوگوی فعلی</label>@endif
-<h3>تصویر اصلی ویترین صفحه اول</h3>
-<p class="settings-hint full-field">تصویر PNG با پس‌زمینه شفاف پیشنهاد می‌شود. سایت به آن سایه و افکت ظریف اضافه می‌کند. حداکثر حجم: ۵ مگابایت.</p>
-<label class="full-field">تصویر ویترین (فقط PNG)<input type="file" name="hero_image" accept="image/png"></label>
-@if($settings->hero_image_path)<img class="settings-hero-preview" src="{{ asset('storage/'.$settings->hero_image_path) }}" alt="تصویر فعلی ویترین"><label class="full-field"><input type="checkbox" name="remove_hero_image" value="1"> حذف تصویر فعلی ویترین</label>@endif
-<label>شماره پشتیبانی<input name="support_mobile" value="{{ old('support_mobile',$settings->support_mobile) }}" placeholder="09xxxxxxxxx"></label>
-<label>ایمیل پشتیبانی<input type="email" name="support_email" value="{{ old('support_email',$settings->support_email) }}"></label>
-<label class="full-field">نشانی فروشگاه<textarea name="address" rows="3">{{ old('address',$settings->address) }}</textarea></label>
-<button class="button button-dark" type="submit">ذخیره مشخصات فروشگاه</button>
+<form class="admin-form settings-form settings-main-form" method="POST" enctype="multipart/form-data" action="{{ route('admin.settings.update') }}">
+@csrf @method('PUT')
+
+<section class="store-settings-section">
+    <div class="store-settings-section-heading">
+        <span class="eyebrow">STORE IDENTITY</span>
+        <h3>هویت فروشگاه</h3>
+        <p class="settings-hint">نام و معرفی کوتاه فروشگاه که در بخش‌های مختلف سایت نمایش داده می‌شود.</p>
+    </div>
+    <div class="store-settings-grid">
+        <label>نام فروشگاه
+            <input name="store_name" value="{{ old('store_name',$settings->store_name) }}" maxlength="150" required>
+        </label>
+        <label>شعار کوتاه فروشگاه
+            <input name="tagline" value="{{ old('tagline',$settings->tagline) }}" maxlength="255">
+        </label>
+    </div>
+</section>
+
+<section class="store-settings-section">
+    <div class="store-settings-section-heading">
+        <span class="eyebrow">BRAND & VISUALS</span>
+        <h3>هویت بصری فروشگاه</h3>
+        <p class="settings-hint">لوگو در سربرگ و فوتر استفاده می‌شود؛ تصویر ویترین در بخش اصلی صفحه اول نمایش داده می‌شود.</p>
+    </div>
+    <div class="store-settings-grid">
+        <label class="store-settings-upload">لوگوی فروشگاه
+            <small>فرمت‌های JPG، PNG، WebP یا AVIF · حداکثر ۲ مگابایت</small>
+            <input type="file" name="logo" accept="image/jpeg,image/png,image/webp,image/avif">
+        </label>
+        @if($settings->logo_path)
+            <div class="store-settings-preview">
+                <img class="settings-logo-preview" src="{{ asset('storage/'.$settings->logo_path) }}" alt="{{ $settings->store_name }}">
+                <label class="store-settings-remove"><input type="checkbox" name="remove_logo" value="1"> حذف لوگوی فعلی</label>
+            </div>
+        @endif
+        <label class="store-settings-upload store-settings-wide">تصویر اصلی ویترین صفحه اول
+            <small>تصویر PNG با پس‌زمینه شفاف پیشنهاد می‌شود · حداکثر ۵ مگابایت</small>
+            <input type="file" name="hero_image" accept="image/png">
+        </label>
+        @if($settings->hero_image_path)
+            <div class="store-settings-preview store-settings-wide">
+                <img class="settings-hero-preview" src="{{ asset('storage/'.$settings->hero_image_path) }}" alt="تصویر فعلی ویترین">
+                <label class="store-settings-remove"><input type="checkbox" name="remove_hero_image" value="1"> حذف تصویر فعلی ویترین</label>
+            </div>
+        @endif
+    </div>
+</section>
+
+<section class="store-settings-section">
+    <div class="store-settings-section-heading">
+        <span class="eyebrow">CONTACT INFORMATION</span>
+        <h3>راه‌های ارتباطی</h3>
+        <p class="settings-hint">این اطلاعات برای پشتیبانی مشتریان و نمایش در فوتر و صفحه تماس استفاده می‌شوند.</p>
+    </div>
+    <div class="store-settings-grid">
+        <label>شماره پشتیبانی
+            <input name="support_mobile" value="{{ old('support_mobile',$settings->support_mobile) }}" placeholder="09xxxxxxxxx" inputmode="numeric">
+        </label>
+        <label>ایمیل پشتیبانی
+            <input type="email" name="support_email" value="{{ old('support_email',$settings->support_email) }}">
+        </label>
+        <label class="store-settings-wide">نشانی فروشگاه
+            <textarea name="address" rows="3">{{ old('address',$settings->address) }}</textarea>
+        </label>
+    </div>
+</section>
+
+<div class="store-settings-submit">
+    <button class="button button-dark" type="submit">ذخیره مشخصات فروشگاه</button>
+</div>
 </form>
 </div>
 <div class="settings-tab-panel" id="settings-panel-card" role="tabpanel" hidden>
