@@ -76,6 +76,7 @@ class BaleUpdateDispatcher
             '👥 فهرست مشتریان' => 'customers.list',
             '🔎 جست‌وجوی مشتری' => 'customers.search',
             '📊 گزارش فروش امروز' => 'reports.today',
+            '📅 گزارش بازه دلخواه' => 'reports.range',
             '📉 گزارش موجودی' => 'inventory.low',
             '🏷 فهرست کدهای تخفیف' => 'discounts.list',
             '➕ ساخت کد تخفیف' => 'discounts.create',
@@ -252,6 +253,9 @@ class BaleUpdateDispatcher
             } elseif (preg_match('/^messages\\.reply\\.(\\d+)$/', $action, $match)) {
                 $handledBeforeStaffDispatch = true;
                 $this->promptContactMessageReply($bot, $user, $chatId, (int) $match[1]);
+            } elseif ($action === 'reports.range') {
+                $handledBeforeStaffDispatch = true;
+                $this->promptSalesReportRange($bot, $user, $chatId);
             } elseif ($action === 'settings.summary') {
                 $handledBeforeStaffDispatch = true;
                 $this->showStoreSettings($bot, $user, $chatId);
@@ -307,6 +311,8 @@ class BaleUpdateDispatcher
                 if (!$handledBeforeStaffDispatch) {
                 if ($text !== '' && $subscriber && in_array($subscriber->conversation_state, ['category.create', 'category.rename'], true)) {
                     $this->handleCategoryInput($bot, $user, $chatId, $text, $subscriber);
+                } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'reports.range') {
+                    $this->handleSalesReportRange($bot, $user, $chatId, $text, $subscriber);
                 } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'coupon.edit') {
                     $this->handleCouponInput($bot, $user, $chatId, $text, $subscriber);
                 } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'customer.search') {
@@ -795,6 +801,30 @@ class BaleUpdateDispatcher
         ]);
         $bot->sendMessage($chatId, 'نظر #'.$review->id.' '.($status === 'approved' ? 'تأیید' : 'رد').' شد. ✅');
         $this->showReviews($bot, $user, $chatId);
+    }
+
+    private function promptSalesReportRange(BaleBotService $bot, User $user, string|int $chatId): void
+    {
+        abort_unless($user->hasPermission('reports.view'), 403);
+        DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
+            'conversation_state' => 'reports.range', 'conversation_data' => null, 'updated_at' => now(),
+        ]);
+        $bot->sendMessage($chatId, 'بازه گزارش را به این شکل ارسال کن:\n2026-12-01|2026-12-11\nحداکثر بازه مجاز ۳۶۶ روز است.');
+    }
+
+    private function handleSalesReportRange(BaleBotService $bot, User $user, string|int $chatId, string $value, object $subscriber): void
+    {
+        abort_unless($user->hasPermission('reports.view'), 403);
+        $parts = array_map('trim', explode('|', $value));
+        if (count($parts) !== 2) {
+            $bot->sendMessage($chatId, 'فرمت تاریخ درست نیست. نمونه: 2026-12-01|2026-12-11');
+            return;
+        }
+        [$from, $to] = $parts;
+        $this->reports->range($bot, $user, $chatId, $from, $to);
+        DB::table('bale_subscribers')->where('id', $subscriber->id)->update([
+            'conversation_state' => null, 'conversation_data' => null, 'updated_at' => now(),
+        ]);
     }
 
     private function showContactMessages(BaleBotService $bot, User $user, string|int $chatId): void
