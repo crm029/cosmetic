@@ -57,7 +57,7 @@ class BaleNotificationService
             ->get(['id', 'bale_user_id']);
         foreach ($warehouses as $warehouse) {
             try { $this->bot->sendMessage((string) $warehouse->bale_user_id, $warehouseText); }
-            catch (\\Throwable $exception) {
+            catch (\Throwable $exception) {
                 Log::warning('Could not send warehouse Bale notification.', ['user_id' => $warehouse->id, 'exception' => get_class($exception)]);
             }
         }
