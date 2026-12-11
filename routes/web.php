@@ -121,7 +121,7 @@ Route::middleware(['auth','admin','permission:catalog.view'])->prefix('admin')->
  Route::put('/staff/{user}',[StaffController::class,'update'])->middleware('superadmin')->name('staff.update');
  Route::get('/messages',[AdminController::class,'messages'])->middleware('permission:reports.view')->name('messages');
  Route::patch('/messages/{message}/read',[AdminController::class,'markMessageRead'])->middleware('permission:reports.view')->name('messages.read');
- Route::get('/reports',[AdminController::class,'reports'])->middleware('permission:reports.view')->name('reports');
+ Route::get('/reports',[AdminController::class,'reports'])->middleware('permission:reports.view')->name('reports');\n Route::get('/reports/inventory',[InventoryReportController::class,'index'])->middleware('permission:inventory.view')->name('reports.inventory');
  Route::get('/customers',[AdminController::class,'customers'])->middleware('permission:orders.view')->name('customers');
  Route::get('/customers/{mobile}',[AdminController::class,'showCustomer'])->middleware('permission:orders.view')->name('customers.show');
  Route::get('/orders',[AdminController::class,'orders'])->middleware('permission:orders.view')->name('orders');
