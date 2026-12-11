@@ -7,6 +7,13 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 class StockReservationService {
  private function key($productId,$variantId): string { return ($variantId?'v'.$variantId:'p'.$productId); }
+ public function availableQuantity(Product $product, ?ProductVariant $variant = null): int {
+  $stock=(int)($variant?->stock ?? $product->stock);
+  $reserved=(int)DB::table('stock_reservations')->where('product_id',$product->id)
+   ->when($variant,fn($query)=>$query->where('product_variant_id',$variant->id),fn($query)=>$query->whereNull('product_variant_id'))
+   ->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now())->sum('quantity');
+  return max(0,$stock-$reserved);
+ }
  public function reserveForOrder(Order $order): void {
   $items=$order->items()->get()->groupBy(fn($item)=>$this->key($item->product_id,$item->product_variant_id));
   if($items->isEmpty())return;
