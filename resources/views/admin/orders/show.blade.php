@@ -41,6 +41,25 @@
 <form method="POST" action="{{ route('admin.orders.sms.retry',[$order,'delivery']) }}">@csrf<button class="button button-dark" type="submit">تلاش مجدد اعلان تحویل</button></form>
 @endif
 </div>@endif
+@if(isset($notificationDeliveries) && $notificationDeliveries->isNotEmpty())
+<div class="admin-panel">
+<h2>گزارش ارسال اعلان‌ها</h2>
+<div class="table-wrap"><table class="admin-table">
+<thead><tr><th>کانال</th><th>وضعیت</th><th>تلاش</th><th>گیرنده</th><th>زمان ارسال</th><th>جزئیات</th></tr></thead>
+<tbody>
+@foreach($notificationDeliveries as $delivery)
+<tr>
+<td>{{ $delivery->channel === 'bale' ? 'بله' : 'پیامک' }}</td>
+<td>{{ ['sent'=>'ارسال شد','failed'=>'ناموفق','sending'=>'در حال ارسال','pending'=>'در انتظار','skipped'=>'ارسال نشد'][$delivery->status] ?? $delivery->status }}</td>
+<td>{{ number_format($delivery->attempts) }}</td>
+<td>{{ $delivery->mobile_suffix ? '***'.$delivery->mobile_suffix : 'ثبت نشده' }}</td>
+<td>{{ $delivery->sent_at ? \Illuminate\Support\Carbon::parse($delivery->sent_at)->format('Y/m/d H:i:s') : '—' }}</td>
+<td>{{ $delivery->last_error ?: '—' }}</td>
+</tr>
+@endforeach
+</tbody></table></div>
+</div>
+@endif
 @if($order->payment_status==='paid' && !$order->stock_deducted_at && $order->status!=='refund_required')
 <form method="POST" action="{{ route('admin.orders.reconcile',$order) }}" class="order-status-form">
 @csrf
