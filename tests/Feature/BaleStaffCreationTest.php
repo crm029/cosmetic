@@ -107,6 +107,58 @@ class BaleStaffCreationTest extends TestCase
         ]);
     }
 
+    public function test_non_superadmin_only_delegates_permissions_they_already_have(): void
+    {
+        $actor = User::factory()->create([
+            'is_admin' => false,
+            'is_super_admin' => false,
+            'bale_user_id' => '666666',
+        ]);
+        $actor->roles()->attach(Role::where('name', 'warehouse')->firstOrFail());
+        $actor->permissions()->sync([
+            Permission::where('name', 'users.manage')->value('id'),
+            Permission::where('name', 'catalog.view')->value('id'),
+        ]);
+
+        $bot = app(BaleBotService::class);
+        app(BaleMenuService::class)->send($bot, $actor, '666666');
+        $dispatcher = app(BaleUpdateDispatcher::class);
+
+        $this->dispatchCallback($dispatcher, $bot, '666666', 'staff.create', 30);
+        $this->dispatchCallback($dispatcher, $bot, '666666', 'staff.create.role.seller', 31);
+        $this->dispatchMessage($dispatcher, $bot, '666666', 'فروشنده محدود', 32);
+        $this->dispatchMessage($dispatcher, $bot, '666666', '09123456780', 33);
+
+        $staff = User::where('mobile', '09123456780')->firstOrFail();
+
+        $this->assertTrue($staff->hasPermission('catalog.view'));
+        $this->assertFalse($staff->hasPermission('inventory.view'));
+        $this->assertFalse($staff->hasPermission('sales.create'));
+        $this->assertFalse($staff->hasPermission('users.manage'));
+        $this->assertFalse($staff->hasPermission('security.manage'));
+    }
+
+    public function test_bale_product_menu_does_not_offer_product_creation(): void
+    {
+        $actor = User::factory()->create([
+            'is_admin' => true,
+            'is_super_admin' => true,
+            'bale_user_id' => '555555',
+        ]);
+
+        $bot = app(BaleBotService::class);
+        app(BaleMenuService::class)->submenu($bot, $actor, '555555', 'products');
+
+        Http::assertSent(function ($request) {
+            if (!str_ends_with($request->url(), '/sendMessage')) return false;
+            $rows = data_get($request->data(), 'reply_markup.keyboard', []);
+            $labels = collect($rows)->flatten(1)->pluck('text')->all();
+
+            return in_array('🔎 جست‌وجو و مشاهده محصول', $labels, true)
+                && !in_array('➕ افزودن محصول', $labels, true);
+        });
+    }
+
     public function test_non_superadmin_cannot_create_an_admin_role_from_bale(): void
     {
         $actor = User::factory()->create([
