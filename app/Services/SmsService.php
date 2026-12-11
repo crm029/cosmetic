@@ -156,7 +156,16 @@ class SmsService
             return false;
         }
 
-        return $this->sendMessageToMobile($order->recipient_mobile, $message);
+        $eventKey = 'order:'.$order->id.':notification:'.hash('sha256', $message);
+
+        $delivery = app(NotificationDispatcher::class)->dispatch(
+            $order->user,
+            $order->recipient_mobile,
+            $eventKey,
+            $message
+        );
+
+        return (bool) $delivery['sent'];
     }
 
     private function orderReference(Order $order): string
