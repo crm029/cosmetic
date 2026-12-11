@@ -27,3 +27,7 @@ Schedule::call(fn () => App\Models\PhoneVerification::where('expires_at', '<', n
  ->daily()
  ->name('prune-expired-phone-verifications')
  ->withoutOverlapping();
+
+
+// Deliver customer SMS notifications deferred during 22:00-08:00 Tehran time.
+Schedule::command('notifications:send-queued')->everyMinute()->withoutOverlapping();
