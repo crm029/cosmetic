@@ -147,6 +147,47 @@ class BaleWebhookTest extends TestCase
         );
     }
 
+    public function test_staff_permission_change_refreshes_menu_before_old_action_runs(): void
+    {
+        Http::fake(['https://tapi.bale.ai/*' => Http::response(['ok' => true, 'result' => []], 200)]);
+
+        IntegrationSetting::current()->update([
+            'bale_bot_enabled' => true,
+            'bale_bot_token' => 'test-token',
+            'bale_webhook_secret' => str_repeat('a', 40),
+        ]);
+
+        $user = User::factory()->create(['bale_user_id' => '654321']);
+        $role = Role::where('name', 'warehouse')->firstOrFail();
+        $user->roles()->attach($role);
+
+        $permission = $role->permissions()->firstOrFail();
+        $bot = app(BaleBotService::class);
+        app(\App\Services\Bale\BaleMenuService::class)->send($bot, $user, '654321');
+
+        $role->permissions()->detach($permission->id);
+
+        $payload = [
+            'update_id' => 105,
+            'callback_query' => [
+                'id' => 'callback-105',
+                'from' => ['id' => 654321],
+                'data' => 'inventory.low',
+                'message' => [
+                    'chat' => ['id' => 654321, 'type' => 'private'],
+                ],
+            ],
+        ];
+
+        app(BaleUpdateDispatcher::class)->dispatch($payload, $bot);
+
+        Http::assertSent(fn ($request) =>
+            str_ends_with($request->url(), '/sendMessage')
+            && (string) $request['chat_id'] === '654321'
+            && str_contains($request['text'], 'دسترسی‌های نقش')
+        );
+    }
+
     public function test_linked_active_staff_receives_permission_aware_menu(): void
     {
         Http::fake(['https://tapi.bale.ai/*' => Http::response(['ok' => true, 'result' => []], 200)]);
