@@ -115,7 +115,18 @@ class BaleUpdateDispatcher
             }
 
             $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $senderId)->first();
-            if ($action === 'conversation.cancel') {
+            if ($action === 'superadmin.deploy') {
+                abort_unless($user->is_super_admin, 403);
+                $bot->sendMessage($chatId, '⚠️ درخواست انتشار نسخه جدید سایت ثبت شود؟', [
+                    'inline_keyboard' => [
+                        [['text' => '✅ بله، ثبت درخواست انتشار', 'callback_data' => 'superadmin.deploy.confirm']],
+                        [['text' => 'لغو', 'callback_data' => 'conversation.cancel']],
+                    ],
+                ]);
+            } elseif ($action === 'superadmin.deploy.confirm') {
+                abort_unless($user->is_super_admin, 403);
+                $this->requestDeploymentFromBale($bot, $user, $chatId);
+            } elseif ($action === 'conversation.cancel') {
                 DB::table('bale_subscribers')->where('bale_user_id', (string) $senderId)->update([
                     'conversation_state' => null,
                     'conversation_data' => null,
@@ -228,6 +239,44 @@ class BaleUpdateDispatcher
             }
             throw $exception;
         }
+    }
+
+    private function requestDeploymentFromBale(BaleBotService $bot, User $user, string|int $chatId): void
+    {
+        abort_unless($user->is_active && $user->is_super_admin, 403);
+
+        $requestFile = dirname(base_path()).DIRECTORY_SEPARATOR.'.cosmetic-deploy-request';
+        $handle = @fopen($requestFile, 'x');
+        if (!$handle) {
+            $bot->sendMessage($chatId, 'درخواست انتشار دیگری در صف است یا فایل درخواست در دسترس نیست. پس از پایان عملیات قبلی دوباره تلاش کن.');
+            return;
+        }
+
+        $written = false;
+        try {
+            $written = fwrite($handle, now()->toIso8601String()) !== false;
+            if (!fclose($handle)) $written = false;
+        } catch (\\Throwable $exception) {
+            fclose($handle);
+            @unlink($requestFile);
+            throw $exception;
+        }
+
+        if (!$written) {
+            @unlink($requestFile);
+            $bot->sendMessage($chatId, 'ثبت درخواست انتشار ناموفق بود. لطفاً بعداً دوباره تلاش کن.');
+            return;
+        }
+
+        AdminAuditLog::create([
+            'user_id' => $user->id,
+            'source' => 'bale',
+            'action' => 'deploy.requested',
+            'metadata' => ['requested_at' => now()->toIso8601String()],
+        ]);
+
+        Log::info('Deployment requested from Bale by superadmin.', ['user_id' => $user->id]);
+        $bot->sendMessage($chatId, 'درخواست انتشار نسخه جدید با موفقیت ثبت شد. اجرای انتشار توسط سرویس دیپلوی سرور انجام می‌شود. ✅');
     }
 
     private function sendPhoneRequest(string $baleUserId, BaleBotService $bot): void
