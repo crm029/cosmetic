@@ -179,10 +179,12 @@ class BaleMenuService
 
             case 'categories':
                 $add('📂 فهرست دسته‌بندی‌ها', 'categories.view');
+                $add('➕ افزودن دسته‌بندی', 'categories.manage');
                 break;
 
             case 'customers':
                 $add('👥 فهرست مشتریان', 'orders.view');
+                $add('🔎 جست‌وجوی مشتری', 'orders.view');
                 break;
 
             case 'reports':
