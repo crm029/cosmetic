@@ -25,7 +25,7 @@ class HomePageTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        \\Illuminate\\Support\\Carbon::setTestNow(\\Illuminate\\Support\\Carbon::parse('2026-12-11 12:00:00', 'Asia/Tehran'));
+        \Illuminate\Support\Carbon::setTestNow(\Illuminate\Support\Carbon::parse('2026-12-11 12:00:00', 'Asia/Tehran'));
 
         IntegrationSetting::current()->update([
             'zarinpal_enabled' => true,
