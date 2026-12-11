@@ -68,6 +68,10 @@ class NotificationDispatcher
             }
         }
 
+        if ($preferredChannel === 'sms') {
+            $this->recordSkipped($eventKey, 'bale', $user, $logMobile, 'user_selected_sms');
+        }
+
         if ($preferredChannel !== 'sms' && filled($chatId)) {
             if (!$baleAllowed) {
                 $this->recordSkipped($eventKey, 'bale', $user, $logMobile, 'marketing_opt_in_required');
