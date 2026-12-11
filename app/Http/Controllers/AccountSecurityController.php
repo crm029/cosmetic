@@ -47,7 +47,7 @@ class AccountSecurityController extends Controller
 
         // Keep the response identical whether or not the account exists.
         if ($user) {
-            $last = PhoneVerification::where('mobile', $mobile)->latest()->first();
+            $last = PhoneVerification::where('mobile', $mobile)->where('purpose', 'password_reset')->latest()->first();
             if ($last && $last->created_at->gt(now()->subSeconds(60))) {
                 return back()->withErrors(['mobile' => 'برای دریافت کد جدید کمی صبر کنید.'])->withInput();
             }
@@ -59,9 +59,10 @@ class AccountSecurityController extends Controller
                 return back()->withErrors(['mobile' => $sent['message']])->withInput();
             }
 
-            PhoneVerification::where('mobile', $mobile)->whereNull('consumed_at')->delete();
+            PhoneVerification::where('mobile', $mobile)->where('purpose', 'password_reset')->whereNull('consumed_at')->delete();
             PhoneVerification::create([
                 'mobile' => $mobile,
+                'purpose' => 'password_reset',
                 'code_hash' => Hash::make($code),
                 'expires_at' => now()->addMinutes(5),
             ]);
@@ -86,6 +87,7 @@ class AccountSecurityController extends Controller
 
         $result = DB::transaction(function () use ($data) {
             $verification = PhoneVerification::where('mobile', $data['mobile'])
+                ->where('purpose', 'password_reset')
                 ->whereNull('consumed_at')->latest()->lockForUpdate()->first();
 
             if (!$verification || $verification->expires_at->isPast() || $verification->attempts >= 5) {
@@ -109,10 +111,10 @@ class AccountSecurityController extends Controller
                 'remember_token' => Str::random(60),
             ])->save();
 
-            return null;
+            return ['role' => $user->isStaffAccount() ? 'staff' : 'customer'];
         });
 
-        if ($result) {
+        if (is_string($result)) {
             return back()->withErrors(['code' => $result])->withInput(['mobile' => $data['mobile']]);
         }
 
@@ -124,6 +126,7 @@ class AccountSecurityController extends Controller
             $request->session()->regenerateToken();
         }
 
-        return redirect()->route('customer.login')->with('success', 'رمز عبور با موفقیت بازنشانی شد. اکنون با رمز جدید وارد شوید.');
+        $destination = $result['role'] === 'staff' ? 'admin.login' : 'customer.login';
+        return redirect()->route($destination)->with('success', 'رمز عبور با موفقیت بازنشانی شد. اکنون با رمز جدید وارد شوید.');
     }
 }
