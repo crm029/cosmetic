@@ -1,20 +1,41 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\\Http\\Controllers;
 
-use App\Models\AdminAuditLog;
-use App\Models\Permission;
-use App\Models\Role;
-use App\Models\User;
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
-use Illuminate\View\View;
+use App\\Models\\AdminAuditLog;
+use App\\Models\\Permission;
+use App\\Models\\Role;
+use App\\Models\\User;
+use Illuminate\\Http\\Request;
+use Illuminate\\Validation\\Rule;
+use Illuminate\\View\\View;
 
 class StaffController extends Controller
 {
+    private function canManageTarget(User $actor, User $target): bool
+    {
+        if ($target->is_super_admin || $target->is($actor)) {
+            return false;
+        }
+
+        if ($actor->is_super_admin) {
+            return true;
+        }
+
+        return !$target->is_admin && !$target->hasRole('admin');
+    }
+
     private function usersQuery(Request $request)
     {
+        $actor = $request->user();
         $query = User::with('roles')->orderBy('name');
+
+        if (!$actor->is_super_admin) {
+            $query->where('is_super_admin', false)
+                ->where('is_admin', false)
+                ->whereDoesntHave('roles', fn ($roles) => $roles->where('name', 'admin'));
+        }
+
         $term = trim((string) $request->query('q', ''));
 
         if ($term !== '') {
@@ -29,9 +50,13 @@ class StaffController extends Controller
 
     private function pageData(Request $request): array
     {
+        $roleNames = $request->user()->is_super_admin
+            ? ['admin', 'warehouse', 'seller']
+            : ['warehouse', 'seller'];
+
         return [
             'users' => $this->usersQuery($request)->paginate(30)->withQueryString(),
-            'roles' => Role::whereIn('name', ['admin', 'warehouse', 'seller'])->orderBy('id')->get(),
+            'roles' => Role::whereIn('name', $roleNames)->orderBy('id')->get(),
         ];
     }
 
@@ -52,15 +77,20 @@ class StaffController extends Controller
 
     public function update(Request $request, User $user)
     {
-        abort_if($user->is_super_admin, 403, 'حساب سوپرادمین از این بخش قابل تغییر نیست.');
+        $actor = $request->user();
+        abort_unless($this->canManageTarget($actor, $user), 403, 'شما فقط مجاز به مدیریت کارکنان زیرمجموعه خود هستید.');
+
+        $allowedRoles = $actor->is_super_admin
+            ? ['admin', 'warehouse', 'seller']
+            : ['warehouse', 'seller'];
 
         $data = $request->validate([
-            'role_id' => ['nullable', 'integer', Rule::exists('roles', 'id')->whereIn('name', ['admin', 'warehouse', 'seller'])],
+            'role_id' => ['nullable', 'integer', Rule::exists('roles', 'id')->whereIn('name', $allowedRoles)],
             'is_active' => ['required', 'boolean'],
         ]);
 
         $role = !empty($data['role_id'])
-            ? Role::whereIn('name', ['admin', 'warehouse', 'seller'])->findOrFail($data['role_id'])
+            ? Role::whereIn('name', $allowedRoles)->findOrFail($data['role_id'])
             : null;
 
         $oldRoleIds = $user->roles()->pluck('roles.id')->all();
@@ -72,14 +102,12 @@ class StaffController extends Controller
         ])->save();
         $user->roles()->sync($newRoleIds);
 
-        // A role change starts with no permissions. An administrator must grant
-        // each required capability explicitly on the permissions screen.
         if ($oldRoleIds !== $newRoleIds) {
             $user->permissions()->detach();
         }
 
         AdminAuditLog::create([
-            'user_id' => $request->user()->id,
+            'user_id' => $actor->id,
             'source' => 'web',
             'action' => 'staff.access.updated',
             'subject_type' => User::class,
@@ -97,16 +125,17 @@ class StaffController extends Controller
 
     public function editPermissions(Request $request, User $user): View
     {
+        $actor = $request->user();
         abort_unless($user->isStaffAccount(), 403, 'ابتدا باید برای کاربر یک نقش عملیاتی تعیین شود.');
-        abort_if($user->is_super_admin, 403, 'دسترسی سوپرادمین قابل ویرایش نیست.');
+        abort_unless($this->canManageTarget($actor, $user), 403, 'شما اجازه مدیریت دسترسی این حساب را ندارید.');
 
         $permissions = Permission::query()
-            ->when(!$request->user()->is_super_admin, fn ($query) => $query->whereNotIn('name', ['users.manage', 'security.manage']))
+            ->when(!$actor->is_super_admin, fn ($query) => $query->whereNotIn('name', ['users.manage', 'security.manage']))
             ->orderBy('id')
             ->get();
 
-        if (!$request->user()->is_super_admin) {
-            $allowedIds = $request->user()->permissions()->pluck('permissions.id')->all();
+        if (!$actor->is_super_admin) {
+            $allowedIds = $actor->permissions()->pluck('permissions.id')->all();
             $permissions = $permissions->whereIn('id', $allowedIds)->values();
         }
 
@@ -118,8 +147,9 @@ class StaffController extends Controller
 
     public function updatePermissions(Request $request, User $user)
     {
+        $actor = $request->user();
         abort_unless($user->isStaffAccount(), 403, 'ابتدا باید برای کاربر یک نقش عملیاتی تعیین شود.');
-        abort_if($user->is_super_admin, 403, 'دسترسی سوپرادمین قابل ویرایش نیست.');
+        abort_unless($this->canManageTarget($actor, $user), 403, 'شما اجازه تغییر دسترسی این حساب را ندارید.');
 
         $data = $request->validate([
             'permissions' => ['nullable', 'array'],
@@ -127,15 +157,14 @@ class StaffController extends Controller
         ]);
 
         $selectedIds = collect($data['permissions'] ?? [])->map(fn ($id) => (int) $id)->unique()->values();
-        $actor = $request->user();
-
         $allowedQuery = Permission::query();
+
         if (!$actor->is_super_admin) {
             $allowedQuery->whereNotIn('name', ['users.manage', 'security.manage'])
                 ->whereIn('id', $actor->permissions()->pluck('permissions.id'));
         }
-        $allowedIds = $allowedQuery->pluck('id');
 
+        $allowedIds = $allowedQuery->pluck('id');
         abort_unless($selectedIds->diff($allowedIds)->isEmpty(), 403, 'امکان اعطای دسترسی بالاتر از سطح مجاز شما وجود ندارد.');
 
         $user->permissions()->sync($selectedIds->all());
