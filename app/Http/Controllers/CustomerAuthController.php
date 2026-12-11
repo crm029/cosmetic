@@ -101,7 +101,9 @@ class CustomerAuthController extends Controller {
   $data=$request->validate([
    'name'=>['required','string','max:120'],
    'email'=>['nullable','email','max:190','unique:users,email,'.auth()->id()],
+   'sms_marketing_opt_in'=>['nullable','boolean'],
   ]);
+  $data['sms_marketing_opt_in']=$request->boolean('sms_marketing_opt_in');
   auth()->user()->update($data);
   return back()->with('success','اطلاعات پروفایل با موفقیت به‌روزرسانی شد.');
  }
