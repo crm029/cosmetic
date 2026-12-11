@@ -485,7 +485,7 @@ class BaleUpdateDispatcher
                 $buttons[] = [['text' => '✅ علامت‌گذاری خوانده‌شده #'.$message->id, 'callback_data' => 'message.read.'.$message->id]];
             }
         }
-        $bot->sendMessage($chatId, implode("\n\n—\n\n", $lines), ['inline_keyboard' => $buttons]);
+        $bot->sendMessage($chatId, implode("\n\n—\n\n", $lines), $buttons ? ['inline_keyboard' => $buttons] : []);
     }
 
     private function markContactMessageRead(BaleBotService $bot, User $user, string|int $chatId, int $messageId): void
