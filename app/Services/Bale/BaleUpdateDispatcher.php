@@ -1527,7 +1527,25 @@ class BaleUpdateDispatcher
                 ]
             );
 
-            $bot->sendMessage($chatId, 'شماره ثبت شد؛ اما برای اتصال حساب سایت، ابتدا وارد حساب کاربری‌ات در سایت شو و از بخش اتصال بله، لینک امن یک‌بارمصرف را تأیید کن. اشتراک‌گذاری شماره به‌تنهایی حساب سایت را متصل نمی‌کند.');
+            DB::table('bale_link_tokens')
+                ->where('bale_user_id', $senderId)
+                ->whereNull('consumed_at')
+                ->update(['expires_at' => now(), 'updated_at' => now()]);
+
+            $plainToken = \Illuminate\Support\Str::random(64);
+            DB::table('bale_link_tokens')->insert([
+                'bale_user_id' => $senderId,
+                'token_hash' => hash('sha256', $plainToken),
+                'expires_at' => now()->addMinutes(15),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $link = route('bale.connect.show', ['token' => $plainToken], true);
+            $bot->sendMessage($chatId,
+                'شماره ثبت شد؛ اما برای حفظ امنیت، حساب سایت هنوز متصل نشده است. وارد حساب خودت شو و لینک یک‌بارمصرف زیر را تأیید کن. این لینک تا ۱۵ دقیقه معتبر است و اشتراک‌گذاری شماره به‌تنهایی حساب را متصل نمی‌کند.',
+                ['inline_keyboard' => [[['text' => '🔐 ورود و اتصال امن حساب سایت', 'url' => $link]]]]
+            );
             return;
         }
 
