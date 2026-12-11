@@ -32,8 +32,8 @@
  <div class="announcement">{{ $storeSettings->tagline ?: 'زیبایی، از جزئیات آغاز می‌شود' }} <span>✦</span> پنل مدیریت فروشگاه</div>
  <header class="site-header">
   <a class="brand" href="{{ route('home') }}">@if($storeSettings->logo_path)<img class="brand-logo" src="{{ asset('storage/'.$storeSettings->logo_path) }}" alt="{{ $storeSettings->store_name }}">@else<span class="brand-mark">T</span>@endif<span>{{ $storeSettings->store_name }}<small>ADMINISTRATION</small></span></a>
-  <nav class="main-nav"><a href="{{ route('home') }}">مشاهده سایت</a>@if(auth()->user()->hasPermission('reports.view'))<a href="{{ route('admin.dashboard') }}">داشبورد</a>@elseif(auth()->user()->hasPermission('sales.create'))<a href="{{ route('admin.pos') }}">فروش حضوری</a>@endif</nav>
-  <div class="header-actions"><a href="{{ route('admin.profile') }}">پروفایل و امنیت حساب</a>@if(auth()->user()->hasPermission('reports.view'))<a href="{{ route('admin.dashboard') }}">پنل مدیریت</a>@elseif(auth()->user()->hasPermission('sales.create'))<a href="{{ route('admin.pos') }}">پنل فروش</a>@endif</div>
+  <nav class="main-nav"><a href="{{ route('home') }}">مشاهده سایت</a><a href="{{ route('admin.dashboard') }}">ورود به پنل کارکنان</a></nav>
+  <div class="header-actions"><a href="{{ route('admin.profile') }}">پروفایل و امنیت حساب</a><a href="{{ route('admin.dashboard') }}">پنل کارکنان</a></div>
  </header>
 @endif
 @if(session('success'))<div class="global-notice">{{ session('success') }}</div>@endif
@@ -43,7 +43,7 @@
   <aside class="admin-sidebar" aria-label="منوی مدیریت">
    <div class="admin-sidebar-brand"><span class="admin-sidebar-mark">T</span><div><b>TAHA COSMETIC</b><small>CONTROL PANEL</small></div></div>
    <div class="admin-sidebar-label">مدیریت فروشگاه</div>
-   @if(auth()->user()->hasPermission('reports.view'))<a class="admin-side-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}"><span>▦</span> نمای کلی</a>@endif
+   @if(auth()->user()->hasPermission('reports.view'))<a class="admin-side-link {{ request()->routeIs('admin.overview') ? 'active' : '' }}" href="{{ route('admin.overview') }}"><span>▦</span> نمای کلی</a>@else<a class="admin-side-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}"><span>▦</span> صفحه اصلی پنل</a>@endif
    @if(auth()->user()->hasPermission('orders.view'))<a class="admin-side-link {{ request()->routeIs('admin.orders*') ? 'active' : '' }}" href="{{ route('admin.orders') }}"><span>▤</span> سفارش‌ها <i>{{ \App\Models\Order::where('status','processing')->where('payment_status','paid')->count() }}</i></a>@endif
    @if(auth()->user()->hasPermission('catalog.view'))<a class="admin-side-link {{ request()->routeIs('admin.products*') ? 'active' : '' }}" href="{{ route('admin.products') }}"><span>◇</span> محصولات</a>@endif
    @if(auth()->user()->hasPermission('catalog.view'))<a class="admin-side-link {{ request()->routeIs('admin.categories*') ? 'active' : '' }}" href="{{ route('admin.categories') }}"><span>▧</span> دسته‌بندی‌ها</a>@endif
