@@ -27,6 +27,12 @@ return new class extends Migration
             );
         }
 
+        // Existing administrator accounts retain the ability to manage staff access.
+        $manageUsersId = DB::table('permissions')->where('name', 'users.manage')->value('id');
+        DB::table('users')->where('is_admin', true)->pluck('id')->each(
+            fn ($userId) => DB::table('permission_user')->insertOrIgnore(['user_id' => $userId, 'permission_id' => $manageUsersId])
+        );
+
         // Preserve the effective access of staff who already had a role before
         // switching authorization to explicit per-user grants.
         DB::table('role_user')
