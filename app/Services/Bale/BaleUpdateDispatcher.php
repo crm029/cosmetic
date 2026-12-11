@@ -386,7 +386,7 @@ class BaleUpdateDispatcher
 
     private function showSupportInbox(BaleBotService $bot, User $user, string|int $chatId): void
     {
-        abort_unless($user->hasPermission('support.manage'), 403);
+        abort_unless($user->hasRole('admin') && !$user->is_super_admin && $user->hasPermission('support.manage'), 403);
         $tickets = SupportTicket::whereIn('status', ['open', 'in_progress'])->latest()->limit(8)->get();
         if ($tickets->isEmpty()) {
             $bot->sendMessage($chatId, 'تیکت بازی در صندوق پشتیبانی وجود ندارد.');
@@ -402,7 +402,7 @@ class BaleUpdateDispatcher
 
     private function replyToTicketFromBale(BaleBotService $bot, User $user, string|int $chatId, string $reply, array $data): void
     {
-        abort_unless($user->hasPermission('support.manage'), 403);
+        abort_unless($user->hasRole('admin') && !$user->is_super_admin && $user->hasPermission('support.manage'), 403);
         $ticket = SupportTicket::findOrFail((int) ($data['ticket_id'] ?? 0));
         $ticket->update([
             'status' => 'answered',
