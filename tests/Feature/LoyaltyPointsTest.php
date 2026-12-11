@@ -6,6 +6,8 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\User;
+use App\Models\LoyaltyProgramSetting;
+use App\Services\LoyaltyRewardService;
 use App\Services\OrderFulfillmentService;
 use App\Services\StockReservationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -110,4 +112,52 @@ class LoyaltyPointsTest extends TestCase
         $this->assertTrue(app(OrderFulfillmentService::class)->deductStock($order));
         $this->assertDatabaseCount('loyalty_point_transactions', 0);
     }
+    public function test_login_reward_is_granted_only_once_per_day(): void
+    {
+        $user = User::create(['name' => 'ورود روزانه', 'mobile' => '09123456781', 'password' => 'a-secure-test-password', 'is_admin' => false]);
+        LoyaltyProgramSetting::current()->update(['login_enabled' => true, 'login_points' => 3]);
+
+        $rewards = app(LoyaltyRewardService::class);
+        $rewards->awardLogin($user);
+        $rewards->awardLogin($user);
+
+        $this->assertSame(3, (int) $user->fresh()->loyalty_points);
+        $this->assertDatabaseCount('loyalty_point_transactions', 1);
+    }
+
+    public function test_referral_registration_rewards_both_customers_once(): void
+    {
+        $referrer = User::create(['name' => 'صاحب معرف', 'mobile' => '09123456782', 'password' => 'a-secure-test-password', 'is_admin' => false]);
+        LoyaltyProgramSetting::current()->update([
+            'referral_new_enabled' => true,
+            'referral_new_points' => 7,
+            'referral_owner_enabled' => true,
+            'referral_owner_points' => 11,
+        ]);
+
+        $newUser = User::create([
+            'name' => 'ثبت‌نام جدید',
+            'mobile' => '09123456783',
+            'password' => 'a-secure-test-password',
+            'is_admin' => false,
+            'referred_by_user_id' => $referrer->id,
+        ]);
+
+        $this->assertSame(7, (int) $newUser->fresh()->loyalty_points);
+        $this->assertSame(11, (int) $referrer->fresh()->loyalty_points);
+        $this->assertDatabaseCount('loyalty_point_transactions', 2);
+    }
+
+    public function test_bale_link_reward_is_granted_once_when_account_is_linked(): void
+    {
+        $user = User::create(['name' => 'عضو بله', 'mobile' => '09123456784', 'password' => 'a-secure-test-password', 'is_admin' => false]);
+        LoyaltyProgramSetting::current()->update(['bale_enabled' => true, 'bale_points' => 13]);
+
+        $user->forceFill(['bale_user_id' => 'bale-user-123'])->save();
+        $user->forceFill(['bale_user_id' => 'bale-user-123'])->save();
+
+        $this->assertSame(13, (int) $user->fresh()->loyalty_points);
+        $this->assertDatabaseCount('loyalty_point_transactions', 1);
+    }
+
 }
