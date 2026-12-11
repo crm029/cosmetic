@@ -1,12 +1,12 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Models\\ContactMessage;
-use App\\Models\\SupportTicket;
-use App\\Services\\Bale\\BaleNotificationService;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Tests\\TestCase;
+use App\Models\ContactMessage;
+use App\Models\SupportTicket;
+use App\Services\Bale\BaleNotificationService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 class PublicContactFormTest extends TestCase
 {
