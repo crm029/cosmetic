@@ -9,6 +9,7 @@ use App\Models\Coupon;
 use App\Models\LoyaltyProgramSetting;
 use App\Models\Order;
 use App\Models\Permission;
+use App\Models\Product;
 use App\Models\ProductReview;
 use App\Models\Role;
 use App\Models\StoreSetting;
