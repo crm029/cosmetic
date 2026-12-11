@@ -32,7 +32,7 @@ class BaleOrderService
 
     public function detail(BaleBotService $bot, User $user, string|int $chatId, int $orderId): void
     {
-        abort_unless($user->hasPermission('orders.view') && ($user->is_super_admin || $user->hasRole('admin') || $user->hasRole('warehouse')), 403);
+        abort_unless($user->hasPermission('orders.view'), 403);
         $order = Order::with('items')->findOrFail($orderId);
         $isManager = $user->is_super_admin || $user->hasRole('admin');
         $lines = $order->items->map(function ($item) use ($isManager) {
