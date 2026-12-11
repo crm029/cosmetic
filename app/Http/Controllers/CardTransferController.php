@@ -149,6 +149,28 @@ class CardTransferController extends Controller
                 ]);
 
                 $fulfillment->deductStock($locked->fresh());
+                $orderId = $locked->id;
+                DB::afterCommit(function () use ($orderId) {
+                    $fresh = Order::with('user')->find($orderId);
+                    if ($fresh) app(\App\Services\SmsService::class)->sendOrderPaidOnce($fresh);
+                });
+            } else {
+                $orderId = $locked->id;
+                $reason = $data['note'] ?? 'بدون توضیح';
+                DB::afterCommit(function () use ($orderId, $reason) {
+                    $fresh = Order::with('user')->find($orderId);
+                    if (!$fresh) return;
+                    app(\App\Services\NotificationDispatcher::class)->dispatch(
+                        $fresh->user,
+                        $fresh->user?->mobile,
+                        'order:'.$fresh->id.':receipt-rejected:'.optional($fresh->receipt_reviewed_at)->timestamp,
+                        'رسید پرداخت سفارش '.$fresh->order_number.' تأیید نشد. دلیل: '.$reason,
+                        false,
+                        'bale',
+                        $fresh->recipient_mobile ?: $fresh->mobile,
+                        'رسید سفارش '.$fresh->order_number.' رد شد. با پشتیبانی تماس بگیرید.'
+                    );
+                });
             }
 
             AdminAuditLog::create([
