@@ -71,6 +71,8 @@ class CardTransferController extends Controller
             throw $exception;
         }
 
+        app(\App\Services\Bale\BaleNotificationService::class)->notifyReceiptUploaded($order->fresh());
+
         return back()->with('success', 'رسید دریافت شد و پس از بررسی کارشناسان نتیجه اعلام می‌شود.');
     }
 
@@ -87,6 +89,26 @@ class CardTransferController extends Controller
             $order->receipt_path,
             'receipt-'.$order->order_number.'.'.pathinfo($order->receipt_path, PATHINFO_EXTENSION)
         );
+    }
+
+    public function previewForBale(Order $order)
+    {
+        abort_unless(
+            $order->payment_method === 'card_to_card'
+            && $order->receipt_path
+            && $order->receipt_status === 'pending'
+            && Storage::disk('local')->exists($order->receipt_path),
+            404
+        );
+
+        $mime = Storage::disk('local')->mimeType($order->receipt_path) ?: 'application/octet-stream';
+        abort_unless(in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'], true), 404);
+
+        return response()->file(Storage::disk('local')->path($order->receipt_path), [
+            'Content-Type' => $mime,
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function review(Request $request, Order $order, OrderFulfillmentService $fulfillment)

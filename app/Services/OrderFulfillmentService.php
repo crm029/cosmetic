@@ -14,7 +14,7 @@ class OrderFulfillmentService {
  }
  private function key($productId,$variantId): string { return ($variantId?'v'.$variantId:'p'.$productId); }
  public function deductStock(Order $order): bool {
-  return DB::transaction(function()use($order){
+  $result = DB::transaction(function()use($order){
    $lockedOrder=Order::whereKey($order->id)->lockForUpdate()->first();if(!$lockedOrder)return false;
    if($lockedOrder->stock_deducted_at)return true;
    if($lockedOrder->payment_status!=='paid'||$lockedOrder->status==='refund_required')return false;
@@ -66,5 +66,13 @@ class OrderFulfillmentService {
    }
    $this->changeStatus($lockedOrder,'processing','پرداخت و کسر موجودی سفارش با موفقیت تأیید شد.');return true;
   });
+  if ($result) {
+   $orderId = $order->id;
+   DB::afterCommit(function () use ($orderId) {
+    $freshOrder = Order::with('items')->find($orderId);
+    if ($freshOrder) app(\App\Services\Bale\BaleNotificationService::class)->notifyOrderPaid($freshOrder);
+   });
+  }
+  return $result;
  }
 }

@@ -5,6 +5,7 @@ namespace App\Services\Bale;
 use App\Models\AdminAuditLog;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\SupportTicket;
 use App\Models\User;
 use App\Services\BaleBotService;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,8 @@ class BaleUpdateDispatcher
         private readonly BaleInventoryService $inventory,
         private readonly BaleReportService $reports,
         private readonly BaleProductService $products,
+        private readonly BaleNotificationService $notifications,
+        private readonly BalePosService $pos,
     ) {
     }
 
@@ -43,16 +46,31 @@ class BaleUpdateDispatcher
         }
 
         $user = User::where('bale_user_id', (string) $senderId)->first();
+        $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $senderId)->first();
 
         if (!$user) {
-            $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $senderId)->first();
-
             if (!$subscriber || !filled($subscriber->mobile)) {
                 $this->sendPhoneRequest((string) $senderId, $bot);
             } elseif ($action === 'customer.products') {
                 $this->sendCustomerProducts($bot, $chatId);
             } elseif ($action === 'customer.orders') {
                 $bot->sendMessage($chatId, 'برای مشاهده سفارش‌ها، ابتدا در سایت ثبت‌نام یا وارد حساب کاربری‌ات شو.');
+            } elseif ($action === 'customer.support') {
+                DB::table('bale_subscribers')->where('bale_user_id', (string) $senderId)
+                    ->update(['support_mode' => true, 'updated_at' => now()]);
+                $bot->sendMessage($chatId, 'پیام خود را در یک پیام برای پشتیبانی بنویس. تیکت فقط برای مدیر فروشگاه ارسال می‌شود.');
+            } elseif ($text !== '' && $subscriber && $subscriber->support_mode) {
+                $ticket = $this->createTicket(
+                    null,
+                    (string) $senderId,
+                    (string) ($subscriber->mobile ?? ''),
+                    (string) data_get($message, 'from.first_name', 'مشتری بله'),
+                    $text,
+                    $bot
+                );
+                DB::table('bale_subscribers')->where('bale_user_id', (string) $senderId)
+                    ->update(['support_mode' => false, 'updated_at' => now()]);
+                $bot->sendMessage($chatId, 'تیکت پشتیبانی شما با شماره #'.$ticket->id.' ثبت شد. مدیر فروشگاه مطلع شد.');
             } else {
                 $this->sendGuestMainMenu((string) $senderId, $bot);
             }
@@ -71,31 +89,75 @@ class BaleUpdateDispatcher
                 return;
             }
 
-            if (!$user->isStaffAccount()) {
-                $this->menu->rememberCurrentAccess($user, $chatId);
-                $this->customerUpdate($bot, $user, $chatId, $text, $action);
-            } elseif ($text === '/start' || $action === 'menu') {
-                $this->menu->send($bot, $user, $chatId);
-            } elseif ($action === 'orders.pending') {
-                $this->orders->pending($bot, $user, $chatId);
-            } elseif ($action === 'receipts.pending') {
-                $this->receipts->pending($bot, $user, $chatId);
-            } elseif ($action === 'inventory.low') {
-                $this->inventory->lowStock($bot, $user, $chatId);
-            } elseif ($action === 'reports.today') {
-                $this->reports->today($bot, $user, $chatId);
-            } elseif ($action === 'products.search') {
-                $this->products->prompt($bot, $user, $chatId);
-            } elseif ($action === 'link.pos') {
-                $bot->sendMessage($chatId, 'ثبت فروش حضوری:', ['inline_keyboard' => [[['text' => 'ورود به صفحه ثبت فروش', 'url' => route('admin.pos', [], true)]]]]);
-            } elseif ($action === 'link.campaigns') {
-                $bot->sendMessage($chatId, 'مدیریت کمپین‌های بله:', ['inline_keyboard' => [[['text' => 'ورود به مدیریت کمپین‌ها', 'url' => route('admin.bale.campaigns', [], true)]]]]);
-            } elseif ($action === 'link.support') {
-                $bot->sendMessage($chatId, 'صندوق پشتیبانی:', ['inline_keyboard' => [[['text' => 'ورود به صندوق پشتیبانی', 'url' => route('admin.bale.support', [], true)]]]]);
-            } elseif ($text !== '' && !str_starts_with($text, '/')) {
-                $this->products->search($bot, $user, $chatId, $text);
+            $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $senderId)->first();
+            if ($user->isStaffAccount()) {
+                if ($text !== '' && $subscriber && $subscriber->conversation_state === 'product.edit') {
+                    $this->products->handleEditInput($bot, $user, $chatId, $text);
+                } elseif ($text !== '' && $subscriber && str_starts_with((string) $subscriber->conversation_state, 'pos.')) {
+                    $this->pos->handleInput($bot, $user, $chatId, $text);
+                } elseif ($text !== '' && $subscriber && str_starts_with((string) $subscriber->conversation_state, 'inventory.')) {
+                    $this->inventory->handleInput($bot, $user, $chatId, $text);
+                } elseif (preg_match('/^inventory\\.adjust\\.(\\d+)\\.(\\d+)$/', $action, $match)) {
+                    $this->inventory->startAdjustment($bot, $user, $chatId, (int) $match[1], (int) $match[2]);
+                } elseif ($action === 'inventory.direction.add' || $action === 'inventory.direction.remove') {
+                    $this->inventory->chooseDirection($bot, $user, $chatId, str_ends_with($action, '.add') ? 'add' : 'remove');
+                } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'support.reply') {
+                    $this->replyToTicketFromBale($bot, $user, $chatId, $text, (array) json_decode($subscriber->conversation_data ?: '{}', true));
+                } elseif ($action === 'support.open') {
+                    $this->showSupportInbox($bot, $user, $chatId);
+                } elseif (preg_match('/^support.reply\.(\d+)$/', $action, $match)) {
+                    abort_unless($user->hasPermission('support.manage'), 403);
+                    $ticket = SupportTicket::findOrFail((int) $match[1]);
+                    DB::table('bale_subscribers')->where('bale_user_id', (string) $senderId)->update([
+                        'conversation_state' => 'support.reply',
+                        'conversation_data' => json_encode(['ticket_id' => $ticket->id], JSON_UNESCAPED_UNICODE),
+                        'updated_at' => now(),
+                    ]);
+                    $bot->sendMessage($chatId, 'پاسخ تیکت #'.$ticket->id.' را ارسال کن:');
+                } elseif ($text === '/start' || $action === 'menu') {
+                    $this->menu->send($bot, $user, $chatId);
+                } elseif ($action === 'pos.start') {
+                    $this->pos->start($bot, $user, $chatId);
+                } elseif (preg_match('/^pos\\.select\\.(\\d+)\\.(\\d+)$/', $action, $match)) {
+                    $this->pos->selectProduct($bot, $user, $chatId, (int) $match[1], (int) $match[2]);
+                } elseif ($action === 'pos.price.website' || $action === 'pos.price.custom') {
+                    $this->pos->choosePrice($bot, $user, $chatId, str_ends_with($action, '.website') ? 'website' : 'custom');
+                } elseif ($action === 'pos.payment.cash' || $action === 'pos.payment.card') {
+                    $this->pos->choosePayment($bot, $user, $chatId, str_ends_with($action, '.cash') ? 'cash' : 'card');
+                } elseif ($action === 'orders.pending') {
+                    $this->orders->pending($bot, $user, $chatId);
+                } elseif (preg_match('/^orders\\.detail\\.(\\d+)$/', $action, $match)) {
+                    $this->orders->detail($bot, $user, $chatId, (int) $match[1]);
+                } elseif (preg_match('/^orders\\.status\\.(\\d+)\\.([a-z_]+)$/', $action, $match)) {
+                    $this->orders->updateStatus($bot, $user, $chatId, (int) $match[1], $match[2], app(\App\Services\SmsService::class));
+                } elseif ($action === 'receipts.pending') {
+                    $this->receipts->pending($bot, $user, $chatId);
+                } elseif (preg_match('/^receipts\\.(approve|reject)\\.(\\d+)$/', $action, $match)) {
+                    $this->receipts->reviewFromBale($bot, $user, $chatId, (int) $match[2], $match[1] === 'approve' ? 'approve' : 'reject', app(\App\Services\OrderFulfillmentService::class));
+                } elseif ($action === 'inventory.low') {
+                    $this->inventory->lowStock($bot, $user, $chatId);
+                } elseif ($action === 'reports.today') {
+                    $this->reports->today($bot, $user, $chatId);
+                } elseif ($action === 'products.search') {
+                    $this->products->prompt($bot, $user, $chatId);
+                } elseif (preg_match('/^products\\.edit\\.(\\d+)$/', $action, $match)) {
+                    $this->products->startEdit($bot, $user, $chatId, (int) $match[1]);
+                } elseif (preg_match('/^products\\.field\\.(\\d+)\\.([a-z_]+)$/', $action, $match)) {
+                    $this->products->chooseField($bot, $user, $chatId, (int) $match[1], $match[2]);
+                } elseif (preg_match('/^products\\.active\\.(\\d+)$/', $action, $match)) {
+                    $this->products->toggleActive($bot, $user, $chatId, (int) $match[1]);
+                } elseif ($action === 'link.pos') {
+                    $bot->sendMessage($chatId, 'ثبت فروش حضوری:', ['inline_keyboard' => [[['text' => 'ورود به صفحه ثبت فروش', 'url' => route('admin.pos', [], true)]]]]);
+                } elseif ($action === 'link.support') {
+                    $this->showSupportInbox($bot, $user, $chatId);
+                } elseif ($text !== '' && !str_starts_with($text, '/')) {
+                    $this->products->search($bot, $user, $chatId, $text);
+                } else {
+                    $this->menu->send($bot, $user, $chatId);
+                }
             } else {
-                $this->menu->send($bot, $user, $chatId);
+                $this->menu->rememberCurrentAccess($user, $chatId);
+                $this->customerUpdate($bot, $user, $chatId, $text, $action, $message ?? []);
             }
 
             AdminAuditLog::create([
@@ -146,7 +208,8 @@ class BaleUpdateDispatcher
                 'inline_keyboard' => [
                     [['text' => '🛍 مشاهده محصولات', 'callback_data' => 'customer.products']],
                     [['text' => '📦 سفارش‌های من', 'callback_data' => 'customer.orders']],
-                    [['text' => '🔑 ورود به حساب', 'url' => route('customer.login', [], true)]],
+                    [['text' => '💬 پشتیبانی', 'callback_data' => 'customer.support']],
+                    [['text' => '🔑 ورود به سایت', 'url' => route('customer.login', [], true)]],
                     [['text' => '📝 ثبت‌نام در سایت', 'url' => route('customer.register', [], true)]],
                 ],
             ]
@@ -161,7 +224,7 @@ class BaleUpdateDispatcher
             return;
         }
 
-        $mobile = preg_replace('/\\D+/', '', (string) data_get($contact, 'phone_number', ''));
+        $mobile = preg_replace('/\D+/', '', (string) data_get($contact, 'phone_number', ''));
         if (str_starts_with($mobile, '0098')) {
             $mobile = '0'.substr($mobile, 4);
         } elseif (str_starts_with($mobile, '98')) {
@@ -225,14 +288,14 @@ class BaleUpdateDispatcher
             if ($account->isStaffAccount()) {
                 $this->menu->send($bot, $account, $chatId);
             } else {
-                $this->customerUpdate($bot, $account, $chatId, '/start', '');
+                $this->customerUpdate($bot, $account, $chatId, '/start', '', []);
             }
         } else {
             $this->sendGuestMainMenu($chatId, $bot);
         }
     }
 
-    private function customerUpdate(BaleBotService $bot, User $user, string|int $chatId, string $text, string $action): void
+    private function customerUpdate(BaleBotService $bot, User $user, string|int $chatId, string $text, string $action, array $message = []): void
     {
         if ($text === '/start' || $action === 'customer.menu' || ($action === '' && $text === '')) {
             $bot->sendMessage($chatId, "سلام ".$user->name." عزیز 🌸\nبه ربات فروشگاه خوش آمدی. از منوی زیر استفاده کن.", [
@@ -270,25 +333,23 @@ class BaleUpdateDispatcher
         if ($action === 'customer.support') {
             DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)
                 ->update(['support_mode' => true, 'updated_at' => now()]);
-            $bot->sendMessage($chatId, 'پیام خود را در یک پیام برای پشتیبانی بنویس. همکاران ما از طریق همین ربات پاسخ می‌دهند.');
+            $bot->sendMessage($chatId, 'پیام خود را در یک پیام برای پشتیبانی بنویس. تیکت فقط برای مدیر فروشگاه ارسال می‌شود.');
             return;
         }
 
         $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->first();
         if ($text !== '' && $subscriber && $subscriber->support_mode) {
-            DB::table('bale_support_tickets')->insert([
-                'user_id' => $user->id,
-                'bale_user_id' => (string) $chatId,
-                'customer_name' => $user->name,
-                'mobile' => $user->mobile,
-                'message' => mb_substr($text, 0, 5000),
-                'status' => 'open',
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+            $ticket = $this->createTicket(
+                $user->id,
+                (string) $chatId,
+                (string) $user->mobile,
+                $user->name,
+                $text,
+                $bot
+            );
             DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)
                 ->update(['support_mode' => false, 'updated_at' => now()]);
-            $bot->sendMessage($chatId, 'پیام شما برای پشتیبانی ثبت شد. پس از پاسخ همکاران، پیام را همین‌جا دریافت می‌کنی.');
+            $bot->sendMessage($chatId, 'تیکت پشتیبانی شما با شماره #'.$ticket->id.' ثبت شد. مدیر فروشگاه مطلع شد.');
             return;
         }
 
@@ -298,11 +359,26 @@ class BaleUpdateDispatcher
         }
 
         if ($action === 'customer.orders') {
-            $orders = Order::where('user_id', $user->id)->latest()->limit(8)->get();
+            $orders = Order::where('user_id', $user->id)->with('items')->latest()->limit(8)->get();
+            if ($orders->isEmpty()) {
+                $bot->sendMessage($chatId, 'هنوز سفارشی در حساب شما ثبت نشده است.');
+                return;
+            }
             $lines = $orders->map(fn ($order) => $order->order_number.' | '.number_format($order->total).' تومان | '.$order->status);
-            $bot->sendMessage($chatId, $lines->isEmpty()
-                ? 'هنوز سفارشی در حساب شما ثبت نشده است.'
-                : "سفارش‌های شما:\n".implode("\n", $lines->all()));
+            $buttons = $orders->map(fn ($order) => [[
+                'text' => 'جزئیات '.$order->order_number,
+                'callback_data' => 'customer.order.detail.'.$order->id,
+            ]])->all();
+            $bot->sendMessage($chatId, "سفارش‌های شما (جدیدترین ابتدا):\n".implode("\n", $lines->all()), ['inline_keyboard' => $buttons]);
+            return;
+        }
+
+        if (preg_match('/^customer\.order\.detail\.(\d+)$/', $action, $match)) {
+            $order = Order::where('user_id', $user->id)->with('items')->findOrFail((int) $match[1]);
+            $lines = $order->items->map(fn ($item) => $item->product_name.' × '.$item->quantity.' — '.number_format($item->line_total).' تومان');
+            $bot->sendMessage($chatId,
+                "سفارش ".$order->order_number."\nوضعیت: ".$order->status."\nمبلغ: ".number_format($order->total)." تومان\nاقلام:\n".implode("\n", $lines->all())
+            );
             return;
         }
 
@@ -311,7 +387,71 @@ class BaleUpdateDispatcher
             return;
         }
 
-        $this->customerUpdate($bot, $user, $chatId, '/start', '');
+        $this->customerUpdate($bot, $user, $chatId, '/start', '', []);
+    }
+
+    private function createTicket(?int $userId, string $baleUserId, string $mobile, string $name, string $message, BaleBotService $bot): SupportTicket
+    {
+        $ticket = SupportTicket::create([
+            'user_id' => $userId,
+            'source' => 'bale',
+            'bale_user_id' => $baleUserId,
+            'customer_name' => $name ?: 'مشتری بله',
+            'mobile' => $mobile ?: null,
+            'message' => mb_substr($message, 0, 5000),
+            'status' => 'open',
+        ]);
+
+        $this->notifications->notifyStoreManager(
+            "🎫 تیکت پشتیبانی جدید از بله ثبت شد.\nشماره: #{$ticket->id}\nنام: {$ticket->customer_name}\nموبایل: ".($ticket->mobile ?: 'ثبت نشده')
+        );
+
+        return $ticket;
+    }
+
+    private function showSupportInbox(BaleBotService $bot, User $user, string|int $chatId): void
+    {
+        abort_unless($user->hasRole('admin') && !$user->is_super_admin && $user->hasPermission('support.manage'), 403);
+        $tickets = SupportTicket::whereIn('status', ['open', 'in_progress'])->latest()->limit(8)->get();
+        if ($tickets->isEmpty()) {
+            $bot->sendMessage($chatId, 'تیکت بازی در صندوق پشتیبانی وجود ندارد.');
+            return;
+        }
+        $lines = $tickets->map(fn ($ticket) => '#'.$ticket->id.' | '.$ticket->customer_name.' | '.($ticket->source === 'bale' ? 'بله' : 'سایت'));
+        $buttons = $tickets->map(fn ($ticket) => [[
+            'text' => 'پاسخ به تیکت #'.$ticket->id,
+            'callback_data' => 'support.reply.'.$ticket->id,
+        ]])->all();
+        $bot->sendMessage($chatId, "تیکت‌های باز:\n".implode("\n", $lines->all()), ['inline_keyboard' => $buttons]);
+    }
+
+    private function replyToTicketFromBale(BaleBotService $bot, User $user, string|int $chatId, string $reply, array $data): void
+    {
+        abort_unless($user->hasRole('admin') && !$user->is_super_admin && $user->hasPermission('support.manage'), 403);
+        $ticket = SupportTicket::findOrFail((int) ($data['ticket_id'] ?? 0));
+        $ticket->update([
+            'status' => 'answered',
+            'reply' => mb_substr($reply, 0, 3000),
+            'replied_by' => $user->id,
+            'replied_at' => now(),
+        ]);
+        if ($ticket->source === 'bale' && filled($ticket->bale_user_id)) {
+            $bot->sendMessage($ticket->bale_user_id, "پاسخ پشتیبانی فروشگاه به تیکت #{$ticket->id}:\n".$reply);
+        }
+        DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
+            'conversation_state' => null,
+            'conversation_data' => null,
+            'updated_at' => now(),
+        ]);
+        AdminAuditLog::create([
+            'user_id' => $user->id,
+            'source' => 'bale',
+            'action' => 'support.ticket.replied',
+            'subject_type' => SupportTicket::class,
+            'subject_id' => $ticket->id,
+            'metadata' => ['source' => $ticket->source],
+        ]);
+        $bot->sendMessage($chatId, 'پاسخ تیکت #'.$ticket->id.' ثبت شد.');
     }
 
     private function sendCustomerProducts(BaleBotService $bot, string|int $chatId, ?string $term = null): void
@@ -334,6 +474,10 @@ class BaleUpdateDispatcher
         $lines = $products->map(fn ($product) =>
             $product->name.' | '.number_format($product->price).' تومان'.($product->stock > 0 ? ' | موجود' : ' | ناموجود')
         );
-        $bot->sendMessage($chatId, "محصولات فروشگاه:\n".implode("\n", $lines->all())."\n\nبرای جست‌وجو، نام یا برند محصول را ارسال کن.\n".route('shop', [], true));
+        $buttons = $products->map(fn ($product) => [[
+            'text' => 'مشاهده '.$product->name,
+            'url' => route('products.show', $product, true),
+        ]])->all();
+        $bot->sendMessage($chatId, "محصولات فروشگاه:\n".implode("\n", $lines->all())."\n\nبرای جست‌وجو، نام یا برند محصول را ارسال کن.", $buttons ? ['inline_keyboard' => $buttons] : []);
     }
 }

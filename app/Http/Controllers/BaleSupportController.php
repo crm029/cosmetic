@@ -3,45 +3,47 @@
 namespace App\Http\Controllers;
 
 use App\Models\AdminAuditLog;
+use App\Models\SupportTicket;
 use App\Services\BaleBotService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class BaleSupportController extends Controller
 {
     public function index()
     {
-        $tickets = DB::table('bale_support_tickets')->latest()->paginate(25);
+        abort_unless(auth()->user()->hasRole('admin') && !auth()->user()->is_super_admin, 403);
+        $tickets = SupportTicket::with('responder')->latest()->paginate(25);
 
         return view('admin.bale.support', compact('tickets'));
     }
 
     public function reply(Request $request, int $ticket, BaleBotService $bot)
     {
+        abort_unless($request->user()->hasRole('admin') && !$request->user()->is_super_admin, 403);
         $data = $request->validate(['reply' => ['required', 'string', 'max:3000']]);
-        $row = DB::table('bale_support_tickets')->where('id', $ticket)->first();
-        abort_unless($row, 404);
+        $row = SupportTicket::findOrFail($ticket);
 
-        $bot->sendMessage($row->bale_user_id, "پاسخ پشتیبانی فروشگاه:\n".$data['reply']);
+        if ($row->source === 'bale' && filled($row->bale_user_id)) {
+            $bot->sendMessage($row->bale_user_id, "پاسخ پشتیبانی فروشگاه به تیکت #{$row->id}:\n".$data['reply']);
+        }
 
-        DB::table('bale_support_tickets')->where('id', $ticket)->update([
+        $row->update([
             'status' => 'answered',
             'reply' => $data['reply'],
             'replied_by' => $request->user()->id,
             'replied_at' => now(),
-            'updated_at' => now(),
         ]);
 
         AdminAuditLog::create([
             'user_id' => $request->user()->id,
             'source' => 'web',
-            'action' => 'bale.support.replied',
-            'subject_type' => 'bale_support_ticket',
-            'subject_id' => $ticket,
-            'metadata' => [],
+            'action' => 'support.ticket.replied',
+            'subject_type' => SupportTicket::class,
+            'subject_id' => $row->id,
+            'metadata' => ['source' => $row->source],
             'ip_address' => $request->ip(),
         ]);
 
-        return back()->with('success', 'پاسخ از طریق بله ارسال شد.');
+        return back()->with('success', 'پاسخ تیکت ثبت شد.'.($row->source === 'bale' ? ' پیام از طریق بله ارسال شد.' : ''));
     }
 }

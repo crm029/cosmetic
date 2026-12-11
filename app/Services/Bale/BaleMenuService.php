@@ -84,15 +84,33 @@ class BaleMenuService
 
     public function send(BaleBotService $bot, User $user, string|int $chatId): void
     {
+        if (!$user->isStaffAccount()) {
+            $bot->sendMessage(
+                $chatId,
+                "سلام ".$user->name." عزیز 🌸\nبه ربات فروشگاه خوش آمدی. از منوی زیر استفاده کن.",
+                [
+                    'inline_keyboard' => [
+                        [['text' => '🛍 محصولات فروشگاه', 'callback_data' => 'customer.products']],
+                        [['text' => '📦 سفارش‌های من', 'callback_data' => 'customer.orders']],
+                        [['text' => '💬 پشتیبانی', 'callback_data' => 'customer.support']],
+                        [['text' => '🔔 دریافت تخفیف‌ها و پیشنهادها', 'callback_data' => 'marketing.optin']],
+                        [['text' => '🔕 لغو پیام‌های تبلیغاتی', 'callback_data' => 'marketing.optout']],
+                    ],
+                ]
+            );
+
+            $this->rememberCurrentAccess($user, $chatId);
+            return;
+        }
+
         $buttons = [];
-        if ($user->hasPermission('orders.view')) $buttons[] = [['text' => '📦 سفارش‌های عملیاتی', 'callback_data' => 'orders.pending']];
-        if ($user->hasPermission('receipts.review')) $buttons[] = [['text' => '🧾 رسیدهای منتظر بررسی', 'callback_data' => 'receipts.pending']];
+        if (!$user->is_super_admin && ($user->hasRole('admin') || $user->hasRole('warehouse')) && $user->hasPermission('orders.view')) $buttons[] = [['text' => '📦 سفارش‌های عملیاتی', 'callback_data' => 'orders.pending']];
+        if (!$user->is_super_admin && $user->hasRole('admin') && $user->hasPermission('receipts.review')) $buttons[] = [['text' => '🧾 رسیدهای منتظر بررسی', 'callback_data' => 'receipts.pending']];
         if ($user->hasPermission('inventory.view')) $buttons[] = [['text' => '🏷 موجودی کم', 'callback_data' => 'inventory.low']];
         if ($user->hasPermission('reports.view')) $buttons[] = [['text' => '📊 گزارش فروش امروز', 'callback_data' => 'reports.today']];
-        if ($user->hasPermission('sales.create')) $buttons[] = [['text' => '🛒 ثبت فروش حضوری', 'callback_data' => 'link.pos']];
+        if ($user->hasPermission('sales.create')) $buttons[] = [['text' => '🛒 ثبت فروش حضوری', 'callback_data' => 'pos.start']];
         if ($user->hasPermission('catalog.view')) $buttons[] = [['text' => '🔎 جست‌وجوی محصول', 'callback_data' => 'products.search']];
-        if ($user->hasPermission('bot.manage')) $buttons[] = [['text' => '📣 مدیریت کمپین‌های بله', 'callback_data' => 'link.campaigns']];
-        if ($user->hasPermission('support.manage')) $buttons[] = [['text' => '💬 صندوق پشتیبانی', 'callback_data' => 'link.support']];
+        if (!$user->is_super_admin && $user->hasRole('admin') && $user->hasPermission('support.manage')) $buttons[] = [['text' => '💬 صندوق پشتیبانی', 'callback_data' => 'support.open']];
 
         $bot->sendMessage(
             $chatId,
