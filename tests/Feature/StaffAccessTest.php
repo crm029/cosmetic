@@ -120,6 +120,7 @@ class StaffAccessTest extends TestCase
             'password' => 'correct-test-password',
         ]);
         $staff->roles()->attach(Role::where('name', 'seller')->firstOrFail());
+        $staff->permissions()->sync(Permission::where('name', 'catalog.view')->pluck('id'));
 
         $this->post('/admin/login', [
             'mobile' => '09123456782',
