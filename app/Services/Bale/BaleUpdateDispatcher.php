@@ -377,8 +377,7 @@ class BaleUpdateDispatcher
         foreach ($categories as $category) {
             $lines[] = '• '.$category->name.' | محصولات: '.$category->products_count.' | '.($category->is_active ? 'فعال' : 'غیرفعال');
         }
-        $buttons[] = [['text' => '➕ افزودن دسته‌بندی', 'url' => route('admin.categories.create', [], true)]];
-        $bot->sendMessage($chatId, "دسته‌بندی‌های فروشگاه:\n".implode("\n", $lines), ['inline_keyboard' => $buttons]);
+        $bot->sendMessage($chatId, "دسته‌بندی‌های فروشگاه:\n".implode("\n", $lines));
     }
 
     private function showCustomers(BaleBotService $bot, User $user, string|int $chatId): void
@@ -486,7 +485,6 @@ class BaleUpdateDispatcher
                 $buttons[] = [['text' => '✅ علامت‌گذاری خوانده‌شده #'.$message->id, 'callback_data' => 'message.read.'.$message->id]];
             }
         }
-        $buttons[] = [['text' => '📂 همه پیام‌ها در پنل', 'url' => route('admin.messages', [], true)]];
         $bot->sendMessage($chatId, implode("\n\n—\n\n", $lines), ['inline_keyboard' => $buttons]);
     }
 
