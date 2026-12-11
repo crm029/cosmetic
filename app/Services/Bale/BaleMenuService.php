@@ -91,8 +91,7 @@ class BaleMenuService
         if ($user->hasPermission('reports.view')) $buttons[] = [['text' => '📊 گزارش فروش امروز', 'callback_data' => 'reports.today']];
         if ($user->hasPermission('sales.create')) $buttons[] = [['text' => '🛒 ثبت فروش حضوری', 'callback_data' => 'link.pos']];
         if ($user->hasPermission('catalog.view')) $buttons[] = [['text' => '🔎 جست‌وجوی محصول', 'callback_data' => 'products.search']];
-        if ($user->hasPermission('bot.manage')) $buttons[] = [['text' => '📣 مدیریت کمپین‌های بله', 'callback_data' => 'link.campaigns']];
-        if ($user->hasPermission('support.manage')) $buttons[] = [['text' => '💬 صندوق پشتیبانی', 'callback_data' => 'link.support']];
+        if ($user->hasPermission('support.manage')) $buttons[] = [['text' => '💬 صندوق پشتیبانی', 'callback_data' => 'support.open']];
 
         $bot->sendMessage(
             $chatId,
