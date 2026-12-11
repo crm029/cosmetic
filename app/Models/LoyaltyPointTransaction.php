@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class LoyaltyPointTransaction extends Model
 {
-    protected $fillable = ['user_id', 'order_id', 'type', 'points', 'description'];
+    protected $fillable = ['user_id', 'order_id', 'type', 'points', 'description', 'event_key'];
 
     protected function casts(): array
     {
