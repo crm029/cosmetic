@@ -50,9 +50,9 @@ class CustomerAuthController extends Controller {
    $subscriber=DB::table('bale_subscribers')->where('mobile',$data['mobile'])->lockForUpdate()->first();
    if($subscriber&&$subscriber->user_id&&$user&&(int)$subscriber->user_id!==(int)$user->id)return ['error'=>'این شماره به حساب دیگری در ربات بله متصل است. با پشتیبانی تماس بگیرید.'];
    if($subscriber&&$user&&filled($user->bale_user_id)&&(string)$user->bale_user_id!==(string)$subscriber->bale_user_id)return ['error'=>'حساب شما قبلاً به یک حساب بله دیگر متصل شده است. با پشتیبانی تماس بگیرید.'];
+   if(!$user && empty($data['password']))return ['error'=>'برای ثبت‌نام، رمز عبور و تکرار آن را وارد کنید.'];
    $verification->update(['consumed_at'=>now()]);
    if(!$user){
-    if(empty($data['password']))return ['error'=>'برای ثبت‌نام، رمز عبور و تکرار آن را وارد کنید.'];
     $order=Order::where('mobile',$data['mobile'])->latest()->first();
     $user=User::create(['name'=>$data['name']?:($order?->customer_name?:'مشتری'),'mobile'=>$data['mobile'],'password'=>$data['password'],'is_admin'=>false,'referred_by_user_id'=>$referrerId?(int)$referrerId:null]);
    }elseif($data['name']&&$user->name==='مشتری')$user->update(['name'=>$data['name']]);
