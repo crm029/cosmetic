@@ -16,7 +16,16 @@ class BaleCampaignController extends Controller
     {
         $campaigns = DB::table('bale_campaigns')->latest()->paginate(20);
         $subscribers = DB::table('bale_subscribers')->where('marketing_opt_in', true)->whereNotNull('started_at')->count()
-            + User::where('sms_marketing_opt_in', true)->count();
+            + User::query()
+                ->where('sms_marketing_opt_in', true)
+                ->whereNotExists(function ($query) {
+                    $query->select(DB::raw(1))
+                        ->from('bale_subscribers')
+                        ->whereColumn('bale_subscribers.user_id', 'users.id')
+                        ->where('bale_subscribers.marketing_opt_in', true)
+                        ->whereNotNull('bale_subscribers.started_at');
+                })
+                ->count();
         $products = Product::where('is_active', true)->orderBy('name')->get(['id', 'name', 'price']);
 
         return view('admin.bale.campaigns', compact('campaigns', 'subscribers', 'products'));
