@@ -4,6 +4,7 @@ namespace App\Services\Bale;
 
 use App\Models\AdminAuditLog;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\User;
 use App\Services\BaleBotService;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +21,7 @@ class BaleProductService
     {
         abort_unless($user->hasPermission('catalog.view'), 403);
         $term = mb_substr(trim($term), 0, 100);
-        $exactVariant = \\App\\Models\\ProductVariant::query()
+        $exactVariant = ProductVariant::query()
             ->where('sku', $term)
             ->where('is_active', true)
             ->whereHas('product', fn ($query) => $query->where('is_active', true))
