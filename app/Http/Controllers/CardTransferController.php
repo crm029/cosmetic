@@ -167,7 +167,8 @@ class CardTransferController extends Controller
                         'رسید پرداخت سفارش '.$fresh->order_number.' تأیید نشد. دلیل: '.$reason,
                         false,
                         'bale',
-                        $fresh->recipient_mobile ?: $fresh->mobile
+                        $fresh->recipient_mobile ?: $fresh->mobile,
+                        'رسید سفارش '.$fresh->order_number.' رد شد. با پشتیبانی تماس بگیرید.'
                     );
                 });
             }
