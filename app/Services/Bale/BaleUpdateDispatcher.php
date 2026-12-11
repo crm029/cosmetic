@@ -124,6 +124,10 @@ class BaleUpdateDispatcher
                     $this->pos->choosePayment($bot, $user, $chatId, str_ends_with($action, '.cash') ? 'cash' : 'card');
                 } elseif ($action === 'orders.pending') {
                     $this->orders->pending($bot, $user, $chatId);
+                } elseif (preg_match('/^orders\\.detail\\.(\\d+)$/', $action, $match)) {
+                    $this->orders->detail($bot, $user, $chatId, (int) $match[1]);
+                } elseif (preg_match('/^orders\\.status\\.(\\d+)\\.([a-z_]+)$/', $action, $match)) {
+                    $this->orders->updateStatus($bot, $user, $chatId, (int) $match[1], $match[2], app(\\App\\Services\\SmsService::class));
                 } elseif ($action === 'receipts.pending') {
                     $this->receipts->pending($bot, $user, $chatId);
                 } elseif ($action === 'inventory.low') {
