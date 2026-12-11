@@ -33,7 +33,7 @@ class CustomerAccountAndReviewTest extends TestCase {
   Http::fake(function($request){preg_match('/(\d{6})/',$request->data()['TEXT']??'',$matches);self::$otp=$matches[1]??'';return Http::response('0',200);});
   $this->post(route('customer.send-code'),['mobile'=>'09123456782'])->assertRedirect()->assertSessionHas('customer_otp_mobile','09123456782');
   $this->assertNotEmpty(self::$otp);
-  $this->withSession(['customer_otp_mobile'=>'09123456782'])->post(route('customer.verify'),['mobile'=>'09123456782','code'=>self::$otp,'name'=>'مشتری جدید'])
+  $this->withSession(['customer_otp_mobile'=>'09123456782'])->post(route('customer.verify'),['mobile'=>'09123456782','code'=>self::$otp,'name'=>'مشتری جدید','password'=>'a-secure-test-password','password_confirmation'=>'a-secure-test-password'])
    ->assertRedirect(route('account.index'));
   $this->assertAuthenticated();
   $this->assertDatabaseHas('orders',['id'=>$oldOrder->id,'user_id'=>auth()->id()]);
