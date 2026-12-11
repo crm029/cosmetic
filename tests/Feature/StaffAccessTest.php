@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -31,6 +32,7 @@ class StaffAccessTest extends TestCase
             'is_active' => 1,
         ]);
         $this->assertTrue($staff->fresh()->hasRole('warehouse'));
+        $this->assertFalse($staff->fresh()->permissions()->exists());
     }
 
     public function test_staff_bale_identity_is_saved_after_authenticated_one_time_link_confirmation(): void
@@ -197,6 +199,7 @@ class StaffAccessTest extends TestCase
             'totp_enabled_at' => now(),
         ]);
         $seller->roles()->attach(Role::where('name', 'seller')->firstOrFail());
+        $seller->permissions()->sync(Permission::where('name', 'sales.create')->pluck('id'));
 
         $this->actingAs($seller)->withSession(['admin_mfa_verified' => true])
             ->get('/admin')
@@ -212,6 +215,7 @@ class StaffAccessTest extends TestCase
             'totp_enabled_at' => now(),
         ]);
         $warehouse->roles()->attach(Role::where('name', 'warehouse')->firstOrFail());
+        $warehouse->permissions()->sync(Permission::where('name', 'orders.view')->pluck('id'));
 
         $this->actingAs($warehouse)->withSession(['admin_mfa_verified' => true])
             ->get('/admin')
@@ -227,6 +231,7 @@ class StaffAccessTest extends TestCase
             'totp_enabled_at' => now(),
         ]);
         $admin->roles()->attach(Role::where('name', 'admin')->firstOrFail());
+        $admin->permissions()->sync(Permission::where('name', 'reports.view')->pluck('id'));
 
         $this->actingAs($admin)->withSession(['admin_mfa_verified' => true])
             ->get('/admin')
