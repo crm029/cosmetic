@@ -16,6 +16,8 @@ return new class extends Migration {
             $table->string('mobile_suffix', 3)->nullable();
             $table->unsignedSmallInteger('attempts')->default(0);
             $table->string('last_error', 500)->nullable();
+            $table->longText('payload')->nullable();
+            $table->timestamp('available_at')->nullable()->index();
             $table->timestamp('sent_at')->nullable();
             $table->timestamps();
             $table->unique(['event_key', 'channel']);
