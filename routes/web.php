@@ -21,6 +21,7 @@ use App\Http\Controllers\BaleSupportController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\ContactController;
+use App\Http\Controllers\DeployController;
 use App\Http\Controllers\LoyaltyProgramController;
 use App\Http\Controllers\CustomerAccountController;
 use App\Http\Controllers\AccountSecurityController;
@@ -98,7 +99,7 @@ Route::middleware(['auth','admin'])->prefix('admin')->name('admin.')->group(func
  Route::put('/profile/password',[AccountSecurityController::class,'updatePassword'])->name('profile.password.update');
 });
 Route::middleware(['auth','admin'])->prefix('admin')->name('admin.')->group(function(){
- Route::get('/deploy', fn () => redirect()->away('https://cosmetic.nayrica.ir/deploy-request.php'))->middleware('superadmin')->name('deploy');
+ Route::post('/deploy',[DeployController::class,'request'])->middleware(['superadmin','throttle:2,1'])->name('deploy.run');
  Route::get('/', fn () => view('admin.staff-dashboard'))->name('dashboard');
  Route::get('/overview',[AdminController::class,'dashboard'])->middleware('permission:reports.view')->name('overview');
  Route::get('/pos',[PosController::class,'index'])->middleware('permission:sales.create')->name('pos');
