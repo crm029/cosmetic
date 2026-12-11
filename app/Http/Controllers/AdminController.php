@@ -484,7 +484,15 @@ class AdminController extends Controller {
    'orders'=>(clone $query)->latest()->paginate(20),
   ]);
  }
- public function showOrder(Order $order): View { return view('admin.orders.show',['order'=>$order->load(['items','statusHistory'])]); }
+ public function showOrder(Order $order): View {
+  $deliveries=DB::table('notification_deliveries')
+   ->where('event_key','like','order:'.$order->id.':%')
+   ->orderByDesc('id')->get();
+  return view('admin.orders.show',[
+   'order'=>$order->load(['items','statusHistory']),
+   'notificationDeliveries'=>$deliveries,
+  ]);
+ }
  public function reconcileOrder(Order $order,OrderFulfillmentService $fulfillment,StockReservationService $reservations,SmsService $sms) {
   if($order->payment_status!=='paid'||in_array($order->status,['refund_required','cancelled'],true))return back()->withErrors(['stock'=>'این سفارش برای بازپرداخت علامت‌گذاری شده یا قابل آماده‌سازی نیست.']);
   try {
