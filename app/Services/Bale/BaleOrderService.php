@@ -44,6 +44,8 @@ class BaleOrderService
         $message = "📦 سفارش {$order->order_number}\nمشتری: {$order->customer_name}\nموبایل: ".($order->recipient_mobile ?: $order->mobile ?: 'ثبت نشده')
             ."\nآدرس: ".($order->shipping_address ?: 'ثبت نشده')
             ."\nکد پستی: ".($order->postal_code ?: 'ثبت نشده')
+            ."\nشرکت ارسال: ".($order->shipping_carrier ?: 'ثبت نشده')
+            ."\nکد رهگیری: ".($order->tracking_code ?: 'ثبت نشده')
             ."\nوضعیت: {$order->status}\nاقلام:\n".implode("\n", $lines->all());
         if ($isManager) $message .= "\nمبلغ کل: ".number_format($order->total)." تومان";
 
