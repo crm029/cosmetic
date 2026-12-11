@@ -41,6 +41,52 @@ class BaleUpdateDispatcher
 
         $text = trim((string) data_get($message, 'text', ''));
         $action = (string) data_get($callback, 'data', '');
+        $keyboardActions = [
+            '📊 نمای کلی' => 'menu.section.overview',
+            '📦 سفارش‌ها' => 'menu.section.orders',
+            '🧴 محصولات' => 'menu.section.products',
+            '🗂 دسته‌بندی‌ها' => 'menu.section.categories',
+            '👥 مشتریان' => 'menu.section.customers',
+            '📈 گزارش فروش' => 'menu.section.reports',
+            '📉 گزارش موجودی' => 'menu.section.reports',
+            '🏷 کدهای تخفیف' => 'menu.section.discounts',
+            '⭐ نظرات محصولات' => 'menu.section.reviews',
+            '💬 صندوق پشتیبانی' => 'menu.section.support',
+            '✉️ پیام‌ها' => 'menu.section.messages',
+            '⚙️ تنظیمات' => 'menu.section.settings',
+            '🛒 فروش حضوری' => 'menu.section.pos',
+            '👤 کاربران و دسترسی‌ها' => 'menu.section.staff',
+            '🚀 انتشار نسخه سایت' => 'menu.section.deploy',
+            '🔎 مشاهده و جست‌وجوی محصول' => 'products.search',
+            '➕ افزودن محصول' => 'products.search',
+            '✏️ ویرایش محصول' => 'products.search',
+            '📦 اصلاح موجودی' => 'inventory.search',
+            '🗂 مدیریت دسته‌بندی‌ها' => 'menu.section.categories',
+            '📋 سفارش‌های در انتظار' => 'orders.pending',
+            '🧾 رسیدهای پرداخت' => 'receipts.pending',
+            '🗂 مشاهده دسته‌بندی‌ها' => 'menu.section.categories',
+            '👥 مشاهده مشتریان' => 'menu.section.customers',
+            '📊 گزارش امروز' => 'reports.today',
+            '📉 گزارش تغییرات موجودی' => 'inventory.low',
+            '🏷 مدیریت کدهای تخفیف' => 'menu.section.discounts',
+            '⭐ مدیریت نظرات' => 'menu.section.reviews',
+            '💬 مشاهده تیکت‌ها' => 'support.open',
+            '✉️ مشاهده پیام‌ها' => 'menu.section.messages',
+            '⚙️ تنظیمات فروشگاه' => 'menu.section.settings',
+            '🎁 برنامه وفاداری' => 'menu.section.settings',
+            '🛒 ثبت فروش جدید' => 'pos.start',
+            '👤 مدیریت کارکنان و دسترسی‌ها' => 'staff.open',
+            '📊 نمایش نمای کلی' => 'reports.today',
+            '↩️ بازگشت به منوی اصلی' => 'menu.back',
+            '❌ لغو عملیات' => 'menu.cancel',
+            '🛍 محصولات فروشگاه' => 'customer.products',
+            '📦 سفارش‌های من' => 'customer.orders',
+            '💬 پشتیبانی' => 'customer.support',
+        ];
+        if ($action === '' && isset($keyboardActions[$text])) {
+            $action = $keyboardActions[$text];
+            $text = '';
+        }
         $contact = data_get($message, 'contact');
         if ($contact) {
             $this->handleSharedContact((array) $contact, (string) $senderId, (string) $chatId, $bot);
@@ -116,7 +162,27 @@ class BaleUpdateDispatcher
             }
 
             $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $senderId)->first();
-            if ($action === 'staff.open') {
+            if ($action === 'menu.back' || $action === 'menu.cancel') {
+                DB::table('bale_subscribers')->where('bale_user_id', (string) $senderId)->update([
+                    'conversation_state' => null, 'conversation_data' => null,
+                    'support_mode' => false, 'updated_at' => now(),
+                ]);
+                $this->menu->send($bot, $user, $chatId);
+                return;
+            } elseif (preg_match('/^menu\\.section\\.(overview|orders|products|categories|customers|reports|discounts|reviews|support|messages|settings|pos|staff|deploy)$/', $action, $sectionMatch)) {
+                $section = $sectionMatch[1];
+                $permissionBySection = [
+                    'overview' => 'reports.view', 'orders' => 'orders.view', 'products' => 'catalog.view',
+                    'categories' => 'categories.view', 'customers' => 'orders.view', 'reports' => 'reports.view',
+                    'discounts' => 'settings.manage', 'reviews' => 'reviews.manage', 'support' => 'support.manage',
+                    'messages' => 'reports.view', 'settings' => 'settings.manage', 'pos' => 'sales.create',
+                    'staff' => 'users.manage',
+                ];
+                if (isset($permissionBySection[$section])) abort_unless($user->hasPermission($permissionBySection[$section]), 403);
+                if ($section === 'deploy') abort_unless($user->is_super_admin, 403);
+                $this->menu->submenu($bot, $user, $chatId, $section);
+                return;
+            } elseif ($action === 'staff.open') {
                 $this->showStaffList($bot, $user, $chatId);
             } elseif (preg_match('/^staff\\.permissions\\.(\\d+)$/', $action, $match)) {
                 $this->showStaffPermissions($bot, $user, $chatId, (int) $match[1]);
