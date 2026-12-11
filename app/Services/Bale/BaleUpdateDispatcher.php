@@ -879,7 +879,7 @@ class BaleUpdateDispatcher
             return;
         }
 
-        $mobile = preg_replace('/\D+/', '', (string) data_get($contact, 'phone_number', ''));
+        $mobile = preg_replace('/\\D+/', '', (string) data_get($contact, 'phone_number', ''));
         if (str_starts_with($mobile, '0098')) {
             $mobile = '0'.substr($mobile, 4);
         } elseif (str_starts_with($mobile, '98')) {
@@ -893,48 +893,56 @@ class BaleUpdateDispatcher
             return;
         }
 
-        $conflict = DB::table('bale_subscribers')
-            ->where('mobile', $mobile)
-            ->where('bale_user_id', '!=', $senderId)
-            ->exists();
-
-        if ($conflict) {
-            $bot->sendMessage($chatId, 'این شماره قبلاً به حساب دیگری در ربات متصل شده است. برای بررسی با پشتیبانی فروشگاه تماس بگیر.');
-            return;
-        }
-
+        $subscriber = DB::table('bale_subscribers')->where('bale_user_id', $senderId)->first();
         $account = User::where('mobile', $mobile)->first();
+
         if ($account && !$account->is_active) {
             $bot->sendMessage($chatId, 'حساب متصل به این شماره غیرفعال است. برای راهنمایی با پشتیبانی تماس بگیر.');
             return;
         }
+
         if ($account && filled($account->bale_user_id) && (string) $account->bale_user_id !== $senderId) {
             $bot->sendMessage($chatId, 'این حساب سایت قبلاً به یک حساب بله دیگر متصل شده است. برای بررسی با پشتیبانی تماس بگیر.');
             return;
         }
 
-        $subscriber = DB::table('bale_subscribers')->where('bale_user_id', $senderId)->first();
-        if ($subscriber && $subscriber->user_id && (!$account || (int) $subscriber->user_id !== (int) $account->id)) {
-            $bot->sendMessage($chatId, 'این ربات قبلاً به حساب دیگری متصل شده است یا شماره واردشده با شماره حساب متصل مطابقت ندارد. برای بررسی با پشتیبانی تماس بگیر.');
-            return;
+        if ($subscriber && $subscriber->user_id) {
+            $linkedUser = User::find((int) $subscriber->user_id);
+            if (!$linkedUser || !$account || (int) $linkedUser->id !== (int) $account->id) {
+                $bot->sendMessage($chatId, 'این ربات قبلاً به حساب دیگری متصل شده است یا شماره با حساب متصل مطابقت ندارد. برای بررسی با پشتیبانی تماس بگیر.');
+                return;
+            }
         }
 
-        DB::transaction(function () use ($senderId, $mobile, $account, $subscriber): void {
-            if ($account && !filled($account->bale_user_id)) {
-                $account->forceFill(['bale_user_id' => $senderId])->save();
-            }
-
+        // Sharing a phone number proves control of the Bale account, not ownership
+        // of a website account. Existing website accounts must use the one-time
+        // authenticated link flow in BaleLinkController before they are linked.
+        if ($account && (string) ($account->bale_user_id ?? '') !== $senderId) {
             DB::table('bale_subscribers')->updateOrInsert(
                 ['bale_user_id' => $senderId],
                 [
-                    'user_id' => $account?->id ?? $subscriber?->user_id,
+                    'user_id' => null,
                     'mobile' => $mobile,
-                    'started_at' => now(),
+                    'started_at' => $subscriber?->started_at ?? now(),
                     'updated_at' => now(),
                     'created_at' => $subscriber?->created_at ?? now(),
                 ]
             );
-        });
+
+            $bot->sendMessage($chatId, 'شماره ثبت شد؛ اما برای اتصال حساب سایت، ابتدا وارد حساب کاربری‌ات در سایت شو و از بخش اتصال بله، لینک امن یک‌بارمصرف را تأیید کن. اشتراک‌گذاری شماره به‌تنهایی حساب سایت را متصل نمی‌کند.');
+            return;
+        }
+
+        DB::table('bale_subscribers')->updateOrInsert(
+            ['bale_user_id' => $senderId],
+            [
+                'user_id' => $account?->id ?? $subscriber?->user_id,
+                'mobile' => $mobile,
+                'started_at' => $subscriber?->started_at ?? now(),
+                'updated_at' => now(),
+                'created_at' => $subscriber?->created_at ?? now(),
+            ]
+        );
 
         $bot->sendMessage($chatId, 'شماره موبایل شما ثبت شد. ✅', ['remove_keyboard' => true]);
 
