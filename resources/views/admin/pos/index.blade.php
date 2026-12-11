@@ -4,24 +4,24 @@
  <div class="admin-top"><div><span class="eyebrow">POINT OF SALE</span><h1>فروش حضوری</h1><p>ثبت فروش سریع با کسر موجودی مشترک فروشگاه</p></div><a class="text-link" href="{{ route('admin.dashboard') }}">بازگشت به مدیریت ←</a></div>
  @if(session('success'))<p class="notice-success">{{ session('success') }}</p>@endif
  @if($errors->any())<div class="notice-error">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
- <div class="admin-panel">
-  <h2>ثبت فاکتور جدید</h2>
-  <form method="POST" action="{{ route('admin.pos.store') }}" id="pos-form">
+ <div class="admin-panel pos-form-panel">
+  <div class="pos-section-heading"><span class="pos-section-icon">＋</span><div><h2>ثبت فاکتور جدید</h2><p>اطلاعات مشتری و اقلام خرید را وارد کن.</p></div></div>
+  <form method="POST" action="{{ route('admin.pos.store') }}" id="pos-form" class="pos-form">
    @csrf
-   <div class="admin-form">
+   <div class="admin-form pos-customer-fields">
     <label>نام مشتری (اختیاری)<input name="customer_name" maxlength="120" value="{{ old('customer_name') }}"></label>
     <label>موبایل مشتری (اختیاری)<input name="customer_mobile" inputmode="numeric" pattern="09[0-9]{9}" maxlength="11" value="{{ old('customer_mobile') }}"></label>
     <label>روش پرداخت<select name="payment_method" required><option value="cash">نقدی</option><option value="card">کارت‌خوان</option></select></label>
    </div>
+   <div class="pos-items-heading"><div><strong>اقلام فاکتور</strong><small>برای هر محصول یک ردیف اضافه کن.</small></div><button class="button pos-add-button" type="button" id="pos-add-line">＋ افزودن کالا</button></div>
    <div id="pos-lines" class="pos-lines"></div>
-   <button class="button" type="button" id="pos-add-line">افزودن کالا +</button>
-   <div class="checkout-total-row" style="margin-top:20px"><span>جمع تقریبی فاکتور</span><strong id="pos-total">۰ تومان</strong></div>
-   <p class="settings-hint">برای جست‌وجو، بخشی از نام یا کد کالا را وارد کن. قیمت و موجودی نهایی در سمت سرور بررسی می‌شود.</p>
-   <button class="button button-dark" type="submit">ثبت فروش و کسر موجودی</button>
+   <div class="checkout-total-row pos-total-row"><span>جمع تقریبی فاکتور</span><strong id="pos-total">۰ تومان</strong></div>
+   <p class="settings-hint pos-hint">برای جست‌وجو، بخشی از نام یا کد کالا را وارد کن. قیمت و موجودی نهایی در سمت سرور بررسی می‌شود.</p>
+   <button class="button button-dark pos-submit-button" type="submit">ثبت فروش و کسر موجودی <span>←</span></button>
   </form>
  </div>
- <div class="admin-panel pos-recent-sales">
-  <h2>۲۰ فروش حضوری اخیر</h2>
+ <div class="admin-panel pos-recent-sales"><div class="pos-section-heading"><span class="pos-section-icon">◷</span><div>
+  <h2>۲۰ فروش حضوری اخیر</h2><p>آخرین رسیدهای ثبت‌شده در فروشگاه</p></div></div>
   <div class="admin-table">
    <div class="admin-row"><strong>شماره رسید</strong><strong>فروشنده</strong><strong>پرداخت</strong><strong>مبلغ</strong><strong>تاریخ</strong></div>
    @forelse($sales as $sale)
