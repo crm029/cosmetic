@@ -579,7 +579,9 @@ class BaleUpdateDispatcher
         $staff = $this->manageableStaff($actor);
 
         if ($staff->isEmpty()) {
-            $bot->sendMessage($chatId, 'کارمند یا ادمینی برای مدیریت پیدا نشد.');
+            $bot->sendMessage($chatId, 'کارمند یا ادمینی برای مدیریت پیدا نشد.', [
+                'inline_keyboard' => [[['text' => '↩️ منوی اصلی', 'callback_data' => 'menu']]],
+            ]);
             return;
         }
 
@@ -591,12 +593,18 @@ class BaleUpdateDispatcher
                 : ($member->roles->first()?->label ?? 'کارمند');
             $lines[] = '• '.$member->name.' | '.$role.' | '.($member->is_active ? 'فعال' : 'غیرفعال');
             $buttons[] = [[
-                'text' => '🔐 دسترسی‌های '.$member->name,
+                'text' => '🔐 '.$member->name.' · '.$role,
                 'callback_data' => 'staff.permissions.'.$member->id,
             ]];
         }
-        $buttons[] = [['text' => '↩️ بازگشت به منوی اصلی', 'callback_data' => 'menu']];
-        $bot->sendMessage($chatId, "مدیریت کارکنان و ادمین‌ها\nبرای تغییر دسترسی، یک حساب را انتخاب کن:\n\n".implode("\n", $lines), ['inline_keyboard' => $buttons]);
+        $buttons[] = [
+            ['text' => '🔄 تازه‌سازی', 'callback_data' => 'staff.open'],
+            ['text' => '↩️ منوی اصلی', 'callback_data' => 'menu'],
+        ];
+        $bot->sendMessage($chatId,
+            "👤 مدیریت کارکنان\nیک حساب را برای مشاهده و تغییر دسترسی‌ها انتخاب کن:\n\n".implode("\n", $lines),
+            ['inline_keyboard' => $buttons]
+        );
     }
 
     private function showStaffPermissions(BaleBotService $bot, User $actor, string|int $chatId, int $targetId): void
