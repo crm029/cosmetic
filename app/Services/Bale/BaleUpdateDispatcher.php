@@ -1217,6 +1217,11 @@ class BaleUpdateDispatcher
             $rolePermissionIds = $rolePermissionIds->diff($forbiddenIds)->values();
         }
 
+        if ($rolePermissionIds->isEmpty()) {
+            $bot->sendMessage($chatId, 'حساب شما هیچ دسترسی عملیاتی قابل واگذاری برای این سمت ندارد. ابتدا دسترسی‌های مجاز خودت را تکمیل کن.');
+            return;
+        }
+
         $temporaryPassword = \Illuminate\Support\Str::random(24);
         $newStaff = DB::transaction(function () use ($actor, $data, $mobile, $role, $rolePermissionIds, $temporaryPassword) {
             $staff = User::create([
