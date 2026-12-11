@@ -4,6 +4,8 @@ namespace App\Jobs;
 
 use App\Models\IntegrationSetting;
 use App\Models\Product;
+use App\Models\User;
+use App\Services\NotificationDispatcher;
 use App\Services\BaleBotService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -25,7 +27,7 @@ class SendBaleCampaign implements ShouldQueue
 
     public function handle(BaleBotService $bot): void
     {
-        if (!IntegrationSetting::current()->bale_bot_enabled) return;
+        if (!IntegrationSetting::current()->bale_bot_enabled && !User::where('sms_marketing_opt_in', true)->exists()) return;
 
         $campaign = DB::table('bale_campaigns')->where('id', $this->campaignId)->first();
         if (!$campaign || in_array($campaign->status, ['completed', 'cancelled', 'no_recipients'], true)) return;
@@ -74,6 +76,19 @@ class SendBaleCampaign implements ShouldQueue
             ->get();
 
         foreach ($recipients as $recipient) {
+            $recipientEventKey = 'campaign:'.$this->campaignId.':recipient:'.$recipient->id;
+            $priorDelivery = DB::table('notification_deliveries')
+                ->where('event_key', $recipientEventKey)->where('status', 'sent')->first();
+            if ($priorDelivery) {
+                DB::table('bale_campaign_recipients')->where('id', $recipient->id)->update([
+                    'status' => 'sent',
+                    'sent_at' => $priorDelivery->sent_at ?: now(),
+                    'last_error' => null,
+                    'updated_at' => now(),
+                ]);
+                continue;
+            }
+
             try {
                 $stillSubscribed = DB::table('bale_subscribers')
                     ->where('id', $recipient->subscriber_id)
@@ -95,6 +110,32 @@ class SendBaleCampaign implements ShouldQueue
                     $bot->sendMessage($recipient->bale_user_id, trim($campaign->message.$details));
                 }
 
+                $subscriberForLog = DB::table('bale_subscribers')->where('id', $recipient->subscriber_id)->first();
+                DB::table('notification_deliveries')->updateOrInsert(
+                    ['event_key' => $recipientEventKey, 'channel' => 'bale'],
+                    [
+                        'status' => 'sent',
+                        'user_id' => $subscriberForLog?->user_id,
+                        'mobile_suffix' => $subscriberForLog?->mobile ? substr($subscriberForLog->mobile, -3) : null,
+                        'attempts' => max(1, (int) $recipient->attempts + 1),
+                        'last_error' => null,
+                        'sent_at' => now(),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]
+                );
+                DB::table('notification_deliveries')->insertOrIgnore([
+                    'event_key' => $recipientEventKey,
+                    'channel' => 'sms',
+                    'status' => 'skipped',
+                    'user_id' => $subscriberForLog?->user_id,
+                    'mobile_suffix' => $subscriberForLog?->mobile ? substr($subscriberForLog->mobile, -3) : null,
+                    'attempts' => 0,
+                    'last_error' => 'bale_delivered',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
                 DB::table('bale_campaign_recipients')->where('id', $recipient->id)->update([
                     'status' => 'sent',
                     'sent_at' => now(),
@@ -104,6 +145,29 @@ class SendBaleCampaign implements ShouldQueue
                 ]);
                 DB::table('bale_campaigns')->where('id', $this->campaignId)->increment('sent_count');
             } catch (\Throwable $exception) {
+                $subscriber = DB::table('bale_subscribers')->where('id', $recipient->subscriber_id)->first();
+                $user = $subscriber?->user_id ? User::find($subscriber->user_id) : null;
+                $fallback = app(NotificationDispatcher::class)->dispatch(
+                    $user,
+                    $subscriber?->mobile,
+                    'campaign:'.$this->campaignId.':recipient:'.$recipient->id,
+                    trim($campaign->message.$details),
+                    true,
+                    'sms'
+                );
+
+                if ($fallback['sent']) {
+                    DB::table('bale_campaign_recipients')->where('id', $recipient->id)->update([
+                        'status' => 'sent',
+                        'sent_at' => now(),
+                        'last_error' => null,
+                        'attempts' => $recipient->attempts + 1,
+                        'updated_at' => now(),
+                    ]);
+                    DB::table('bale_campaigns')->where('id', $this->campaignId)->increment('sent_count');
+                    continue;
+                }
+
                 $attempts = $recipient->attempts + 1;
                 DB::table('bale_campaign_recipients')->where('id', $recipient->id)->update([
                     'status' => $attempts >= 3 ? 'failed' : 'retry',
@@ -114,6 +178,39 @@ class SendBaleCampaign implements ShouldQueue
                 if ($attempts >= 3) {
                     DB::table('bale_campaigns')->where('id', $this->campaignId)->increment('failed_count');
                 }
+            }
+        }
+
+        // Also reach customers who explicitly opted in to SMS marketing but are
+        // not subscribed to Bale marketing. The event key prevents repeat sends
+        // when this queued job is dispatched again for another batch.
+        $smsOnlyUsers = User::query()
+            ->where('sms_marketing_opt_in', true)
+            ->whereNotExists(function ($query) {
+                $query->select(DB::raw(1))
+                    ->from('bale_subscribers')
+                    ->whereColumn('bale_subscribers.user_id', 'users.id')
+                    ->where('bale_subscribers.marketing_opt_in', true);
+            })
+            ->get(['id', 'mobile']);
+
+        foreach ($smsOnlyUsers as $user) {
+            $userEventKey = 'campaign:'.$this->campaignId.':user:'.$user->id;
+            if (DB::table('notification_deliveries')->where('event_key', $userEventKey)->where('status', 'sent')->exists()) {
+                continue;
+            }
+
+            $delivery = app(NotificationDispatcher::class)->dispatch(
+                $user,
+                $user->mobile,
+                $userEventKey,
+                trim($campaign->message.$details),
+                true,
+                'sms'
+            );
+
+            if ($delivery['sent']) {
+                DB::table('bale_campaigns')->where('id', $this->campaignId)->increment('sent_count');
             }
         }
 
