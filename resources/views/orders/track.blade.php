@@ -21,7 +21,7 @@
     </label>
     <div style="display:flex;gap:10px;flex-wrap:wrap">
      <button class="button button-dark" type="submit" name="channel" value="bale">ارسال کد از طریق بله ←</button>
-     <button class="button button-light" type="submit" name="channel" value="sms">ارسال کد از طریق پیامک (۸ صبح تا ۱۰ شب)</button>
+     <button class="button button-light" type="submit" name="channel" value="sms">عضو ربات نیستم؛ ارسال پیامک</button>
     </div>
    </form>
    @if(session('tracking_otp_mobile'))
