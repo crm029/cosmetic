@@ -180,6 +180,13 @@ class PosController extends Controller
             return $sale;
         });
 
+        $sale->load(['items', 'seller']);
+        $details = "🧾 فروش حضوری ثبت شد\nفاکتور: {$sale->receipt_number}\nفروشنده: ".($sale->seller?->name ?: 'کاربر')."\n";
+        $details .= $sale->items->map(fn ($item) => $item->product_name.($item->variant_name ? ' · '.$item->variant_name : '').' × '.$item->quantity.' | '.number_format($item->unit_price).' تومان')->implode("\n");
+        $details .= "\nمبلغ نهایی: ".number_format($sale->total)." تومان";
+        app(\\App\\Services\\Bale\\BaleNotificationService::class)->notifyStoreManager($details);
+        app(\\App\\Services\\Bale\\BaleNotificationService::class)->notifySuperAdmins('فاکتور '.$sale->receipt_number.' صادر شد.');
+
         return redirect()->route('admin.pos')->with('success', 'فروش حضوری ثبت شد؛ رسید '.$sale->receipt_number.' | مبلغ '.number_format($sale->total).' تومان');
     }
 }
