@@ -140,7 +140,8 @@ class PaymentController extends Controller
                         'پرداخت سفارش '.$order->order_number.' تأیید نشد. در صورت کسر وجه، با پشتیبانی تماس بگیرید.',
                         false,
                         'bale',
-                        $order->recipient_mobile ?: $order->mobile
+                        $order->recipient_mobile ?: $order->mobile,
+                        'پرداخت سفارش '.$order->order_number.' تأیید نشد. در صورت کسر وجه تماس بگیرید.'
                     );
 
                     // Preserve the authority and reservation when verification fails;
