@@ -194,15 +194,15 @@
             <p class="customer-note">تعداد ثبت‌نام‌هایی که با کد شما انجام شده: {{ number_format($referralCount) }} نفر. در حال حاضر برای معرفی، پاداش یا تخفیف خودکاری تعریف نشده است.</p>
         </section>
 
-        @if($user->loyalty_points > 0 || $transactions->isNotEmpty())
-            <section class="customer-panel" id="loyalty">
-                <div class="customer-panel-head"><div><h2>امتیازهای وفاداری</h2><p>امتیازهای ثبت‌شده از خریدهای تکمیل‌شده</p></div></div>
-                <div class="customer-stat"><span>موجودی امتیاز شما</span><strong>{{ number_format($user->loyalty_points) }}</strong></div>
-                @foreach($transactions as $transaction)
-                    <div class="customer-order"><strong>{{ $transaction->description }}</strong><span>{{ $transaction->points > 0 ? '+' : '' }}{{ number_format($transaction->points) }} امتیاز</span><span>{{ $transaction->created_at->format('Y/m/d') }}</span></div>
-                @endforeach
-            </section>
-        @endif
+        <section class="customer-panel" id="loyalty">
+            <div class="customer-panel-head"><div><h2>امتیاز وفاداری شما</h2><p>هر ۱۰٬۰۰۰ تومان خرید خالص = ۱ امتیاز</p></div></div>
+            <div class="customer-stat"><span>موجودی امتیاز شما</span><strong>{{ number_format($user->loyalty_points) }}</strong></div>
+            @forelse($transactions as $transaction)
+                <div class="customer-order"><strong>{{ $transaction->description }}</strong><span>{{ $transaction->points > 0 ? '+' : '' }}{{ number_format($transaction->points) }} امتیاز</span><span>{{ $transaction->created_at->format('Y/m/d') }}</span></div>
+            @empty
+                <p class="customer-note">با تکمیل خریدهای واجد شرایط، امتیازهای وفاداری در این بخش نمایش داده می‌شوند.</p>
+            @endforelse
+        </section>
     </div>
 </div>
 @endsection
