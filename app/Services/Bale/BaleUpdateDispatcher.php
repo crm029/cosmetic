@@ -4,6 +4,7 @@ namespace App\Services\Bale;
 
 use App\Models\AdminAuditLog;
 use App\Models\Order;
+use App\Models\Permission;
 use App\Models\Product;
 use App\Models\SupportTicket;
 use App\Models\User;
