@@ -146,10 +146,15 @@ class SendBaleCampaign implements ShouldQueue
             ->get(['id', 'mobile']);
 
         foreach ($smsOnlyUsers as $user) {
+            $userEventKey = 'campaign:'.$this->campaignId.':user:'.$user->id;
+            if (DB::table('notification_deliveries')->where('event_key', $userEventKey)->whereIn('status', ['sent', 'queued'])->exists()) {
+                continue;
+            }
+
             $delivery = $notifications->dispatch(
                 $user,
                 $user->mobile,
-                'campaign:'.$this->campaignId.':user:'.$user->id,
+                $userEventKey,
                 trim($campaign->message.$details.($campaign->image_url ? "\n\nمشاهده تصویر: ".$campaign->image_url : '')),
                 true,
                 'sms'
