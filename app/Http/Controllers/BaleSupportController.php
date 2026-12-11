@@ -31,7 +31,8 @@ class BaleSupportController extends Controller
             false,
             'bale',
             $row->mobile,
-            $row->bale_user_id
+            $row->bale_user_id,
+            'پاسخ تیکت #'.$row->id.' ثبت شد. وارد حساب کاربری شوید.'
         );
 
         $row->update([
