@@ -1,0 +1,45 @@
+name: Isolated Bale Test Run
+
+on:
+  push:
+    branches:
+      - fix/bale-menu-access-transitions
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_sqlite, bcmath, gd, fileinfo, openssl, ctype, tokenizer, xml, curl
+          coverage: none
+      - name: Validate Composer configuration
+        run: composer validate --no-check-publish
+      - name: Install locked dependencies (audit intentionally separate)
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare test environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+      - name: Test fresh migrations and seeders
+        run: DB_CONNECTION=sqlite DB_DATABASE=:memory: php artisan migrate:fresh --seed
+      - name: Validate scheduled maintenance tasks
+        run: php artisan schedule:list
+      - name: Lint PHP source
+        run: find app routes database -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Check JavaScript syntax
+        run: node --input-type=module --check < public/assets/js/store.js
+      - name: Compile all Blade views
+        run: php artisan view:cache
+      - name: Run feature tests
+        run: php artisan test
