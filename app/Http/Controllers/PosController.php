@@ -117,7 +117,7 @@ class PosController extends Controller
                 $lines[] = compact('product', 'variant', 'quantity', 'price');
             }
 
-            $receipt = 'POS-'.now()->format('ymd').'-'.Str::upper(Str::random(6));
+            $receipt = app(\App\Services\PosOrderSyncService::class)->generateNumber();
             $sale = PosSale::create([
                 'receipt_number' => $receipt,
                 'seller_user_id' => $request->user()->id,
@@ -166,6 +166,8 @@ class PosController extends Controller
                     'note' => 'فروش حضوری '.$receipt,
                 ]);
             }
+
+            app(\App\Services\PosOrderSyncService::class)->createOrder($sale->load('items'), $request->user(), 'ثبت فروش حضوری از پنل سایت');
 
             AdminAuditLog::create([
                 'user_id' => $request->user()->id,

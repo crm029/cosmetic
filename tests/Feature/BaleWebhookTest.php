@@ -5,10 +5,12 @@ namespace Tests\Feature;
 use App\Jobs\ProcessBaleUpdate;
 use App\Models\IntegrationSetting;
 use App\Models\Role;
+use App\Models\SupportTicket;
 use App\Models\User;
 use App\Services\Bale\BaleUpdateDispatcher;
 use App\Services\BaleBotService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\URL;
@@ -264,4 +266,105 @@ class BaleWebhookTest extends TestCase
             'source' => 'bale',
         ]);
     }
+
+    public function test_start_clears_an_old_conversation_and_shows_all_superadmin_sections(): void
+    {
+        Http::fake(['https://tapi.bale.ai/*' => Http::response(['ok' => true, 'result' => []], 200)]);
+        IntegrationSetting::current()->update([
+            'bale_bot_enabled' => true,
+            'bale_bot_token' => 'test-token',
+            'bale_webhook_secret' => str_repeat('a', 40),
+        ]);
+
+        $user = User::factory()->create([
+            'is_admin' => true,
+            'is_super_admin' => true,
+            'bale_user_id' => '777777',
+        ]);
+
+        DB::table('bale_subscribers')->updateOrInsert(
+            ['bale_user_id' => '777777'],
+            [
+                'user_id' => $user->id,
+                'conversation_state' => 'pos.search',
+                'conversation_data' => json_encode(['old_product' => 12]),
+                'support_mode' => true,
+                'started_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]
+        );
+
+        $payload = [
+            'update_id' => 106,
+            'message' => [
+                'from' => ['id' => 777777],
+                'chat' => ['id' => 777777, 'type' => 'private'],
+                'text' => '/start',
+            ],
+        ];
+
+        app(BaleUpdateDispatcher::class)->dispatch($payload, app(BaleBotService::class));
+
+        $this->assertDatabaseHas('bale_subscribers', [
+            'bale_user_id' => '777777',
+            'conversation_state' => null,
+            'conversation_data' => null,
+            'support_mode' => false,
+        ]);
+
+        Http::assertSent(fn ($request) =>
+            str_ends_with($request->url(), '/sendMessage')
+            && (string) $request['chat_id'] === '777777'
+            && str_contains(json_encode($request->all()), 'orders.pending')
+            && str_contains(json_encode($request->all()), 'receipts.pending')
+            && str_contains(json_encode($request->all()), 'support.open')
+            && str_contains(json_encode($request->all()), 'inventory.search')
+        );
+    }
+
+    public function test_superadmin_support_inbox_displays_ticket_message_and_reply_close_actions(): void
+    {
+        Http::fake(['https://tapi.bale.ai/*' => Http::response(['ok' => true, 'result' => []], 200)]);
+        IntegrationSetting::current()->update([
+            'bale_bot_enabled' => true,
+            'bale_bot_token' => 'test-token',
+            'bale_webhook_secret' => str_repeat('a', 40),
+        ]);
+
+        $user = User::factory()->create([
+            'is_admin' => true,
+            'is_super_admin' => true,
+            'bale_user_id' => '888888',
+        ]);
+        app(\App\Services\Bale\BaleMenuService::class)->send(app(BaleBotService::class), $user, '888888');
+
+        $ticket = SupportTicket::create([
+            'source' => 'website',
+            'customer_name' => 'مشتری آزمایشی',
+            'message' => 'متن پیام آزمایشی برای بررسی صندوق پشتیبانی',
+            'status' => 'open',
+        ]);
+
+        $payload = [
+            'update_id' => 107,
+            'callback_query' => [
+                'id' => 'callback-107',
+                'from' => ['id' => 888888],
+                'data' => 'support.open',
+                'message' => ['chat' => ['id' => 888888, 'type' => 'private']],
+            ],
+        ];
+
+        app(BaleUpdateDispatcher::class)->dispatch($payload, app(BaleBotService::class));
+
+        Http::assertSent(fn ($request) =>
+            str_ends_with($request->url(), '/sendMessage')
+            && (string) $request['chat_id'] === '888888'
+            && str_contains((string) $request['text'], 'متن پیام آزمایشی برای بررسی صندوق پشتیبانی')
+            && str_contains(json_encode($request->all()), 'support.reply.'.$ticket->id)
+            && str_contains(json_encode($request->all()), 'support.close.'.$ticket->id)
+        );
+    }
+
 }

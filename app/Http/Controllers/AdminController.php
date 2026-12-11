@@ -423,7 +423,7 @@ class AdminController extends Controller {
   if($start->greaterThan($end))throw ValidationException::withMessages(['from'=>'تاریخ شروع نمی‌تواند بعد از تاریخ پایان باشد.']);
   if($start->diffInDays($end)>365)throw ValidationException::withMessages(['to'=>'بازه گزارش نمی‌تواند بیشتر از ۳۶۵ روز باشد.']);
   $range=[$start,$end];
-  $orders=Order::whereBetween('created_at',$range);
+  $orders=Order::whereBetween('created_at',$range)->where(function($q){$q->whereNull('payment_channel')->orWhere('payment_channel','!=','in_person');});
   $paidOrders=(clone $orders)->where('payment_status','paid');
   $onlineRevenue=(int)(clone $paidOrders)->sum('total');
   $onlineOrderCount=(clone $paidOrders)->count();
@@ -433,7 +433,7 @@ class AdminController extends Controller {
   $paidRevenue=$onlineRevenue+$posRevenue;
   $paidOrderCount=$onlineOrderCount+$posCount;
   $dailyRows=DB::table('orders')->selectRaw('DATE(created_at) as day, SUM(total) as revenue, COUNT(*) as order_count')
-   ->whereBetween('created_at',$range)->where('payment_status','paid')->groupBy('day')->orderBy('day')->get()->keyBy('day');
+   ->whereBetween('created_at',$range)->where(function($q){$q->whereNull('payment_channel')->orWhere('payment_channel','!=','in_person');})->where('payment_status','paid')->groupBy('day')->orderBy('day')->get()->keyBy('day');
   $posDailyRows=DB::table('pos_sales')->selectRaw('DATE(created_at) as day, SUM(total) as revenue, COUNT(*) as order_count')
    ->whereBetween('created_at',$range)->where('status','completed')->groupBy('day')->orderBy('day')->get()->keyBy('day');
   $dailySales=collect();
@@ -443,7 +443,7 @@ class AdminController extends Controller {
   }
   $topProducts=DB::table('order_items')->join('orders','orders.id','=','order_items.order_id')
    ->selectRaw('order_items.product_name, SUM(order_items.quantity) as quantity, SUM(order_items.line_total) as revenue')
-   ->whereBetween('orders.created_at',$range)->where('orders.payment_status','paid')
+   ->whereBetween('orders.created_at',$range)->where(function($q){$q->whereNull('orders.payment_channel')->orWhere('orders.payment_channel','!=','in_person');})->where('orders.payment_status','paid')
    ->groupBy('order_items.product_name')->orderByDesc('quantity')->limit(10)->get();
   $posTopProducts=DB::table('pos_sale_items')->join('pos_sales','pos_sales.id','=','pos_sale_items.pos_sale_id')
    ->selectRaw('pos_sale_items.product_name, SUM(pos_sale_items.quantity) as quantity, SUM(pos_sale_items.line_total) as revenue')
@@ -465,6 +465,7 @@ class AdminController extends Controller {
  public function customers(Request $request): View {
   $filters=$request->validate(['q'=>['nullable','string','max:100']]);
   $customers=Order::query()
+   ->where(function($q){$q->whereNull('payment_channel')->orWhere('payment_channel','!=','in_person');})
    ->selectRaw("orders.mobile, (SELECT latest.customer_name FROM orders as latest WHERE latest.mobile = orders.mobile ORDER BY latest.created_at DESC, latest.id DESC LIMIT 1) as customer_name, (SELECT latest.email FROM orders as latest WHERE latest.mobile = orders.mobile ORDER BY latest.created_at DESC, latest.id DESC LIMIT 1) as email, COUNT(*) as orders_count, SUM(CASE WHEN payment_status = 'paid' THEN total ELSE 0 END) as paid_total, MAX(created_at) as last_order_at")
    ->when(!empty($filters['q']),function($query)use($filters){$term='%'.$filters['q'].'%';$query->where(function($search)use($term){$search->where('customer_name','like',$term)->orWhere('mobile','like',$term)->orWhere('email','like',$term);});})
    ->groupBy('mobile')->orderByDesc('last_order_at')->paginate(25)->withQueryString();
@@ -472,7 +473,7 @@ class AdminController extends Controller {
  }
  public function showCustomer(string $mobile): View {
   abort_unless(preg_match('/^[0-9+ -]{7,20}$/',$mobile)===1,404);
-  $query=Order::where('mobile',$mobile);
+  $query=Order::where('mobile',$mobile)->where(function($q){$q->whereNull('payment_channel')->orWhere('payment_channel','!=','in_person');});
   $latest=(clone $query)->latest()->firstOrFail();
   return view('admin.customers.show',[
    'mobile'=>$mobile,

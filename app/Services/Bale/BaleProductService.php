@@ -19,25 +19,46 @@ class BaleProductService
     public function search(BaleBotService $bot, User $user, string|int $chatId, string $term): void
     {
         abort_unless($user->hasPermission('catalog.view'), 403);
-        $term = mb_substr($term, 0, 100);
+        $term = mb_substr(trim($term), 0, 100);
         $products = Product::where('is_active', true)
-            ->where(fn ($query) => $query->where('name', 'like', '%'.$term.'%')->orWhere('sku', 'like', '%'.$term.'%'))
-            ->limit(8)->get();
+            ->where(function ($query) use ($term) {
+                $query->where('name', 'like', '%'.$term.'%')
+                    ->orWhere('sku', 'like', '%'.$term.'%')
+                    ->orWhereHas('variants', fn ($variant) => $variant->where('is_active', true)
+                        ->where(fn ($search) => $search->where('name', 'like', '%'.$term.'%')->orWhere('sku', 'like', '%'.$term.'%')));
+            })
+            ->with(['variants' => fn ($query) => $query->where('is_active', true)])
+            ->orderBy('name')->limit(8)->get();
 
-        $lines = $products->map(fn (Product $product) =>
-            $product->name.' | '.($product->sku ?: 'بدون SKU').' | '.($product->price === null ? 'استعلام قیمت' : number_format($product->price).' تومان').' | موجودی: '.(int) $product->stock
-        );
-        $buttons = $products->flatMap(function (Product $product) use ($user) {
-            if ($user->hasPermission('catalog.manage')) {
-                return [[
-                    ['text' => 'ویرایش سریع '.$product->name, 'callback_data' => 'products.edit.'.$product->id],
-                    ['text' => 'مشاهده محصول', 'url' => route('products.show', $product, true)],
-                ]];
+        $lines = [];
+        $buttons = [];
+        foreach ($products as $product) {
+            if ($product->variants->isNotEmpty()) {
+                $lines[] = $product->name.' | دارای تنوع';
+                foreach ($product->variants as $variant) {
+                    $price = $variant->price === null ? 'استعلام قیمت' : number_format($variant->price).' تومان';
+                    $availability = (int) $variant->stock > 0 ? 'موجود' : 'ناموجود';
+                    $lines[] = '  • '.$variant->name.' | SKU: '.($variant->sku ?: '—').' | '.$price.' | موجودی: '.(int) $variant->stock.' ('.$availability.')';
+                }
+            } else {
+                $price = $product->price === null ? 'استعلام قیمت' : number_format($product->price).' تومان';
+                $availability = (int) $product->stock > 0 ? 'موجود' : 'ناموجود';
+                $lines[] = $product->name.' | '.($product->sku ?: 'بدون SKU').' | '.$price.' | موجودی: '.(int) $product->stock.' ('.$availability.')';
             }
-            return [[['text' => 'مشاهده '.$product->name, 'url' => route('products.show', $product, true)]]];
-        })->values()->all();
 
-        $bot->sendMessage($chatId, $lines->isEmpty() ? 'محصولی با این نام یا کد پیدا نشد.' : "نتیجه جست‌وجو:\n".implode("\n", $lines->all()), $buttons ? ['inline_keyboard' => $buttons] : []);
+            $row = [];
+            if ($user->hasPermission('catalog.manage')) {
+                $row[] = ['text' => 'ویرایش سریع '.$product->name, 'callback_data' => 'products.edit.'.$product->id];
+            }
+            $row[] = ['text' => 'مشاهده محصول', 'url' => route('products.show', $product, true)];
+            $buttons[] = $row;
+        }
+
+        $bot->sendMessage(
+            $chatId,
+            empty($lines) ? 'محصولی با این نام یا کد پیدا نشد.' : "نتیجه جست‌وجو:\n".implode("\n", $lines),
+            $buttons ? ['inline_keyboard' => $buttons] : []
+        );
     }
 
     public function startEdit(BaleBotService $bot, User $user, string|int $chatId, int $productId): void

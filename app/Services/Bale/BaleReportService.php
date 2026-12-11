@@ -12,7 +12,8 @@ class BaleReportService
     public function today(BaleBotService $bot, User $user, string|int $chatId): void
     {
         abort_unless($user->hasPermission('reports.view'), 403);
-        $orders = Order::where('payment_status', 'paid')->whereDate('paid_at', today());
+        $orders = Order::where(function ($query) { $query->whereNull('payment_channel')->orWhere('payment_channel', '!=', 'in_person'); })
+            ->where('payment_status', 'paid')->whereDate('paid_at', today());
         $posSales = PosSale::where('status', 'completed')->whereDate('created_at', today());
 
         $onlineCount = (clone $orders)->count();

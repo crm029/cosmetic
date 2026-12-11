@@ -54,6 +54,19 @@ class BaleInventoryService
         );
     }
 
+    public function promptAdjustment(BaleBotService $bot, User $user, string|int $chatId): void
+    {
+        abort_unless($user->hasPermission('inventory.manage'), 403);
+        DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
+            'conversation_state' => 'inventory.search',
+            'conversation_data' => json_encode([], JSON_UNESCAPED_UNICODE),
+            'updated_at' => now(),
+        ]);
+        $bot->sendMessage($chatId, 'نام محصول یا کد SKU را برای اصلاح موجودی ارسال کن:', [
+            'inline_keyboard' => [[['text' => '↩️ انصراف و بازگشت به منو', 'callback_data' => 'conversation.cancel']]],
+        ]);
+    }
+
     public function startAdjustment(BaleBotService $bot, User $user, string|int $chatId, int $productId, int $variantId = 0): void
     {
         abort_unless($user->hasPermission('inventory.manage'), 403);
@@ -77,6 +90,7 @@ class BaleInventoryService
             'inline_keyboard' => [
                 [['text' => '➕ افزایش موجودی', 'callback_data' => 'inventory.direction.add']],
                 [['text' => '➖ کاهش موجودی', 'callback_data' => 'inventory.direction.remove']],
+                [['text' => '↩️ انصراف و بازگشت به منو', 'callback_data' => 'conversation.cancel']],
             ],
         ]);
     }
@@ -94,7 +108,7 @@ class BaleInventoryService
             'conversation_data' => json_encode($data, JSON_UNESCAPED_UNICODE),
             'updated_at' => now(),
         ]);
-        $bot->sendMessage($chatId, 'تعداد موردنظر را به‌صورت عدد صحیح ارسال کن:');
+        $bot->sendMessage($chatId, 'تعداد موردنظر را به‌صورت عدد صحیح ارسال کن:', ['inline_keyboard' => [[['text' => '↩️ انصراف و بازگشت به منو', 'callback_data' => 'conversation.cancel']]]]);
     }
 
     public function handleInput(BaleBotService $bot, User $user, string|int $chatId, string $text): bool
@@ -104,6 +118,50 @@ class BaleInventoryService
         if (!$subscriber || !str_starts_with((string) $subscriber->conversation_state, 'inventory.')) return false;
 
         $data = (array) json_decode($subscriber->conversation_data ?: '{}', true);
+        if ($subscriber->conversation_state === 'inventory.search') {
+            $term = mb_substr(trim($text), 0, 100);
+            if ($term === '') {
+                $bot->sendMessage($chatId, 'نام محصول یا کد SKU را ارسال کن:', [
+                    'inline_keyboard' => [[['text' => '↩️ انصراف و بازگشت به منو', 'callback_data' => 'conversation.cancel']]],
+                ]);
+                return true;
+            }
+
+            $products = Product::where('is_active', true)
+                ->where(function ($query) use ($term) {
+                    $query->where('name', 'like', '%'.$term.'%')
+                        ->orWhere('sku', 'like', '%'.$term.'%')
+                        ->orWhereHas('variants', fn ($variant) => $variant->where('is_active', true)
+                            ->where(fn ($search) => $search->where('name', 'like', '%'.$term.'%')->orWhere('sku', 'like', '%'.$term.'%')));
+                })
+                ->with(['variants' => fn ($query) => $query->where('is_active', true)])
+                ->orderBy('name')->limit(8)->get();
+
+            if ($products->isEmpty()) {
+                $bot->sendMessage($chatId, 'محصولی پیدا نشد. نام یا SKU دیگری ارسال کن:', [
+                    'inline_keyboard' => [[['text' => '↩️ انصراف و بازگشت به منو', 'callback_data' => 'conversation.cancel']]],
+                ]);
+                return true;
+            }
+
+            $lines = [];
+            $buttons = [];
+            foreach ($products as $product) {
+                if ($product->variants->isNotEmpty()) {
+                    foreach ($product->variants as $variant) {
+                        $lines[] = $product->name.' · '.$variant->name.' | SKU: '.($variant->sku ?: '—').' | موجودی: '.(int) $variant->stock;
+                        $buttons[] = [['text' => 'اصلاح '.$product->name.' · '.$variant->name.' ('.$variant->stock.')', 'callback_data' => 'inventory.adjust.'.$product->id.'.'.$variant->id]];
+                    }
+                } else {
+                    $lines[] = $product->name.' | SKU: '.($product->sku ?: '—').' | موجودی: '.(int) $product->stock;
+                    $buttons[] = [['text' => 'اصلاح '.$product->name.' ('.$product->stock.')', 'callback_data' => 'inventory.adjust.'.$product->id.'.0']];
+                }
+            }
+            $buttons[] = [['text' => '↩️ انصراف و بازگشت به منو', 'callback_data' => 'conversation.cancel']];
+            $bot->sendMessage($chatId, "نتایج جست‌وجو؛ محصول یا تنوع موردنظر را انتخاب کن:\n".implode("\n", $lines), ['inline_keyboard' => $buttons]);
+            return true;
+        }
+
         if ($subscriber->conversation_state === 'inventory.quantity') {
             $normalized = strtr(trim($text), ['۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']);
             if (!preg_match('/^[0-9]{1,7}$/', $normalized) || (int) $normalized < 1 || (int) $normalized > 1000000) {
@@ -116,7 +174,7 @@ class BaleInventoryService
                 'conversation_data' => json_encode($data, JSON_UNESCAPED_UNICODE),
                 'updated_at' => now(),
             ]);
-            $bot->sendMessage($chatId, 'توضیح علت این تغییر را بنویس. ثبت توضیح اجباری است:');
+            $bot->sendMessage($chatId, 'توضیح علت این تغییر را بنویس. ثبت توضیح اجباری است:', ['inline_keyboard' => [[['text' => '↩️ انصراف و بازگشت به منو', 'callback_data' => 'conversation.cancel']]]]);
             return true;
         }
 

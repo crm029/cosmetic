@@ -13,12 +13,12 @@ class BaleOrderService
 {
     public function pending(BaleBotService $bot, User $user, string|int $chatId): void
     {
-        abort_unless($user->hasPermission('orders.view') && ($user->hasRole('admin') || $user->hasRole('warehouse')) && !$user->is_super_admin, 403);
+        abort_unless($user->hasPermission('orders.view') && ($user->is_super_admin || $user->hasRole('admin') || $user->hasRole('warehouse')), 403);
         $orders = Order::where('payment_status', 'paid')
             ->whereIn('status', ['processing', 'handed_to_shipping', 'paid_stock_issue'])
             ->latest()->limit(10)->get();
 
-        $isManager = $user->hasRole('admin');
+        $isManager = $user->is_super_admin || $user->hasRole('admin');
         $lines = $orders->map(fn (Order $order) =>
             $order->order_number.' | '.$order->customer_name.' | '.$order->status.($isManager ? ' | '.number_format($order->total).' تومان' : '')
         );
@@ -32,9 +32,9 @@ class BaleOrderService
 
     public function detail(BaleBotService $bot, User $user, string|int $chatId, int $orderId): void
     {
-        abort_unless($user->hasPermission('orders.view') && ($user->hasRole('admin') || $user->hasRole('warehouse')) && !$user->is_super_admin, 403);
+        abort_unless($user->hasPermission('orders.view') && ($user->is_super_admin || $user->hasRole('admin') || $user->hasRole('warehouse')), 403);
         $order = Order::with('items')->findOrFail($orderId);
-        $isManager = $user->hasRole('admin');
+        $isManager = $user->is_super_admin || $user->hasRole('admin');
         $lines = $order->items->map(function ($item) use ($isManager) {
             $line = $item->product_name.($item->variant_name ? ' · '.$item->variant_name : '').' × '.$item->quantity;
             if ($isManager) $line .= ' | '.number_format($item->line_total).' تومان';
@@ -60,7 +60,7 @@ class BaleOrderService
 
     public function updateStatus(BaleBotService $bot, User $user, string|int $chatId, int $orderId, string $status, SmsService $sms): void
     {
-        abort_unless($user->hasPermission('orders.manage') && ($user->hasRole('admin') || $user->hasRole('warehouse')) && !$user->is_super_admin, 403);
+        abort_unless($user->hasPermission('orders.manage') && ($user->is_super_admin || $user->hasRole('admin') || $user->hasRole('warehouse')), 403);
 
         $order = DB::transaction(function () use ($user, $orderId, $status) {
             $locked = Order::whereKey($orderId)->lockForUpdate()->firstOrFail();
