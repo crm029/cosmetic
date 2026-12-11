@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\SupportTicket;
 use App\Models\User;
 use App\Services\BaleBotService;
+use App\Services\NotificationDispatcher;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -532,9 +533,16 @@ class BaleUpdateDispatcher
             'replied_by' => $user->id,
             'replied_at' => now(),
         ]);
-        if ($ticket->source === 'bale' && filled($ticket->bale_user_id)) {
-            $bot->sendMessage($ticket->bale_user_id, "پاسخ پشتیبانی فروشگاه به تیکت #{$ticket->id}:\n".$reply);
-        }
+        app(NotificationDispatcher::class)->dispatch(
+            User::find($ticket->user_id),
+            User::find($ticket->user_id)?->mobile,
+            'support-ticket:'.$ticket->id.':reply:'.optional($ticket->replied_at)->timestamp.':'.hash('sha256', $reply),
+            "پاسخ پشتیبانی فروشگاه به تیکت #{$ticket->id}:\n".$reply,
+            false,
+            'bale',
+            $ticket->mobile,
+            $ticket->bale_user_id
+        );
         DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
             'conversation_state' => null,
             'conversation_data' => null,
