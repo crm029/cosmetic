@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Jobs\ProcessBaleUpdate;
 use App\Models\IntegrationSetting;
+use App\Models\Permission;
 use App\Models\Role;
 use App\Models\SupportTicket;
 use App\Models\User;
