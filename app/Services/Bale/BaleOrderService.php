@@ -13,7 +13,7 @@ class BaleOrderService
 {
     public function pending(BaleBotService $bot, User $user, string|int $chatId): void
     {
-        abort_unless($user->hasPermission('orders.view') && ($user->is_super_admin || $user->hasRole('admin') || $user->hasRole('warehouse')), 403);
+        abort_unless($user->hasPermission('orders.view'), 403);
         $orders = Order::where('payment_status', 'paid')
             ->whereIn('status', ['processing', 'handed_to_shipping', 'paid_stock_issue'])
             ->latest()->limit(10)->get();
@@ -60,7 +60,7 @@ class BaleOrderService
 
     public function updateStatus(BaleBotService $bot, User $user, string|int $chatId, int $orderId, string $status, SmsService $sms): void
     {
-        abort_unless($user->hasPermission('orders.manage') && ($user->is_super_admin || $user->hasRole('admin') || $user->hasRole('warehouse')), 403);
+        abort_unless($user->hasPermission('orders.manage'), 403);
 
         $order = DB::transaction(function () use ($user, $orderId, $status) {
             $locked = Order::whereKey($orderId)->lockForUpdate()->firstOrFail();
