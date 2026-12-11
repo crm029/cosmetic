@@ -3,9 +3,15 @@
 namespace App\Services\Bale;
 
 use App\Models\AdminAuditLog;
+use App\Models\Category;
+use App\Models\ContactMessage;
+use App\Models\Coupon;
+use App\Models\LoyaltyProgramSetting;
 use App\Models\Order;
 use App\Models\Permission;
 use App\Models\Product;
+use App\Models\ProductReview;
+use App\Models\StoreSetting;
 use App\Models\SupportTicket;
 use App\Models\User;
 use App\Services\BaleBotService;
@@ -179,6 +185,9 @@ class BaleUpdateDispatcher
                 ];
                 if (isset($permissionBySection[$section])) abort_unless($user->hasPermission($permissionBySection[$section]), 403);
                 if ($section === 'deploy') abort_unless($user->is_super_admin, 403);
+                DB::table('bale_subscribers')->where('bale_user_id', (string) $senderId)->update([
+                    'conversation_state' => null, 'conversation_data' => null, 'support_mode' => false, 'updated_at' => now(),
+                ]);
                 $this->menu->submenu($bot, $user, $chatId, $section);
                 return;
             } elseif ($action === 'categories.list') {
