@@ -23,12 +23,12 @@ class OrderTrackingController extends Controller {
   return view('orders.track',['order'=>null,'orders'=>$orders,'verifiedMobile'=>$mobile]);
  }
  public function sendTrackingCode(Request $request, VerificationCodeDeliveryService $codeDelivery): RedirectResponse {
-  $data=$request->validate(['mobile'=>['required','regex:/^09[0-9]{9}$/']]);
+  $data=$request->validate(['mobile'=>['required','regex:/^09[0-9]{9}$/'],'channel'=>['nullable','in:bale,sms']]);
   $mobile=$data['mobile'];
   $last=PhoneVerification::where('mobile',$mobile)->latest()->first();
   if($last&&$last->created_at->gt(now()->subSeconds(60))) return back()->withErrors(['mobile'=>'برای دریافت کد جدید کمی صبر کنید.'])->withInput();
   $code=(string)random_int(100000,999999);
-  $delivery=$codeDelivery->deliver($mobile,$code,'کد تأیید پیگیری سفارش');
+  $delivery=$codeDelivery->deliver($mobile,$code,'کد تأیید پیگیری سفارش',$data['channel']??'bale');
   if(!$delivery['sent']) return back()->withErrors(['mobile'=>$delivery['message']])->withInput();
   PhoneVerification::where('mobile',$mobile)->whereNull('consumed_at')->delete();
   PhoneVerification::create(['mobile'=>$mobile,'code_hash'=>Hash::make($code),'expires_at'=>now()->addMinutes(5)]);
