@@ -97,7 +97,8 @@ class BalePosService
         }
 
         if ($subscriber->conversation_state === 'pos.custom_price') {
-            $price = preg_replace('/[^0-9]/', '', $text);
+            $normalized = strtr($text, ['۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']);
+            $price = preg_replace('/[^0-9]/', '', $normalized);
             if ($price === '' || (int) $price < 0 || (int) $price > 1000000000000) {
                 $bot->sendMessage($chatId, 'قیمت معتبر نیست. مبلغ نهایی هر واحد را به تومان و فقط با عدد ارسال کن:');
                 return true;
