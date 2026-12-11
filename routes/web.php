@@ -98,8 +98,8 @@ Route::middleware(['auth','admin'])->prefix('admin')->name('admin.')->group(func
  Route::put('/profile/password',[AccountSecurityController::class,'updatePassword'])->name('profile.password.update');
 });
 Route::middleware(['auth','admin'])->prefix('admin')->name('admin.')->group(function(){
- Route::get('/',function(Request $request){
-  $user=$request->user();
+ Route::get('/', function () {
+  $user = auth()->user();
   if($user->hasPermission('reports.view'))return redirect()->route('admin.overview');
   if($user->hasPermission('orders.view'))return redirect()->route('admin.orders');
   if($user->hasPermission('sales.create'))return redirect()->route('admin.pos');
