@@ -131,9 +131,13 @@ class BaleMenuService
             }
         }
 
+        if ($user->hasPermission('inventory.view')) {
+            $buttons[] = [['text' => '📦 گزارش موجودی انبار', 'url' => url('/admin/reports/inventory')]];
+        }
+
         if ($user->is_super_admin) {
             $buttons[] = [['text' => '🔐 تنظیمات امنیتی و اتصال سرویس‌ها', 'url' => url('/admin/settings')]];
-            $buttons[] = [['text' => '🚀 انتشار نسخه سایت', 'url' => url('/admin/settings')]];
+            $buttons[] = [['text' => '🚀 درخواست انتشار نسخه سایت', 'callback_data' => 'superadmin.deploy']];
         }
 
         $bot->sendMessage(
