@@ -212,7 +212,7 @@ class BaleUpdateDispatcher
             } elseif ($action === 'messages.list') {
                 $handledBeforeStaffDispatch = true;
                 $this->showContactMessages($bot, $user, $chatId);
-            } elseif (preg_match('/^message.read.(\\d+)$/', $action, $match)) {
+            } elseif (preg_match('/^message\\.read\\.(\\d+)$/', $action, $match)) {
                 $handledBeforeStaffDispatch = true;
                 $this->markContactMessageRead($bot, $user, $chatId, (int) $match[1]);
             } elseif ($action === 'settings.summary') {
