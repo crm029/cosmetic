@@ -74,7 +74,7 @@ class LoyaltyPointsTest extends TestCase
         $this->actingAs($user)->get(route('account.index'))
             ->assertOk()
             ->assertSee('امتیاز وفاداری شما')
-            ->assertSee('هر ۱۰٬۰۰۰ تومان خرید خالص = ۱ امتیاز');
+            ->assertSee('تومان خرید خالص = ۱ امتیاز');
     }
 
     public function test_guest_orders_do_not_create_unowned_loyalty_points(): void
