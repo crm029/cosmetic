@@ -19,13 +19,16 @@
     <label>شماره موبایل خریدار
      <input name="mobile" value="{{ old('mobile',session('tracking_otp_mobile')) }}" inputmode="numeric" autocomplete="tel" placeholder="0912xxxxxxx" pattern="09[0-9]{9}" required>
     </label>
-    <button class="button button-dark" type="submit">ارسال کد تأیید پیامکی ←</button>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+     <button class="button button-dark" type="submit" name="channel" value="bale">ارسال کد از طریق بله ←</button>
+     <button class="button button-light" type="submit" name="channel" value="sms">عضو ربات نیستم؛ ارسال پیامک</button>
+    </div>
    </form>
    @if(session('tracking_otp_mobile'))
     <form method="POST" action="{{ route('orders.track.verify-code') }}" class="tracking-form">
      @csrf
      <input type="hidden" name="mobile" value="{{ session('tracking_otp_mobile') }}">
-     <label>کد شش‌رقمی پیامک‌شده
+     <label>کد شش‌رقمی تأیید
       <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
      </label>
      <button class="button button-dark" type="submit">تأیید و مشاهده سفارش‌ها</button>
