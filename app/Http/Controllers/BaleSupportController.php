@@ -23,11 +23,11 @@ class BaleSupportController extends Controller
         $data = $request->validate(['reply' => ['required', 'string', 'max:3000']]);
         $row = SupportTicket::findOrFail($ticket);
 
-        $delivery = app(\\App\\Services\\NotificationDispatcher::class)->dispatch(
+        $delivery = app(\App\Services\NotificationDispatcher::class)->dispatch(
             $row->user,
             $row->mobile,
             'support-ticket:'.$row->id.':reply:'.hash('sha256', $data['reply']),
-            "پاسخ پشتیبانی فروشگاه به تیکت #{$row->id}:\\n".$data['reply']
+            "پاسخ پشتیبانی فروشگاه به تیکت #{$row->id}:\n".$data['reply']
         );
 
         $row->update([
