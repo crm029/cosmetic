@@ -2157,3 +2157,92 @@ body.admin-shell .pos-recent-sales .admin-row {background:transparent}
   body.admin-shell .pos-items-heading {align-items:flex-start}
   body.admin-shell .pos-add-button {white-space:nowrap}
 }
+
+
+/* Organized store profile form inside Settings */
+body.admin-shell .settings-main-form {
+    display:block;
+    max-width:none;
+    padding:0;
+    background:transparent;
+}
+body.admin-shell .store-settings-section {
+    display:grid;
+    grid-template-columns:minmax(180px,.72fr) minmax(0,1.5fr);
+    gap:26px;
+    padding:25px 28px;
+    border-bottom:1px solid var(--line);
+    background:var(--paper);
+}
+body.admin-shell .store-settings-section:first-child {border-radius:15px 15px 0 0}
+body.admin-shell .store-settings-section-heading h3 {
+    margin:8px 0 7px;
+    font-size:17px;
+    font-weight:500;
+}
+body.admin-shell .store-settings-section-heading .settings-hint {
+    max-width:280px;
+    line-height:2;
+}
+body.admin-shell .store-settings-grid {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:16px;
+    align-content:start;
+}
+body.admin-shell .store-settings-grid label {min-width:0}
+body.admin-shell .store-settings-grid input,
+body.admin-shell .store-settings-grid textarea {
+    width:100%;
+    min-width:0;
+}
+body.admin-shell .store-settings-grid .store-settings-wide {grid-column:1/-1}
+body.admin-shell .store-settings-upload small {
+    display:block;
+    margin:0 0 7px;
+    color:var(--muted);
+    font-size:10px;
+    line-height:1.8;
+}
+body.admin-shell .store-settings-preview {
+    display:flex;
+    align-items:center;
+    gap:15px;
+    flex-wrap:wrap;
+    padding:12px;
+    border:1px dashed var(--line);
+    border-radius:11px;
+    background:color-mix(in srgb,var(--paper) 88%,var(--clay) 12%);
+}
+body.admin-shell .store-settings-preview img {
+    display:block;
+    max-width:190px;
+    max-height:120px;
+    object-fit:contain;
+}
+body.admin-shell .store-settings-remove {
+    display:flex;
+    align-items:center;
+    gap:7px;
+    font-size:11px;
+}
+body.admin-shell .store-settings-remove input {width:auto}
+body.admin-shell .store-settings-submit {
+    display:flex;
+    justify-content:flex-start;
+    padding:20px 28px;
+    border-radius:0 0 15px 15px;
+    background:var(--paper);
+}
+body.admin-shell .store-settings-submit .button {margin:0;min-width:210px;justify-content:center}
+@media(max-width:850px) {
+    body.admin-shell .store-settings-section {grid-template-columns:1fr;gap:15px;padding:20px}
+    body.admin-shell .store-settings-section-heading .settings-hint {max-width:none}
+}
+@media(max-width:600px) {
+    body.admin-shell .store-settings-grid {grid-template-columns:minmax(0,1fr);gap:13px}
+    body.admin-shell .store-settings-grid>* {grid-column:1/-1}
+    body.admin-shell .store-settings-section {padding:16px}
+    body.admin-shell .store-settings-submit {padding:16px}
+    body.admin-shell .store-settings-submit .button {width:100%}
+}
