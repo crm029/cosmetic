@@ -1,6 +1,9 @@
 <?php
 namespace App\Providers;
 use App\Models\StoreSetting;
+use App\Models\User;
+use App\Services\LoyaltyRewardService;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -10,6 +13,15 @@ use Illuminate\Support\ServiceProvider;
 class AppServiceProvider extends ServiceProvider {
  public function register(): void {}
  public function boot(): void {
+  \Illuminate\Support\Facades\Event::listen(Login::class,function(Login $event){
+   if($event->user instanceof User && !$event->user->isStaffAccount()) app(LoyaltyRewardService::class)->awardLogin($event->user);
+  });
+  User::created(function(User $user){
+   if(!$user->isStaffAccount() && $user->referred_by_user_id) app(LoyaltyRewardService::class)->awardReferral($user);
+  });
+  User::updated(function(User $user){
+   if($user->wasChanged('bale_user_id') && filled($user->bale_user_id) && !$user->isStaffAccount()) app(LoyaltyRewardService::class)->awardBale($user);
+  });
   if($this->app->environment('production')) {
    URL::forceScheme('https');
    config(['session.secure'=>true,'session.http_only'=>true,'session.same_site'=>'lax']);
