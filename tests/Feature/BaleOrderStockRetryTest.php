@@ -29,11 +29,11 @@ class BaleOrderStockRetryTest extends TestCase
             'is_admin' => true,
         ]);
 
-        $permission = Permission::firstOrCreate(
-            ['name' => 'inventory.manage'],
-            ['label' => 'مدیریت موجودی']
-        );
-        $user->permissions()->attach($permission->id);
+        $permissions = [
+            Permission::firstOrCreate(['name' => 'inventory.manage'], ['label' => 'مدیریت موجودی']),
+            Permission::firstOrCreate(['name' => 'orders.view'], ['label' => 'مشاهده سفارش‌ها']),
+        ];
+        $user->permissions()->attach(collect($permissions)->pluck('id')->all());
 
         return $user;
     }
