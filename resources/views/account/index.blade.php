@@ -3,16 +3,17 @@
 @push('head')
 <style>
 .customer-workspace{max-width:1320px;margin:42px auto 90px;padding:0 24px;display:grid;grid-template-columns:255px minmax(0,1fr);gap:26px;direction:rtl}
-.customer-sidebar{background:var(--ink);color:color-mix(in srgb,var(--ink) 8%,white);border-radius:20px;padding:24px 16px;height:max-content;position:sticky;top:24px;box-shadow:0 18px 45px color-mix(in srgb,var(--ink) 12%,transparent)}
-.customer-sidebar-brand{padding:4px 10px 24px;border-bottom:1px solid #ffffff20;margin-bottom:18px}
-.customer-sidebar-brand b{display:block;font:600 16px Georgia,serif;letter-spacing:2px;color:var(--clay)}
-.customer-sidebar-brand small{display:block;font-size:9px;letter-spacing:2px;color:color-mix(in srgb,var(--ink) 45%,white);margin-top:6px}
-.customer-sidebar-label{font-size:10px;color:color-mix(in srgb,var(--ink) 55%,white);margin:18px 10px 8px}
-.customer-side-link{display:flex;align-items:center;gap:12px;padding:12px 13px;border-radius:11px;color:color-mix(in srgb,var(--ink) 15%,white);font-size:12px;transition:.2s}
-.customer-side-link:hover,.customer-side-link.active{background:#ffffff16;color:var(--clay)}
+.customer-sidebar{background:var(--taha-surface,var(--surface,#fff8f6));color:var(--taha-text,var(--ink,#59434a));border:1px solid var(--taha-line,#eadde0);border-radius:20px;padding:24px 16px;height:max-content;position:sticky;top:24px;box-shadow:0 18px 45px color-mix(in srgb,var(--taha-accent,var(--clay)) 12%,transparent)}
+.customer-sidebar-brand{padding:4px 10px 24px;border-bottom:1px solid var(--taha-line,#eadde0);margin-bottom:18px}
+.customer-sidebar-brand b{display:block;font:600 16px Georgia,serif;letter-spacing:2px;color:var(--taha-accent,var(--clay))}
+.customer-sidebar-brand small{display:block;font-size:9px;letter-spacing:2px;color:var(--taha-muted,#9b858b);margin-top:6px}
+.customer-sidebar-label{font-size:10px;color:var(--taha-muted,#9b858b);margin:18px 10px 8px}
+.customer-side-link{display:flex;align-items:center;gap:12px;padding:12px 13px;border-radius:11px;color:var(--taha-text,var(--ink,#59434a));font-size:12px;transition:.2s}
+.customer-side-link:hover,.customer-side-link.active{background:var(--taha-glow,#f5e8ec);color:var(--taha-accent,var(--clay))}
 .customer-side-link span{width:20px;text-align:center;font-size:16px}
-.customer-sidebar-bottom{border-top:1px solid #ffffff20;margin-top:22px;padding-top:16px;display:grid;gap:12px}
-.customer-sidebar-bottom a,.customer-sidebar-bottom button{font:12px Vazirmatn;color:color-mix(in srgb,var(--ink) 15%,white);background:none;border:0;text-align:right;cursor:pointer;padding:7px 10px}
+.customer-sidebar-bottom{border-top:1px solid var(--taha-line,#eadde0);margin-top:22px;padding-top:16px;display:grid;gap:12px}
+.customer-sidebar-bottom a,.customer-sidebar-bottom button{font:12px Vazirmatn;color:var(--taha-text,var(--ink,#59434a));background:none;border:0;text-align:right;cursor:pointer;padding:7px 10px}
+.customer-sidebar-bottom a:hover,.customer-sidebar-bottom button:hover{color:var(--taha-accent,var(--clay))}
 .customer-main{min-width:0}
 .customer-welcome{padding:32px 34px;border-radius:20px;background:linear-gradient(125deg,color-mix(in srgb,var(--clay) 15%,white),color-mix(in srgb,var(--clay) 5%,white) 58%,color-mix(in srgb,var(--clay) 20%,white));border:1px solid color-mix(in srgb,var(--ink) 18%,white);position:relative;overflow:hidden}
 .customer-welcome:after{content:"T";position:absolute;left:34px;top:-42px;font:190px Georgia,serif;color:color-mix(in srgb,var(--clay) 8%,transparent)}
