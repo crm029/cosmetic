@@ -197,6 +197,7 @@ class BaleMenuService
 
             case 'discounts':
                 $add('🏷 فهرست کدهای تخفیف', 'settings.manage');
+                $add('➕ ساخت کد تخفیف', 'settings.manage');
                 break;
 
             case 'reviews':
