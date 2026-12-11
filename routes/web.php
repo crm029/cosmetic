@@ -97,13 +97,22 @@ Route::middleware(['auth','admin'])->prefix('admin')->name('admin.')->group(func
  Route::get('/profile',fn()=>view('admin.profile'))->name('profile');
  Route::put('/profile/password',[AccountSecurityController::class,'updatePassword'])->name('profile.password.update');
 });
-Route::middleware(['auth','admin','permission:catalog.view'])->prefix('admin')->name('admin.')->group(function(){
- Route::get('/',[AdminController::class,'dashboard'])->middleware('permission:reports.view')->name('dashboard');
+Route::middleware(['auth','admin'])->prefix('admin')->name('admin.')->group(function(){
+ Route::get('/',function(Request $request){
+  $user=$request->user();
+  if($user->hasPermission('reports.view'))return redirect()->route('admin.overview');
+  if($user->hasPermission('orders.view'))return redirect()->route('admin.orders');
+  if($user->hasPermission('sales.create'))return redirect()->route('admin.pos');
+  if($user->hasPermission('catalog.view'))return redirect()->route('admin.products');
+  if($user->hasPermission('inventory.view'))return redirect()->route('admin.reports.inventory');
+  return redirect()->route('admin.profile')->with('warning','برای این حساب هنوز دسترسی عملیاتی تعریف نشده است.');
+ })->name('dashboard');
+ Route::get('/overview',[AdminController::class,'dashboard'])->middleware('permission:reports.view')->name('overview');
  Route::get('/pos',[PosController::class,'index'])->middleware('permission:sales.create')->name('pos');
  Route::get('/pos/products',[PosController::class,'searchProducts'])->middleware('permission:sales.create')->name('pos.products');
  Route::post('/pos',[PosController::class,'store'])->middleware(['permission:sales.create','throttle:30,1'])->name('pos.store');
 
- Route::get('/categories',[AdminController::class,'categories'])->name('categories');
+ Route::get('/categories',[AdminController::class,'categories'])->middleware('permission:catalog.view')->name('categories');
  Route::get('/categories/create',[AdminController::class,'createCategory'])->middleware('permission:catalog.manage')->name('categories.create');
  Route::post('/categories',[AdminController::class,'storeCategory'])->middleware('permission:catalog.manage')->name('categories.store');
  Route::get('/categories/{category}/edit',[AdminController::class,'editCategory'])->middleware('permission:catalog.manage')->name('categories.edit');
