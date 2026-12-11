@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('content')
 <section class="admin-wrap">
-<div class="admin-top"><div><span class="eyebrow">STORE CONFIGURATION</span><h1>تنظیمات فروشگاه</h1></div><div>@if(auth()->user()->is_super_admin)<a class="button button-dark" href="{{ route('admin.deploy') }}">اجرای دیپلوی ←</a>　@endif<a class="text-link" href="{{ route('admin.loyalty') }}">تنظیمات باشگاه مشتریان ←</a>　<a class="text-link" href="{{ route('admin.dashboard') }}">بازگشت به مدیریت ←</a></div></div>
+<div class="admin-top"><div><span class="eyebrow">STORE CONFIGURATION</span><h1>تنظیمات فروشگاه</h1></div><div>@if(auth()->user()->is_super_admin)<form method="POST" action="{{ route('admin.deploy.run') }}" style="display:inline-block" onsubmit="return confirm('درخواست انتشار نسخه جدید سایت ثبت شود؟')">@csrf<button class="button button-dark" type="submit">اجرای دیپلوی ←</button></form>　@endif<a class="text-link" href="{{ route('admin.loyalty') }}">تنظیمات باشگاه مشتریان ←</a>　<a class="text-link" href="{{ route('admin.dashboard') }}">بازگشت به مدیریت ←</a></div></div>
 @if(session('success'))<p class="notice-success">{{ session('success') }}</p>@endif
 @if($errors->any())<div class="notice-error">@foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
 <div class="settings-workspace" data-settings-tabs>
