@@ -12,7 +12,7 @@ class BaleMenuService
     {
         $roles = $user->roles()->with('permissions')->orderBy('roles.id')->get();
         $roleLabels = $roles->map(fn ($role) => $role->label ?: $role->name)->filter()->values()->all();
-        $permissions = $roles->flatMap(fn ($role) => $role->permissions->pluck('name'))->unique()->sort()->values()->all();
+        $permissions = $user->permissions()->pluck('permissions.name')->unique()->sort()->values()->all();
 
         if ($user->is_super_admin && !$roleLabels) $roleLabels = ['مدیر کل'];
         elseif ($user->is_admin && !$roleLabels) $roleLabels = ['مدیر'];
@@ -104,18 +104,43 @@ class BaleMenuService
         }
 
         $buttons = [];
-        if (($user->is_super_admin || $user->hasRole('admin') || $user->hasRole('warehouse')) && $user->hasPermission('orders.view')) $buttons[] = [['text' => '📦 سفارش‌های عملیاتی', 'callback_data' => 'orders.pending']];
-        if (($user->is_super_admin || $user->hasRole('admin')) && $user->hasPermission('receipts.review')) $buttons[] = [['text' => '🧾 رسیدهای منتظر بررسی', 'callback_data' => 'receipts.pending']];
+        if ($user->hasPermission('orders.view')) $buttons[] = [['text' => '📦 سفارش‌های عملیاتی', 'callback_data' => 'orders.pending']];
+        if ($user->hasPermission('receipts.review')) $buttons[] = [['text' => '🧾 رسیدهای منتظر بررسی', 'callback_data' => 'receipts.pending']];
         if ($user->hasPermission('inventory.manage')) $buttons[] = [['text' => '✏️ اصلاح موجودی محصول', 'callback_data' => 'inventory.search']];
         if ($user->hasPermission('inventory.view')) $buttons[] = [['text' => '📉 مشاهده محصولات با موجودی کم', 'callback_data' => 'inventory.low']];
         if ($user->hasPermission('reports.view')) $buttons[] = [['text' => '📊 گزارش فروش امروز', 'callback_data' => 'reports.today']];
         if ($user->hasPermission('sales.create')) $buttons[] = [['text' => '🛒 ثبت فروش حضوری', 'callback_data' => 'pos.start']];
         if ($user->hasPermission('catalog.view')) $buttons[] = [['text' => '🔎 جست‌وجوی محصول', 'callback_data' => 'products.search']];
-        if (($user->is_super_admin || $user->hasRole('admin')) && $user->hasPermission('support.manage')) $buttons[] = [['text' => '💬 صندوق پشتیبانی', 'callback_data' => 'support.open']];
+        if ($user->hasPermission('support.manage')) $buttons[] = [['text' => '💬 صندوق پشتیبانی', 'callback_data' => 'support.open']];
+
+        // Website sections are linked directly, while each destination keeps
+        // enforcing its own middleware permission on the server.
+        $siteLinks = [
+            'orders.view' => ['📚 مدیریت سفارش‌ها', '/admin/orders'],
+            'catalog.view' => ['🛍 مدیریت محصولات', '/admin/products'],
+            'categories.view' => ['🗂 مدیریت دسته‌بندی‌ها', '/admin/categories'],
+            'reports.view' => ['📈 گزارش‌های کامل', '/admin/reports'],
+            'sales.create' => ['🧾 پنل فروش حضوری', '/admin/pos'],
+            'reviews.manage' => ['⭐ مدیریت دیدگاه‌ها', '/admin/reviews'],
+            'settings.manage' => ['⚙️ تنظیمات فروشگاه', '/admin/settings'],
+            'users.manage' => ['👥 مدیریت کارکنان و دسترسی‌ها', '/admin/staff'],
+        ];
+        foreach ($siteLinks as $permission => [$label, $path]) {
+            if ($user->hasPermission($permission)) {
+                $buttons[] = [['text' => $label, 'url' => url($path)]];
+            }
+        }
+
+        if ($user->is_super_admin) {
+            $buttons[] = [['text' => '🔐 تنظیمات امنیتی و اتصال سرویس‌ها', 'url' => url('/admin/settings')]];
+            $buttons[] = [['text' => '🚀 انتشار نسخه سایت', 'url' => url('/admin/settings')]];
+        }
 
         $bot->sendMessage(
             $chatId,
-            'سلام '.$user->name.' عزیز؛ منوی متناسب با سمت و دسترسی‌های شما آماده است. یکی از بخش‌های مجاز را انتخاب کن.',
+            $user->is_super_admin
+                ? 'سلام مدیر کل عزیز؛ دسترسی کامل سوپرادمین فعال است. تمام بخش‌های مدیریتی در دسترس شماست.'
+                : 'سلام '.$user->name.' عزیز؛ منوی متناسب با دسترسی‌های اختصاصی شما آماده است.',
             ['inline_keyboard' => $buttons]
         );
 
