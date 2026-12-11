@@ -76,6 +76,19 @@ class SendBaleCampaign implements ShouldQueue
             ->get();
 
         foreach ($recipients as $recipient) {
+            $recipientEventKey = 'campaign:'.$this->campaignId.':recipient:'.$recipient->id;
+            $priorDelivery = DB::table('notification_deliveries')
+                ->where('event_key', $recipientEventKey)->where('status', 'sent')->first();
+            if ($priorDelivery) {
+                DB::table('bale_campaign_recipients')->where('id', $recipient->id)->update([
+                    'status' => 'sent',
+                    'sent_at' => $priorDelivery->sent_at ?: now(),
+                    'last_error' => null,
+                    'updated_at' => now(),
+                ]);
+                continue;
+            }
+
             try {
                 $stillSubscribed = DB::table('bale_subscribers')
                     ->where('id', $recipient->subscriber_id)
@@ -156,10 +169,15 @@ class SendBaleCampaign implements ShouldQueue
             ->get(['id', 'mobile']);
 
         foreach ($smsOnlyUsers as $user) {
+            $userEventKey = 'campaign:'.$this->campaignId.':user:'.$user->id;
+            if (DB::table('notification_deliveries')->where('event_key', $userEventKey)->where('status', 'sent')->exists()) {
+                continue;
+            }
+
             $delivery = app(NotificationDispatcher::class)->dispatch(
                 $user,
                 $user->mobile,
-                'campaign:'.$this->campaignId.':user:'.$user->id,
+                $userEventKey,
                 trim($campaign->message.$details),
                 true,
                 'sms'
