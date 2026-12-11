@@ -12,7 +12,7 @@ class EnsureSuperAdmin
     {
         abort_unless(
             $request->user()
-                && $request->user()->is_admin
+                && $request->user()->is_active
                 && $request->user()->is_super_admin,
             403
         );
