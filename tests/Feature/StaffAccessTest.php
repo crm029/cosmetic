@@ -256,4 +256,31 @@ class StaffAccessTest extends TestCase
             ->assertOk();
     }
 
+    public function test_role_membership_alone_does_not_grant_operational_permissions(): void
+    {
+        $seller = User::factory()->create(['is_admin' => false, 'is_super_admin' => false]);
+        $seller->roles()->attach(Role::where('name', 'seller')->firstOrFail());
+
+        $this->assertFalse($seller->fresh()->hasPermission('sales.create'));
+        $this->assertFalse($seller->fresh()->hasPermission('inventory.manage'));
+    }
+
+    public function test_superadmin_can_grant_individual_permissions_to_a_staff_member(): void
+    {
+        $superadmin = User::factory()->create(['is_admin' => true, 'is_super_admin' => true]);
+        $staff = User::factory()->create(['is_admin' => false, 'is_super_admin' => false]);
+        $staff->roles()->attach(Role::where('name', 'seller')->firstOrFail());
+
+        $permissionIds = Permission::whereIn('name', ['sales.create', 'catalog.view'])->pluck('id')->all();
+
+        $this->actingAs($superadmin)->withSession(['admin_mfa_verified' => true])
+            ->put(route('admin.staff.permissions.update', $staff), ['permissions' => $permissionIds])
+            ->assertRedirect(route('admin.staff'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertTrue($staff->fresh()->hasPermission('sales.create'));
+        $this->assertTrue($staff->fresh()->hasPermission('catalog.view'));
+        $this->assertFalse($staff->fresh()->hasPermission('inventory.manage'));
+    }
+
 }
