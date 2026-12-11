@@ -18,13 +18,22 @@ class SendQueuedNotifications extends Command
     public function handle(SmsService $sms): int
     {
         $now = now('Asia/Tehran');
+
+        // Never send queued or retried SMS during the 22:00-08:00 quiet window.
+        // This also prevents a failed daytime retry from leaking into the night.
+        $hour = (int) $now->format('G');
+        if ($hour >= 22 || $hour < 8) {
+            return self::SUCCESS;
+        }
         $rows = DB::table('notification_deliveries')
             ->where('channel', 'sms')
             ->where(function ($query) use ($now) {
                 $query->where(function ($queued) use ($now) {
                     $queued->where('status', 'queued')->where('available_at', '<=', $now);
                 })->orWhere(function ($stale) use ($now) {
-                    $stale->where('status', 'sending')->where('updated_at', '<=', $now->copy()->subMinutes(15));
+                    $stale->where('status', 'sending')
+                        ->whereNotNull('payload')
+                        ->where('updated_at', '<=', $now->copy()->subMinutes(15));
                 });
             })
             ->orderBy('available_at')
