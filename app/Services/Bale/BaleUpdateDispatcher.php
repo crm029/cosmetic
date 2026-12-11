@@ -535,7 +535,7 @@ class BaleUpdateDispatcher
         app(\App\Services\NotificationDispatcher::class)->dispatch(
             $ticket->user,
             $ticket->mobile,
-            'support-ticket:'.$ticket->id.':reply:'.hash('sha256', $reply),
+            'support-ticket:'.$ticket->id.':reply:'.optional($ticket->replied_at)->timestamp.':'.hash('sha256', $reply),
             "پاسخ پشتیبانی فروشگاه به تیکت #{$ticket->id}:\n".$reply
         );
         DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
