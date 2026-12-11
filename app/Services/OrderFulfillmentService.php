@@ -66,7 +66,13 @@ class OrderFulfillmentService {
    }
    $this->changeStatus($lockedOrder,'processing','پرداخت و کسر موجودی سفارش با موفقیت تأیید شد.');return true;
   });
-  if ($result) app(\App\Services\Bale\BaleNotificationService::class)->notifyOrderPaid($order->fresh('items'));
+  if ($result) {
+   $orderId = $order->id;
+   DB::afterCommit(function () use ($orderId) {
+    $freshOrder = Order::with('items')->find($orderId);
+    if ($freshOrder) app(\App\Services\Bale\BaleNotificationService::class)->notifyOrderPaid($freshOrder);
+   });
+  }
   return $result;
  }
 }
