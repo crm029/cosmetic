@@ -161,7 +161,7 @@ class BalePosService
         $name = $product->name.($variant ? ' · '.$variant->name : '');
         $sku = $variant?->sku ?: $product->sku ?: 'ثبت نشده';
         $price = $data['website_price'] === null ? 'قیمت سایت ثبت نشده' : number_format($data['website_price']).' تومان';
-        $bot->sendMessage($chatId, "محصول: {$name}\nقیمت سایت: {$price}\nتعداد فروش را وارد کن:");
+        $bot->sendMessage($chatId, "محصول: {$name}\nSKU: {$sku}\nقیمت سایت: {$price}\nتعداد فروش را وارد کن:");
     }
 
     public function choosePrice(BaleBotService $bot, User $user, string|int $chatId, string $mode): void
