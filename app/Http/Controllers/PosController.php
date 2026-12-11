@@ -18,8 +18,18 @@ class PosController extends Controller
 {
     public function index(): View
     {
+        $user = request()->user();
+        $canViewAllSales = $user->is_super_admin || $user->is_admin || $user->hasRole('admin');
+
+        $salesQuery = PosSale::with('seller')->latest();
+
+        if (! $canViewAllSales) {
+            $salesQuery->where('seller_user_id', $user->id);
+        }
+
         return view('admin.pos.index', [
-            'sales' => PosSale::with('seller')->latest()->limit(20)->get(),
+            'sales' => $salesQuery->limit(20)->get(),
+            'canViewAllSales' => $canViewAllSales,
         ]);
     }
 
