@@ -26,7 +26,9 @@ class CustomerAuthController extends Controller {
   $last=PhoneVerification::where('mobile',$mobile)->latest()->first();
   if($last&&$last->created_at->gt(now()->subSeconds(60)))return back()->withErrors(['mobile'=>'برای دریافت کد جدید کمی صبر کنید.'])->withInput();
   $code=(string)random_int(100000,999999);
-  $delivery=$codeDelivery->deliver($mobile,$code,'کد ورود/احراز هویت');
+  $channel=$request->input('channel','bale');
+  if(!in_array($channel,['bale','sms'],true))$channel='bale';
+  $delivery=$codeDelivery->deliver($mobile,$code,'کد ورود/احراز هویت',$channel);
   if(!$delivery['sent']) return back()->withErrors(['mobile'=>$delivery['message']])->withInput();
   PhoneVerification::where('mobile',$mobile)->whereNull('consumed_at')->delete();
   PhoneVerification::create(['mobile'=>$mobile,'code_hash'=>Hash::make($code),'expires_at'=>now()->addMinutes(5)]);
