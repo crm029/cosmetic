@@ -208,6 +208,9 @@ class BaleUpdateDispatcher
             } elseif (preg_match('/^categories.delete.(\\d+)$/', $action, $match)) {
                 $handledBeforeStaffDispatch = true;
                 $this->deleteCategory($bot, $user, $chatId, (int) $match[1]);
+            } elseif (preg_match('/^categories.move.(\\d+).(up|down)$/', $action, $match)) {
+                $handledBeforeStaffDispatch = true;
+                $this->moveCategory($bot, $user, $chatId, (int) $match[1], $match[2]);
             } elseif (preg_match('/^categories\\.toggle\\.(\\d+)$/', $action, $match)) {
                 $handledBeforeStaffDispatch = true;
                 $this->toggleCategory($bot, $user, $chatId, (int) $match[1]);
@@ -508,6 +511,8 @@ class BaleUpdateDispatcher
                     ['text' => ($category->is_active ? '⏸ ' : '▶️ ').$category->name, 'callback_data' => 'categories.toggle.'.$category->id],
                     ['text' => '✏️ ویرایش', 'callback_data' => 'categories.rename.'.$category->id],
                     ['text' => '🗑 حذف', 'callback_data' => 'categories.delete.'.$category->id],
+                    ['text' => '⬆️', 'callback_data' => 'categories.move.'.$category->id.'.up'],
+                    ['text' => '⬇️', 'callback_data' => 'categories.move.'.$category->id.'.down'],
                 ];
             }
         }
@@ -582,6 +587,33 @@ class BaleUpdateDispatcher
             'conversation_state' => null, 'conversation_data' => null, 'updated_at' => now(),
         ]);
         $bot->sendMessage($chatId, 'دسته‌بندی ذخیره شد. ✅');
+        $this->showCategories($bot, $user, $chatId);
+    }
+
+    private function moveCategory(BaleBotService $bot, User $user, string|int $chatId, int $categoryId, string $direction): void
+    {
+        abort_unless($user->hasPermission('categories.manage'), 403);
+        abort_unless(in_array($direction, ['up', 'down'], true), 422);
+        DB::transaction(function () use ($categoryId, $direction) {
+            $category = Category::whereKey($categoryId)->lockForUpdate()->firstOrFail();
+            $neighborQuery = Category::query()->where('id', '<>', $category->id);
+            if ($direction === 'up') {
+                $neighbor = $neighborQuery->where('sort_order', '<', $category->sort_order)->orderByDesc('sort_order')->first();
+            } else {
+                $neighbor = $neighborQuery->where('sort_order', '>', $category->sort_order)->orderBy('sort_order')->first();
+            }
+            if (!$neighbor) return;
+            $currentOrder = $category->sort_order;
+            $category->update(['sort_order' => $neighbor->sort_order]);
+            $neighbor->update(['sort_order' => $currentOrder]);
+        });
+
+        AdminAuditLog::create([
+            'user_id' => $user->id, 'source' => 'bale', 'action' => 'category.order.changed',
+            'subject_type' => Category::class, 'subject_id' => $categoryId,
+            'metadata' => ['direction' => $direction],
+        ]);
+        $bot->sendMessage($chatId, 'ترتیب دسته‌بندی به‌روزرسانی شد. ✅');
         $this->showCategories($bot, $user, $chatId);
     }
 
