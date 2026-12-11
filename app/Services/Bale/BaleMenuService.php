@@ -109,8 +109,7 @@ class BaleMenuService
         switch ($section) {
             case 'products':
                 $add('🔎 مشاهده و جست‌وجوی محصول', 'catalog.view');
-                $add('➕ افزودن محصول', 'catalog.manage');
-                $add('✏️ ویرایش محصول', 'catalog.manage');
+                $add('✏️ جست‌وجو برای ویرایش محصول', 'catalog.manage');
                 $add('📦 اصلاح موجودی', 'inventory.manage');
                 $add('🗂 مدیریت دسته‌بندی‌ها', 'categories.view');
                 break;
