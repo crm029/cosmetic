@@ -19,7 +19,7 @@
 @endif
 @endif
 <hr><p>جمع کالاها: {{ number_format($order->subtotal) }} تومان</p><p>روش دریافت: {{ $order->shipping_method==='pickup'?'تحویل حضوری':'ارسال با پست / پیک' }}</p><p>هزینه ارسال: {{ number_format($order->shipping_amount) }} تومان</p>@if($order->coupon_code)<p>کد تخفیف: {{ $order->coupon_code }} — مبلغ تخفیف: {{ number_format($order->discount_amount) }} تومان</p>@endif<p>جمع کل: <strong>{{ number_format($order->total) }} تومان</strong></p><p>وضعیت پرداخت: {{ ['unpaid'=>'پرداخت‌نشده','paid'=>'پرداخت‌شده','failed'=>'ناموفق','refunded'=>'بازپرداخت‌شده'][$order->payment_status] ?? $order->payment_status }}</p>
-@if($order->payment_status==='refunded')<p>مرجع بازپرداخت: {{ $order->refund_ref_id }}</p><p>تاریخ ثبت بازپرداخت: {{ $order->refunded_at?->format('Y/m/d H:i') }}</p><p>یادداشت بازپرداخت: {{ $order->refund_note }}</p>@endif<p>وضعیت سفارش: {{ ['pending'=>'در انتظار','processing'=>'در حال بسته‌بندی','handed_to_shipping'=>'تحویل واحد ارسال','shipped'=>'ارسال‌شده','delivered'=>'تحویل‌شده','cancelled'=>'لغوشده','paid_stock_issue'=>'مشکل موجودی؛ نیازمند بررسی دستی','refund_required'=>'پرداخت موفق؛ بازپرداخت وجه نیازمند اقدام دستی'][$order->status] ?? $order->status }}</p><div class="order-sms-status">
+@if($order->payment_status==='refunded')<p>مرجع بازپرداخت: {{ $order->refund_ref_id }}</p><p>تاریخ ثبت بازپرداخت: {{ $order->refunded_at?->format('Y/m/d H:i') }}</p><p>یادداشت بازپرداخت: {{ $order->refund_note }}</p>@endif<p>وضعیت سفارش: {{ ['pending'=>'در انتظار','processing'=>'در حال بسته‌بندی','handed_to_shipping'=>'تحویل واحد ارسال','shipped'=>'ارسال‌شده','delivered'=>'تحویل‌شده','cancelled'=>'لغوشده','paid_stock_issue'=>'مشکل موجودی؛ نیازمند بررسی دستی','refund_required'=>'پرداخت موفق؛ بازپرداخت وجه نیازمند اقدام دستی'][$order->status] ?? $order->status }}</p>@if(($order->payment_channel ?? '') !== 'in_person')<div class="order-sms-status">
 <p>پیامک تأیید پرداخت: {{ $order->sms_sent_at ? $order->sms_sent_at->format('Y/m/d H:i') : 'ارسال نشده' }}</p>
 @if(!$order->sms_sent_at && $order->payment_status==='paid' && !in_array($order->status,['refund_required','cancelled'],true))
 <form method="POST" action="{{ route('admin.orders.sms.retry',[$order,'payment']) }}">@csrf<button class="button button-dark" type="submit">تلاش مجدد پیامک پرداخت</button></form>
@@ -40,7 +40,8 @@
 @if(!$order->delivery_sms_sent_at && $order->payment_status==='paid' && $order->status==='delivered')
 <form method="POST" action="{{ route('admin.orders.sms.retry',[$order,'delivery']) }}">@csrf<button class="button button-dark" type="submit">تلاش مجدد پیامک تحویل</button></form>
 @endif
-</div>@if($order->payment_status==='paid' && !$order->stock_deducted_at && $order->status!=='refund_required')
+</div>@endif
+@if($order->payment_status==='paid' && !$order->stock_deducted_at && $order->status!=='refund_required')
 <form method="POST" action="{{ route('admin.orders.reconcile',$order) }}" class="order-status-form">
 @csrf
 <button class="button button-dark" type="submit">تلاش مجدد برای کسر موجودی و آماده‌سازی</button>
