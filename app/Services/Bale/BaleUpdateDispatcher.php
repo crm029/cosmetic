@@ -257,7 +257,8 @@ class BaleUpdateDispatcher
                 return;
             }
 
-            if ($user->isStaffAccount() && !$handledBeforeStaffDispatch) {
+            if ($user->isStaffAccount()) {
+                if (!$handledBeforeStaffDispatch) {
                 if ($text !== '' && $subscriber && $subscriber->conversation_state === 'product.edit') {
                     $this->products->handleEditInput($bot, $user, $chatId, $text);
                 } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'product.search') {
@@ -336,6 +337,7 @@ class BaleUpdateDispatcher
                     $bot->sendMessage($chatId, 'این متن به هیچ عملیات فعالی متصل نیست. لطفاً یکی از دکمه‌های منو را انتخاب کن.');
                 } else {
                     $bot->sendMessage($chatId, 'برای شروع، یکی از بخش‌های منوی مدیریت را انتخاب کن.');
+                }
                 }
             } else {
                 $this->menu->rememberCurrentAccess($user, $chatId);
