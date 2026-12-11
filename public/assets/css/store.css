@@ -1937,3 +1937,223 @@ body.admin-shell .settings-main-form .settings-tab-panel .settings-hero-preview 
     margin-top:20px;
   }
 }
+
+
+/* Staff dashboard cards: compact, balanced and responsive */
+body.admin-shell .staff-dashboard-grid {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:16px;
+  align-items:stretch;
+  width:100%;
+  max-width:1120px;
+  margin:0 auto;
+}
+body.admin-shell .staff-dashboard-card {
+  display:flex!important;
+  flex-direction:column;
+  justify-content:center;
+  min-width:0;
+  min-height:132px;
+  margin:0!important;
+  padding:20px 19px!important;
+  border:1px solid color-mix(in srgb,var(--clay) 20%,var(--line));
+  border-radius:17px;
+  background:linear-gradient(145deg,var(--paper),color-mix(in srgb,var(--paper) 91%,var(--clay) 9%));
+  box-shadow:0 8px 22px color-mix(in srgb,var(--ink) 6%,transparent);
+  color:var(--ink);
+  text-decoration:none;
+  transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease;
+}
+body.admin-shell .staff-dashboard-card:hover {
+  transform:translateY(-3px);
+  border-color:color-mix(in srgb,var(--clay) 48%,var(--line));
+  box-shadow:0 13px 26px color-mix(in srgb,var(--ink) 10%,transparent);
+}
+body.admin-shell .staff-dashboard-card strong {font-size:14px;font-weight:600;line-height:1.8}
+body.admin-shell .staff-dashboard-card p {margin:7px 0 0;color:var(--muted);font-size:10px;line-height:2}
+body.admin-shell .staff-dashboard-empty {
+  max-width:720px;
+  margin:18px auto!important;
+  padding:22px;
+  border:1px solid var(--line);
+  border-radius:16px;
+}
+@media(max-width:1000px) {
+  body.admin-shell .staff-dashboard-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:700px) {
+  body.admin-shell .staff-dashboard-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+  body.admin-shell .staff-dashboard-card {min-height:116px;padding:16px!important;border-radius:14px}
+  body.admin-shell .staff-dashboard-card strong {font-size:12px}
+  body.admin-shell .staff-dashboard-card p {font-size:9px}
+}
+@media(max-width:390px) {
+  body.admin-shell .staff-dashboard-grid {grid-template-columns:minmax(0,1fr)}
+  body.admin-shell .staff-dashboard-card {min-height:88px}
+}
+
+/* Calm, focused point-of-sale layout */
+body.admin-shell .admin-wrap:has(#pos-form) {max-width:1240px}
+body.admin-shell .pos-form-panel,
+body.admin-shell .pos-recent-sales {
+  padding:clamp(18px,2.5vw,30px);
+  border:1px solid var(--line);
+  border-radius:19px;
+  background:var(--paper);
+  box-shadow:0 12px 32px color-mix(in srgb,var(--ink) 6%,transparent);
+}
+body.admin-shell .pos-section-heading {
+  display:flex;
+  align-items:center;
+  gap:13px;
+  margin-bottom:22px;
+}
+body.admin-shell .pos-section-icon {
+  display:grid;
+  place-items:center;
+  flex:0 0 42px;
+  width:42px;
+  height:42px;
+  border-radius:13px;
+  background:color-mix(in srgb,var(--clay) 13%,var(--paper));
+  color:var(--clay);
+  font-size:21px;
+}
+body.admin-shell .pos-section-heading h2 {margin:0;font-size:17px;font-weight:600}
+body.admin-shell .pos-section-heading p {margin:4px 0 0;color:var(--muted);font-size:10px}
+body.admin-shell .pos-form {display:grid;gap:19px;max-width:none}
+body.admin-shell .pos-customer-fields {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:13px;
+  max-width:none;
+  margin:0;
+  padding:17px;
+  border:1px solid var(--line);
+  border-radius:14px;
+  background:color-mix(in srgb,var(--paper) 94%,var(--clay) 6%);
+}
+body.admin-shell .pos-customer-fields label {min-width:0;gap:8px;color:var(--ink);font-size:11px}
+body.admin-shell .pos-customer-fields input,
+body.admin-shell .pos-customer-fields select {
+  min-width:0;
+  min-height:45px;
+  padding:10px 12px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--paper);
+  color:var(--ink);
+  font:12px "Vazirmatn",sans-serif;
+}
+body.admin-shell .pos-items-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin-top:2px;
+}
+body.admin-shell .pos-items-heading>div {display:grid;gap:4px}
+body.admin-shell .pos-items-heading strong {font-size:13px}
+body.admin-shell .pos-items-heading small {color:var(--muted);font-size:10px}
+body.admin-shell .pos-add-button {margin:0;min-height:40px;padding:8px 15px;border-radius:10px;font-size:11px}
+body.admin-shell .pos-lines {display:grid;gap:10px}
+body.admin-shell .pos-line {
+  display:grid;
+  grid-template-columns:minmax(0,2fr) minmax(150px,1fr) 100px 64px;
+  align-items:center;
+  gap:11px;
+  padding:13px;
+  border:1px solid var(--line);
+  border-radius:13px;
+  background:color-mix(in srgb,var(--paper) 97%,var(--clay) 3%);
+}
+body.admin-shell .pos-product-search {position:relative;min-width:0}
+body.admin-shell .pos-product-search input,
+body.admin-shell .pos-line select,
+body.admin-shell .pos-line>input {
+  width:100%;
+  min-width:0;
+  min-height:43px;
+  padding:9px 11px;
+  border:1px solid var(--line);
+  border-radius:9px;
+  background:var(--paper);
+  color:var(--ink);
+  font:11px "Vazirmatn",sans-serif;
+  box-sizing:border-box;
+}
+body.admin-shell .pos-line .pos-remove {
+  min-height:40px;
+  margin:0;
+  padding:7px 9px;
+  border:1px solid color-mix(in srgb,#b85c5c 25%,var(--line));
+  border-radius:9px;
+  background:color-mix(in srgb,#b85c5c 8%,var(--paper));
+  color:#a34d4d;
+  font-size:10px;
+}
+body.admin-shell .pos-search-results {
+  position:absolute;
+  z-index:40;
+  inset-inline:0;
+  top:calc(100% + 4px);
+  max-height:250px;
+  overflow:auto;
+  border:1px solid var(--line);
+  border-radius:11px;
+  background:var(--paper);
+  box-shadow:0 12px 28px color-mix(in srgb,var(--ink) 14%,transparent);
+}
+body.admin-shell .pos-search-results button {
+  display:block;
+  width:100%;
+  padding:11px 13px;
+  border:0;
+  border-bottom:1px solid var(--line);
+  background:transparent;
+  color:var(--ink);
+  text-align:right;
+  font:11px "Vazirmatn",sans-serif;
+  cursor:pointer;
+}
+body.admin-shell .pos-search-results button:hover {background:color-mix(in srgb,var(--clay) 8%,var(--paper))}
+body.admin-shell .pos-selected-product {display:block;margin-top:5px;color:var(--muted);font-size:9px}
+body.admin-shell .pos-total-row {
+  margin:0;
+  padding:17px 19px;
+  border:1px solid color-mix(in srgb,var(--clay) 28%,var(--line));
+  border-radius:13px;
+  background:color-mix(in srgb,var(--clay) 7%,var(--paper));
+}
+body.admin-shell .pos-total-row>span {font-size:12px}
+body.admin-shell .pos-total-row>strong {font-size:20px}
+body.admin-shell .pos-hint {margin:0;color:var(--muted);font-size:10px;line-height:2}
+body.admin-shell .pos-submit-button {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  width:100%;
+  min-height:52px;
+  margin:0;
+  padding:13px 18px;
+  border-radius:12px;
+  font-size:12px;
+}
+body.admin-shell .pos-submit-button span {font-size:18px}
+body.admin-shell .pos-recent-sales {margin-top:22px}
+body.admin-shell .pos-recent-sales .admin-table {border:1px solid var(--line);border-radius:12px}
+body.admin-shell .pos-recent-sales .admin-row {background:transparent}
+@media(max-width:850px) {
+  body.admin-shell .pos-customer-fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+  body.admin-shell .pos-line {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  body.admin-shell .pos-product-search {grid-column:1/-1}
+}
+@media(max-width:600px) {
+  body.admin-shell .pos-form-panel,body.admin-shell .pos-recent-sales {padding:16px;border-radius:15px}
+  body.admin-shell .pos-customer-fields {grid-template-columns:minmax(0,1fr);padding:13px}
+  body.admin-shell .pos-line {grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:10px}
+  body.admin-shell .pos-line .pos-product-search {grid-column:1/-1}
+  body.admin-shell .pos-items-heading {align-items:flex-start}
+  body.admin-shell .pos-add-button {white-space:nowrap}
+}
