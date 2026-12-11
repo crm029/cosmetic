@@ -106,8 +106,8 @@ class BaleMenuService
         $buttons = [];
         if (($user->is_super_admin || $user->hasRole('admin') || $user->hasRole('warehouse')) && $user->hasPermission('orders.view')) $buttons[] = [['text' => '📦 سفارش‌های عملیاتی', 'callback_data' => 'orders.pending']];
         if (($user->is_super_admin || $user->hasRole('admin')) && $user->hasPermission('receipts.review')) $buttons[] = [['text' => '🧾 رسیدهای منتظر بررسی', 'callback_data' => 'receipts.pending']];
-        if ($user->hasPermission('inventory.view')) $buttons[] = [['text' => '🏷 موجودی کم', 'callback_data' => 'inventory.low']];
         if ($user->hasPermission('inventory.manage')) $buttons[] = [['text' => '✏️ اصلاح موجودی محصول', 'callback_data' => 'inventory.search']];
+        if ($user->hasPermission('inventory.view')) $buttons[] = [['text' => '📉 مشاهده محصولات با موجودی کم', 'callback_data' => 'inventory.low']];
         if ($user->hasPermission('reports.view')) $buttons[] = [['text' => '📊 گزارش فروش امروز', 'callback_data' => 'reports.today']];
         if ($user->hasPermission('sales.create')) $buttons[] = [['text' => '🛒 ثبت فروش حضوری', 'callback_data' => 'pos.start']];
         if ($user->hasPermission('catalog.view')) $buttons[] = [['text' => '🔎 جست‌وجوی محصول', 'callback_data' => 'products.search']];
