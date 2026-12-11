@@ -428,6 +428,20 @@ class BaleUpdateDispatcher
         $bot->sendMessage($chatId, "دسته‌بندی‌های فروشگاه:\n".implode("\n", $lines), $buttons ? ['inline_keyboard' => $buttons] : []);
     }
 
+    private function toggleCategory(BaleBotService $bot, User $user, string|int $chatId, int $categoryId): void
+    {
+        abort_unless($user->hasPermission('categories.manage'), 403);
+        $category = Category::findOrFail($categoryId);
+        $category->update(['is_active' => !$category->is_active]);
+        AdminAuditLog::create([
+            'user_id' => $user->id, 'source' => 'bale', 'action' => 'category.visibility.toggled',
+            'subject_type' => Category::class, 'subject_id' => $category->id,
+            'metadata' => ['is_active' => (bool) $category->is_active],
+        ]);
+        $bot->sendMessage($chatId, 'وضعیت دسته‌بندی «'.$category->name.'» تغییر کرد. ✅');
+        $this->showCategories($bot, $user, $chatId);
+    }
+
     private function promptCategoryCreate(BaleBotService $bot, User $user, string|int $chatId): void
     {
         abort_unless($user->hasPermission('categories.manage'), 403);
