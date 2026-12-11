@@ -28,7 +28,7 @@ class BalePosService
             'conversation_data' => json_encode([], JSON_UNESCAPED_UNICODE),
             'updated_at' => now(),
         ]);
-        $bot->sendMessage($chatId, 'برای ثبت فروش حضوری، نام محصول یا کد SKU را ارسال کن:');
+        $bot->sendMessage($chatId, 'برای ثبت فروش حضوری، نام محصول یا کد SKU را ارسال کن:', ['inline_keyboard' => [[['text' => '↩️ انصراف و بازگشت به منو', 'callback_data' => 'conversation.cancel']]]]);
     }
 
     public function handleInput(BaleBotService $bot, User $user, string|int $chatId, string $text): bool
@@ -50,7 +50,7 @@ class BalePosService
                 ->limit(8)->get();
 
             if ($products->isEmpty()) {
-                $bot->sendMessage($chatId, 'محصولی پیدا نشد. نام یا SKU دیگری ارسال کن:');
+                $bot->sendMessage($chatId, 'محصولی پیدا نشد. نام یا SKU دیگری ارسال کن:', ['inline_keyboard' => [[['text' => '↩️ انصراف و بازگشت به منو', 'callback_data' => 'conversation.cancel']]]]);
                 return true;
             }
 
@@ -72,13 +72,14 @@ class BalePosService
                     ]];
                 }
             }
+            $buttons[] = [['text' => '↩️ انصراف و بازگشت به منو', 'callback_data' => 'conversation.cancel']];
             $bot->sendMessage($chatId, 'محصول موردنظر را انتخاب کن:', ['inline_keyboard' => $buttons]);
             return true;
         }
 
         if ($subscriber->conversation_state === 'pos.quantity') {
             if (!preg_match('/^[0-9]{1,3}$/', trim($text)) || (int) $text < 1 || (int) $text > 100) {
-                $bot->sendMessage($chatId, 'تعداد باید عددی بین ۱ تا ۱۰۰ باشد. دوباره ارسال کن:');
+                $bot->sendMessage($chatId, 'تعداد باید عددی بین ۱ تا ۱۰۰ باشد. دوباره ارسال کن:', ['inline_keyboard' => [[['text' => '↩️ انصراف و بازگشت به منو', 'callback_data' => 'conversation.cancel']]]]);
                 return true;
             }
             $data['quantity'] = (int) $text;
@@ -92,6 +93,7 @@ class BalePosService
                 $buttons[] = [['text' => 'ثبت با قیمت سایت ('.number_format($data['website_price']).' تومان)', 'callback_data' => 'pos.price.website']];
             }
             $buttons[] = [['text' => 'ثبت با قیمت دیگر', 'callback_data' => 'pos.price.custom']];
+            $buttons[] = [['text' => '↩️ انصراف و بازگشت به منو', 'callback_data' => 'conversation.cancel']];
             $bot->sendMessage($chatId, 'قیمت فروش را انتخاب کن:', ['inline_keyboard' => $buttons]);
             return true;
         }
@@ -163,7 +165,7 @@ class BalePosService
             'conversation_state' => 'pos.custom_price',
             'updated_at' => now(),
         ]);
-        $bot->sendMessage($chatId, 'قیمت نهایی فروش هر واحد را به تومان وارد کن؛ می‌تواند کمتر یا بیشتر از قیمت سایت باشد:');
+        $bot->sendMessage($chatId, 'قیمت نهایی فروش هر واحد را به تومان وارد کن؛ می‌تواند کمتر یا بیشتر از قیمت سایت باشد:', ['inline_keyboard' => [[['text' => '↩️ انصراف و بازگشت به منو', 'callback_data' => 'conversation.cancel']]]]);
     }
 
     public function choosePayment(BaleBotService $bot, User $user, string|int $chatId, string $method): void
@@ -197,7 +199,7 @@ class BalePosService
 
             $unitPrice = (int) $data['unit_price'];
             $total = $unitPrice * $quantity;
-            $receipt = 'POS-'.now()->format('ymd').'-'.Str::upper(Str::random(6));
+            $receipt = app(\App\Services\PosOrderSyncService::class)->generateNumber();
             $sale = PosSale::create([
                 'receipt_number' => $receipt,
                 'seller_user_id' => $user->id,
@@ -236,6 +238,8 @@ class BalePosService
                 'note' => 'فروش حضوری از بله '.$receipt,
             ]);
 
+            app(\App\Services\PosOrderSyncService::class)->createOrder($sale->load('items'), $user, 'ثبت فروش حضوری از ربات بله');
+
             AdminAuditLog::create([
                 'user_id' => $user->id,
                 'source' => 'bale',
@@ -267,6 +271,7 @@ class BalePosService
             'inline_keyboard' => [
                 [['text' => 'نقدی', 'callback_data' => 'pos.payment.cash']],
                 [['text' => 'کارت‌خوان', 'callback_data' => 'pos.payment.card']],
+                [['text' => '↩️ انصراف و بازگشت به منو', 'callback_data' => 'conversation.cancel']],
             ],
         ]);
     }
