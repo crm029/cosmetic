@@ -13,7 +13,7 @@ class BaleProductService
 {
     public function prompt(BaleBotService $bot, User $user, string|int $chatId): void
     {
-        abort_unless($user->hasPermission('catalog.view'), 403);
+        abort_unless($user->hasPermission('catalog.view') || $user->hasPermission('catalog.manage'), 403);
         DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
             'conversation_state' => 'product.search',
             'conversation_data' => json_encode(['mode' => 'view'], JSON_UNESCAPED_UNICODE),
