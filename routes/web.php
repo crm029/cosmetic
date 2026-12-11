@@ -145,9 +145,11 @@ Route::middleware(['auth','admin'])->prefix('admin')->name('admin.')->group(func
  Route::post('/bale/campaigns',[BaleCampaignController::class,'store'])->middleware(['permission:bot.manage','throttle:5,1'])->name('bale.campaigns.store');
  Route::get('/bale/support',[BaleSupportController::class,'index'])->middleware('permission:support.manage')->name('bale.support');
  Route::post('/bale/support/{ticket}/reply',[BaleSupportController::class,'reply'])->middleware(['permission:support.manage','throttle:20,1'])->name('bale.support.reply');
- Route::get('/staff',[StaffController::class,'index'])->middleware('superadmin')->name('staff');
- Route::get('/staff/search',[StaffController::class,'search'])->middleware('superadmin')->name('staff.search');
- Route::put('/staff/{user}',[StaffController::class,'update'])->middleware('superadmin')->name('staff.update');
+ Route::get('/staff',[StaffController::class,'index'])->middleware('permission:users.manage')->name('staff');
+ Route::get('/staff/search',[StaffController::class,'search'])->middleware('permission:users.manage')->name('staff.search');
+ Route::put('/staff/{user}',[StaffController::class,'update'])->middleware('permission:users.manage')->name('staff.update');
+ Route::get('/staff/{user}/permissions',[StaffController::class,'editPermissions'])->middleware('permission:users.manage')->name('staff.permissions');
+ Route::put('/staff/{user}/permissions',[StaffController::class,'updatePermissions'])->middleware('permission:users.manage')->name('staff.permissions.update');
  Route::get('/messages',[AdminController::class,'messages'])->middleware('permission:reports.view')->name('messages');
  Route::patch('/messages/{message}/read',[AdminController::class,'markMessageRead'])->middleware('permission:reports.view')->name('messages.read');
  Route::get('/reports',[AdminController::class,'reports'])->middleware('permission:reports.view')->name('reports');
