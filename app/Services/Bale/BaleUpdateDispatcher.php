@@ -250,6 +250,8 @@ class BaleUpdateDispatcher
             if ($user->isStaffAccount() && !$handledBeforeStaffDispatch) {
                 if ($text !== '' && $subscriber && $subscriber->conversation_state === 'product.edit') {
                     $this->products->handleEditInput($bot, $user, $chatId, $text);
+                } elseif ($text !== '' && $subscriber && $subscriber->conversation_state === 'product.search') {
+                    $this->products->search($bot, $user, $chatId, $text);
                 } elseif ($text !== '' && $subscriber && str_starts_with((string) $subscriber->conversation_state, 'pos.')) {
                     $this->pos->handleInput($bot, $user, $chatId, $text);
                 } elseif ($text !== '' && $subscriber && str_starts_with((string) $subscriber->conversation_state, 'inventory.')) {
@@ -321,9 +323,9 @@ class BaleUpdateDispatcher
                 } elseif ($action === 'link.support') {
                     $this->showSupportInbox($bot, $user, $chatId);
                 } elseif ($text !== '' && !str_starts_with($text, '/')) {
-                    $this->products->search($bot, $user, $chatId, $text);
+                    $bot->sendMessage($chatId, 'این متن به هیچ عملیات فعالی متصل نیست. لطفاً یکی از دکمه‌های منو را انتخاب کن.');
                 } else {
-                    $this->menu->send($bot, $user, $chatId);
+                    $bot->sendMessage($chatId, 'برای شروع، یکی از بخش‌های منوی مدیریت را انتخاب کن.');
                 }
             } else {
                 $this->menu->rememberCurrentAccess($user, $chatId);
