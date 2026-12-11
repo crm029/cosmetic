@@ -484,7 +484,15 @@ class AdminController extends Controller {
    'orders'=>(clone $query)->latest()->paginate(20),
   ]);
  }
- public function showOrder(Order $order): View { return view('admin.orders.show',['order'=>$order->load(['items','statusHistory'])]); }
+ public function showOrder(Order $order): View {
+  $deliveries=DB::table('notification_deliveries')
+   ->where('event_key','like','order:'.$order->id.':%')
+   ->orderByDesc('id')->get();
+  return view('admin.orders.show',[
+   'order'=>$order->load(['items','statusHistory']),
+   'notificationDeliveries'=>$deliveries,
+  ]);
+ }
  public function reconcileOrder(Order $order,OrderFulfillmentService $fulfillment,StockReservationService $reservations,SmsService $sms) {
   if($order->payment_status!=='paid'||in_array($order->status,['refund_required','cancelled'],true))return back()->withErrors(['stock'=>'این سفارش برای بازپرداخت علامت‌گذاری شده یا قابل آماده‌سازی نیست.']);
   try {
@@ -530,7 +538,7 @@ class AdminController extends Controller {
   };
   if(!$eligible)return back()->withErrors(['sms'=>'با وضعیت فعلی سفارش، ارسال این پیامک مجاز نیست.']);
   $order->refresh();
-  if($order->{$sentColumn})return back()->with('success','این پیامک قبلاً با موفقیت ثبت شده است و دوباره ارسال نشد.');
+  if($order->{$sentColumn})return back()->with('success','این اعلان قبلاً با موفقیت ارسال شده است و دوباره ارسال نشد.');
   $sent=match($type){
    'payment'=>$sms->sendOrderPaidOnce($order),
    'processing'=>$sms->sendProcessingUpdateOnce($order),
@@ -539,8 +547,8 @@ class AdminController extends Controller {
    'delivery'=>$sms->sendDeliveryUpdateOnce($order),
   };
   return $sent
-   ? back()->with('success','پیامک با موفقیت ارسال و ثبت شد.')
-   : back()->withErrors(['sms'=>'ارسال پیامک تأیید نشد. تنظیمات و اعتبار پنل پیامکی را بررسی کن و دوباره تلاش کن.']);
+   ? back()->with('success','اعلان با موفقیت ارسال و ثبت شد.')
+   : back()->withErrors(['sms'=>'ارسال اعلان از طریق بله و پیامک تأیید نشد. تنظیمات ربات و پنل پیامکی را بررسی کن و دوباره تلاش کن.']);
  }
  public function recordRefund(Request $request,Order $order) {
   $data=$request->validate(['refund_ref_id'=>['required','string','max:120'],'refund_note'=>['required','string','min:5','max:1000']]);
