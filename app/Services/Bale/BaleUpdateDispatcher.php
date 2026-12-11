@@ -67,8 +67,21 @@ class BaleUpdateDispatcher
         try {
             if ($callback) $bot->answerCallback((string) data_get($callback, 'id'));
 
-            if ($user->isStaffAccount() && $callback && $this->menu->refreshIfChanged($bot, $user, $chatId)) {
-                return;
+            if ($callback) {
+                $subscriber = DB::table('bale_subscribers')
+                    ->where('bale_user_id', (string) $chatId)
+                    ->first();
+
+                if ($subscriber && filled($subscriber->menu_signature)) {
+                    if ($this->menu->refreshIfChanged($bot, $user, $chatId)) {
+                        return;
+                    }
+                } elseif ($user->isStaffAccount()) {
+                    $this->menu->send($bot, $user, $chatId);
+                    return;
+                } else {
+                    $this->menu->rememberCurrentAccess($user, $chatId);
+                }
             }
 
             if (!$user->isStaffAccount()) {
