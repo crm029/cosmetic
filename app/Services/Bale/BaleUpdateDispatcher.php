@@ -67,7 +67,6 @@ class BaleUpdateDispatcher
             '🚀 انتشار نسخه سایت' => 'menu.section.deploy',
             '🚀 درخواست انتشار نسخه سایت' => 'superadmin.deploy',
             '🔎 جست‌وجو و مشاهده محصول' => 'products.search',
-            '➕ افزودن محصول' => 'products.create',
             '✏️ جست‌وجو برای ویرایش محصول' => 'products.search',
             '📦 اصلاح موجودی' => 'inventory.search',
             '📋 سفارش‌های در انتظار' => 'orders.pending',
@@ -403,8 +402,6 @@ class BaleUpdateDispatcher
                     $this->reports->today($bot, $user, $chatId);
                 } elseif ($action === 'products.search') {
                     $this->products->prompt($bot, $user, $chatId);
-                } elseif ($action === 'products.create') {
-                    $this->promptProductCreate($bot, $user, $chatId);
                 } elseif (preg_match('/^products\\.edit\\.(\\d+)$/', $action, $match)) {
                     $this->products->startEdit($bot, $user, $chatId, (int) $match[1]);
                 } elseif (preg_match('/^products\\.field\\.(\\d+)\\.([a-z_]+)$/', $action, $match)) {
