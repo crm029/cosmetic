@@ -540,7 +540,8 @@ class BaleUpdateDispatcher
             false,
             'bale',
             $ticket->mobile,
-            $ticket->bale_user_id
+            $ticket->bale_user_id,
+            'پاسخ تیکت #'.$ticket->id.' ثبت شد. وارد حساب کاربری شوید.'
         );
         DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
             'conversation_state' => null,
