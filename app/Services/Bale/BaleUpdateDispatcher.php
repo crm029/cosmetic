@@ -256,7 +256,7 @@ class BaleUpdateDispatcher
         try {
             $written = fwrite($handle, now()->toIso8601String()) !== false;
             if (!fclose($handle)) $written = false;
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             fclose($handle);
             @unlink($requestFile);
             throw $exception;
