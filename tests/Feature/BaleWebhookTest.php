@@ -5,10 +5,12 @@ namespace Tests\Feature;
 use App\Jobs\ProcessBaleUpdate;
 use App\Models\IntegrationSetting;
 use App\Models\Role;
+use App\Models\SupportTicket;
 use App\Models\User;
 use App\Services\Bale\BaleUpdateDispatcher;
 use App\Services\BaleBotService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\URL;
@@ -335,7 +337,7 @@ class BaleWebhookTest extends TestCase
             'is_super_admin' => true,
             'bale_user_id' => '888888',
         ]);
-        app(\\App\\Services\\Bale\\BaleMenuService::class)->send(app(BaleBotService::class), $user, '888888');
+        app(\App\Services\Bale\BaleMenuService::class)->send(app(BaleBotService::class), $user, '888888');
 
         $ticket = SupportTicket::create([
             'source' => 'website',
