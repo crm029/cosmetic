@@ -25,6 +25,11 @@ class User extends Authenticatable {
   if(!$this->is_active)return false;
   return $this->permissions()->where('permissions.name',$permission)->exists();
  }
+ public function verifiedMobile(): ?string {
+  if(!filled($this->mobile))return null;
+  $verified=\App\Models\PhoneVerification::query()->where('mobile',$this->mobile)->where('purpose','login')->whereNotNull('consumed_at')->exists();
+  return $verified?$this->mobile:null;
+ }
  public function hasRole(string $role): bool {
   return $this->roles()->where('name',$role)->exists();
  }
