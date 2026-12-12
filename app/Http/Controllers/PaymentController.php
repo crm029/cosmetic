@@ -135,7 +135,7 @@ class PaymentController extends Controller
 
                     app(\App\Services\NotificationDispatcher::class)->dispatch(
                         $order->user,
-                        $order->user?->mobile,
+                        $order->user?->verifiedMobile(),
                         'order:'.$order->id.':payment-failed:'.hash('sha256', (string) $order->payment_authority),
                         'پرداخت سفارش '.$order->order_number.' تأیید نشد. اگر وجه از حسابتان کسر شده، با پشتیبانی تماس بگیرید.',
                         false,
