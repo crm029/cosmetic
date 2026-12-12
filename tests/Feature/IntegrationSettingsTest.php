@@ -130,12 +130,30 @@ class IntegrationSettingsTest extends TestCase
         Http::assertNothingSent();
     }
 
+    private function verifiedCustomer(string $mobile): User
+    {
+        $user = User::factory()->create(['mobile' => $mobile]);
+        DB::table('phone_verifications')->insert([
+            'mobile' => $mobile,
+            'purpose' => 'login',
+            'code_hash' => bcrypt('123456'),
+            'expires_at' => now()->addMinutes(5),
+            'consumed_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $user;
+    }
+
     public function test_order_sms_templates_never_exceed_64_characters(): void
     {
         $this->smsSettings(true);
         Http::fake(['www.0098vip.com/*' => Http::response('0', 200)]);
 
+        $user = $this->verifiedCustomer('09123456789');
         $order = Order::create([
+            'user_id' => $user->id,
             'order_number' => str_repeat('A', 40),
             'customer_name' => 'مشتری تست',
             'mobile' => '09123456789',

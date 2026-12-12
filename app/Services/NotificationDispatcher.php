@@ -48,6 +48,9 @@ class NotificationDispatcher
         }
 
         $lookupMobile = $baleLookupMobile ?: $mobile;
+        // Order notifications may fall back to SMS only to a phone number
+        // whose ownership was confirmed through the customer OTP flow.
+        $smsMobile = $user?->verifiedMobile();
         $subscriber = null;
         if (filled($lookupMobile) || $user) {
             $subscriber = DB::table('bale_subscribers')
@@ -100,8 +103,13 @@ class NotificationDispatcher
             return ['sent' => false, 'channel' => null, 'bale_error' => $baleError, 'sms_error' => 'marketing_opt_in_required'];
         }
 
-        if (!preg_match('/^09[0-9]{9}$/', (string) $mobile)) {
-            $this->record($eventKey, 'sms', 'failed', $user, $mobile, 'mobile_missing_or_invalid');
+        if (!filled($smsMobile)) {
+            $this->record($eventKey, 'sms', 'failed', $user, null, 'mobile_not_verified');
+            return ['sent' => false, 'channel' => null, 'bale_error' => $baleError, 'sms_error' => 'mobile_not_verified'];
+        }
+
+        if (!preg_match('/^09[0-9]{9}$/', (string) $smsMobile)) {
+            $this->record($eventKey, 'sms', 'failed', $user, $smsMobile, 'mobile_missing_or_invalid');
             return ['sent' => false, 'channel' => null, 'bale_error' => $baleError, 'sms_error' => 'mobile_missing_or_invalid'];
         }
 
@@ -117,16 +125,16 @@ class NotificationDispatcher
                 $sendAt->addDay();
             }
 
-            if (!$this->claim($eventKey, 'sms', $user, $mobile)) {
+            if (!$this->claim($eventKey, 'sms', $user, $smsMobile)) {
                 return ['sent' => false, 'channel' => null, 'bale_error' => $baleError, 'sms_error' => 'delivery_in_progress'];
             }
 
             $payload = Crypt::encryptString(json_encode([
-                'mobile' => $mobile,
+                'mobile' => $smsMobile,
                 'message' => $smsMessage,
             ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
 
-            $this->record($eventKey, 'sms', 'queued', $user, $mobile, 'quiet_hours_until_08:00', $payload, false, $sendAt);
+            $this->record($eventKey, 'sms', 'queued', $user, $smsMobile, 'quiet_hours_until_08:00', $payload, false, $sendAt);
             return ['sent' => true, 'channel' => 'queued', 'bale_error' => $baleError, 'sms_error' => null];
         }
 
@@ -134,14 +142,14 @@ class NotificationDispatcher
             return ['sent' => false, 'channel' => null, 'bale_error' => $baleError, 'sms_error' => 'delivery_in_progress'];
         }
 
-        $sent = $this->sms->sendMessageToMobile($mobile, $smsMessage);
+        $sent = $this->sms->sendMessageToMobile($smsMobile, $smsMessage);
         if ($sent) {
-            $this->record($eventKey, 'sms', 'sent', $user, $mobile, null, null, true);
+            $this->record($eventKey, 'sms', 'sent', $user, $smsMobile, null, null, true);
             return ['sent' => true, 'channel' => 'sms', 'bale_error' => $baleError, 'sms_error' => null];
         }
 
         $smsError = $this->sms->lastErrorMessage() ?: 'sms_send_failed';
-        $this->record($eventKey, 'sms', 'failed', $user, $mobile, $smsError);
+        $this->record($eventKey, 'sms', 'failed', $user, $smsMobile, $smsError);
         return ['sent' => false, 'channel' => null, 'bale_error' => $baleError, 'sms_error' => $smsError];
     }
 

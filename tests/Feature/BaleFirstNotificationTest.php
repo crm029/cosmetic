@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Jobs\SendDeferredSmsNotification;
 use App\Services\BaleBotService;
 use App\Services\NotificationDispatcher;
 use App\Services\SmsService;
@@ -32,6 +33,19 @@ class BaleFirstNotificationTest extends TestCase
             'mobile' => $user->mobile,
             'marketing_opt_in' => $marketing,
             'started_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function verifyMobile(User $user): void
+    {
+        DB::table('phone_verifications')->insert([
+            'mobile' => $user->mobile,
+            'purpose' => 'login',
+            'code_hash' => bcrypt('123456'),
+            'expires_at' => now()->addMinutes(5),
+            'consumed_at' => now(),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -72,6 +86,7 @@ class BaleFirstNotificationTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-12-11 13:00:00', 'Asia/Tehran'));
         $user = User::factory()->create(['mobile' => '09123456789', 'bale_user_id' => 'bale-200']);
         $this->subscriber($user, 'bale-200');
+        $this->verifyMobile($user);
 
         $this->mock(BaleBotService::class, function (MockInterface $mock): void {
             $mock->shouldReceive('sendMessage')->once()->andThrow(new RuntimeException('Bale unavailable'));
@@ -95,6 +110,7 @@ class BaleFirstNotificationTest extends TestCase
     {
         Carbon::setTestNow(Carbon::parse('2026-12-11 23:30:00', 'Asia/Tehran'));
         $user = User::factory()->create(['mobile' => '09123456789']);
+        $this->verifyMobile($user);
 
         $this->mock(BaleBotService::class, function (MockInterface $mock): void {
             $mock->shouldNotReceive('sendMessage');
@@ -139,6 +155,59 @@ class BaleFirstNotificationTest extends TestCase
         $this->assertFalse($result['sent']);
         $this->assertStringContainsString('۸ صبح تا ۱۰ شب', $result['message']);
         $this->assertDatabaseCount('notification_deliveries', 0);
+    }
+
+    public function test_order_sms_fallback_is_blocked_without_a_verified_account_mobile(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-11 13:00:00', 'Asia/Tehran'));
+        $user = User::factory()->create(['mobile' => '09123456789', 'bale_user_id' => 'bale-unverified']);
+        $this->subscriber($user, 'bale-unverified');
+
+        $this->mock(BaleBotService::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('sendMessage')->once()->andThrow(new RuntimeException('Bale unavailable'));
+        });
+        $this->mock(SmsService::class, function (MockInterface $mock): void {
+            $mock->shouldNotReceive('sendMessageToMobile');
+        });
+
+        $result = app(NotificationDispatcher::class)->dispatch($user, $user->mobile, 'order:unverified:paid', 'Order update');
+
+        $this->assertFalse($result['sent']);
+        $this->assertSame('mobile_not_verified', $result['sms_error']);
+        $this->assertDatabaseHas('notification_deliveries', [
+            'event_key' => 'order:unverified:paid',
+            'channel' => 'sms',
+            'status' => 'failed',
+            'last_error' => 'mobile_not_verified',
+        ]);
+    }
+
+    public function test_deferred_sms_is_cancelled_if_account_mobile_is_not_verified(): void
+    {
+        $user = User::factory()->create(['mobile' => '09123456789']);
+        DB::table('notification_deliveries')->insert([
+            'event_key' => 'order:queued-unverified',
+            'channel' => 'sms',
+            'status' => 'queued',
+            'user_id' => $user->id,
+            'mobile_suffix' => '789',
+            'attempts' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->mock(SmsService::class, function (MockInterface $mock): void {
+            $mock->shouldNotReceive('sendMessageToMobile');
+        });
+
+        (new SendDeferredSmsNotification('order:queued-unverified', '09123456789', 'Order update'))
+            ->handle(app(SmsService::class));
+
+        $this->assertDatabaseHas('notification_deliveries', [
+            'event_key' => 'order:queued-unverified',
+            'channel' => 'sms',
+            'status' => 'failed',
+            'last_error' => 'mobile_not_verified',
+        ]);
     }
 
     public function test_otp_uses_bale_at_night_and_never_falls_back_to_sms(): void

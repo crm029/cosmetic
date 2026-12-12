@@ -40,6 +40,22 @@ class HomePageTest extends TestCase
         parent::tearDown();
     }
 
+    private function verifiedCustomer(string $mobile): User
+    {
+        $user = User::factory()->create(['mobile' => $mobile]);
+        \Illuminate\Support\Facades\DB::table('phone_verifications')->insert([
+            'mobile' => $mobile,
+            'purpose' => 'login',
+            'code_hash' => bcrypt('123456'),
+            'expires_at' => now()->addMinutes(5),
+            'consumed_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $user;
+    }
+
     public function test_order_paid_sms_is_claimed_and_sent_only_once(): void
     {
         config([
@@ -50,7 +66,9 @@ class HomePageTest extends TestCase
             'services.0098sms.domain' => '0098',
         ]);
         Http::fake(['sms.example.test/*' => Http::response('0', 200)]);
+        $user = $this->verifiedCustomer('09123456789');
         $order = Order::create([
+            'user_id' => $user->id,
             'order_number' => 'CS-SMS-ONCE-01',
             'customer_name' => 'مشتری پیامک',
             'mobile' => '09123456789',
@@ -92,7 +110,9 @@ class HomePageTest extends TestCase
             'services.0098sms.domain' => '0098',
         ]);
         Http::fake(['sms.example.test/*' => Http::response('9', 200)]);
+        $user = $this->verifiedCustomer('09123456789');
         $order = Order::create([
+            'user_id' => $user->id,
             'order_number' => 'CS-SMS-ERROR-01',
             'customer_name' => 'مشتری خطای پیامک',
             'mobile' => '09123456789',
@@ -448,7 +468,9 @@ class HomePageTest extends TestCase
         ]);
 
         $product = Product::create(['name' => 'محصول پرداخت', 'slug' => 'paid-product', 'price' => 100000, 'stock' => 5, 'is_active' => true]);
+        $user = $this->verifiedCustomer('09123456789');
         $order = Order::create([
+            'user_id' => $user->id,
             'order_number' => 'CS-261126-PAY001',
             'customer_name' => 'مشتری پرداخت',
             'mobile' => '09123456789',
@@ -648,7 +670,9 @@ class HomePageTest extends TestCase
         config(['services.0098sms.base_url'=>'https://sms.test/send','services.0098sms.username'=>'test-user','services.0098sms.password'=>'test-password','services.0098sms.sender'=>'10001000']);
         Http::fake(['sms.test/*'=>Http::response('0',200)]);
         $admin = User::create(['name' => 'مدیر ارسال', 'mobile' => '09111111120', 'password' => 'a-secure-test-password', 'is_admin' => true]);
+        $customer = $this->verifiedCustomer('09123456789');
         $order = Order::create([
+            'user_id' => $customer->id,
             'order_number' => 'CS-SHIP-TRACK01',
             'customer_name' => 'مشتری ارسال',
             'mobile' => '09123456789',
@@ -680,7 +704,6 @@ class HomePageTest extends TestCase
         Http::assertSentCount(2);
         $this->patch('/admin/orders/'.$order->id, ['status' => 'shipped'])->assertRedirect();
         Http::assertSentCount(2);
-        $customer = User::create(['name' => 'مشتری ارسال', 'mobile' => '09123456789', 'password' => 'a-secure-test-password', 'is_admin' => false]);
         $this->actingAs($customer)->post('/order/track', ['order_number' => $order->order_number, 'mobile' => $customer->mobile])
             ->assertOk()
             ->assertSee('123456789012345')

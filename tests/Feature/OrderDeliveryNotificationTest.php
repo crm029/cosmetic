@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Order;
 use App\Models\IntegrationSetting;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use App\Services\SmsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -26,12 +27,30 @@ class OrderDeliveryNotificationTest extends TestCase
         parent::tearDown();
     }
 
+    private function verifiedCustomer(string $mobile): User
+    {
+        $user = User::factory()->create(['mobile' => $mobile]);
+        DB::table('phone_verifications')->insert([
+            'mobile' => $mobile,
+            'purpose' => 'login',
+            'code_hash' => bcrypt('123456'),
+            'expires_at' => now()->addMinutes(5),
+            'consumed_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $user;
+    }
+
     public function test_delivery_confirmation_sms_is_sent_only_once(): void
     {
         IntegrationSetting::current()->update(['sms_enabled'=>true,'sms_endpoint'=>'https://www.0098vip.com/sendsmslink.aspx','sms_username'=>'test-user','sms_password'=>'test-password','sms_sender'=>'1000','sms_domain'=>'0098']);
         Http::fake(['www.0098vip.com/*' => Http::response('0', 200)]);
 
+        $user = $this->verifiedCustomer('09123456780');
         $order = Order::create([
+            'user_id' => $user->id,
             'order_number' => 'CS-DELIVERY-SMS-001',
             'customer_name' => 'خریدار پیامکی',
             'mobile' => '09123456780',
@@ -52,7 +71,7 @@ class OrderDeliveryNotificationTest extends TestCase
         Http::assertSentCount(1);
         Http::assertSent(function ($request) {
             parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
-            return ($query['TO'] ?? null) === '09123456783';
+            return ($query['TO'] ?? null) === '09123456780';
         });
         $this->assertNotNull($order->fresh()->delivery_sms_sent_at);
         $this->assertNull($order->fresh()->delivery_sms_claimed_at);
@@ -72,7 +91,9 @@ class OrderDeliveryNotificationTest extends TestCase
             'password' => 'a-secure-test-password',
             'is_admin' => true,
         ]);
+        $user = $this->verifiedCustomer('09123456780');
         $order = Order::create([
+            'user_id' => $user->id,
             'order_number' => 'CS-DELIVERY-SMS-RETRY',
             'customer_name' => 'خریدار پیامکی',
             'mobile' => '09123456780',

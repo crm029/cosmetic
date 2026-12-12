@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Models\User;
 use App\Services\SmsService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -35,6 +36,23 @@ class SendDeferredSmsNotification implements ShouldQueue
             ->first();
 
         if (!$row || $row->status === 'sent') {
+            return;
+        }
+
+        // Queued notifications may outlive account changes. Re-check ownership
+        // immediately before delivery so stale jobs cannot message an unverified number.
+        $user = $row->user_id ? User::find($row->user_id) : null;
+        if (!$user || $user->verifiedMobile() !== $this->mobile) {
+            DB::table('notification_deliveries')
+                ->where('event_key', $this->eventKey)
+                ->where('channel', 'sms')
+                ->where('status', 'queued')
+                ->update([
+                    'status' => 'failed',
+                    'last_error' => 'mobile_not_verified',
+                    'payload' => null,
+                    'updated_at' => now(),
+                ]);
             return;
         }
 
