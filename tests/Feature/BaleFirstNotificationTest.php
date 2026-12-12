@@ -199,11 +199,8 @@ class BaleFirstNotificationTest extends TestCase
             $mock->shouldNotReceive('sendMessageToMobile');
         });
 
-        app(SendDeferredSmsNotification::class, [
-            'eventKey' => 'order:queued-unverified',
-            'mobile' => '09123456789',
-            'message' => 'Order update',
-        ])->handle(app(SmsService::class));
+        (new SendDeferredSmsNotification('order:queued-unverified', '09123456789', 'Order update'))
+            ->handle(app(SmsService::class));
 
         $this->assertDatabaseHas('notification_deliveries', [
             'event_key' => 'order:queued-unverified',
