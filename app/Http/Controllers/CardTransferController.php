@@ -165,7 +165,7 @@ class CardTransferController extends Controller
                     if (!$fresh) return;
                     app(\App\Services\NotificationDispatcher::class)->dispatch(
                         $fresh->user,
-                        $fresh->user?->mobile,
+                        $fresh->user?->verifiedMobile(),
                         'order:'.$fresh->id.':receipt-rejected:'.optional($fresh->receipt_reviewed_at)->timestamp,
                         'رسید پرداخت سفارش '.$fresh->order_number.' تأیید نشد. دلیل: '.$reason,
                         false,
