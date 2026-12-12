@@ -192,13 +192,19 @@ class BaleUpdateDispatcher
             } elseif (preg_match('/^menu\\.section\\.(overview|orders|products|categories|customers|reports|inventory|discounts|reviews|support|messages|settings|loyalty|pos|staff|deploy)$/', $action, $sectionMatch)) {
                 $section = $sectionMatch[1];
                 $permissionBySection = [
-                    'overview' => 'reports.view', 'orders' => 'orders.view', 'products' => 'catalog.view',
+                    'overview' => 'reports.view',
                     'categories' => 'categories.view', 'customers' => 'orders.view', 'reports' => 'reports.view',
                     'discounts' => 'settings.manage', 'reviews' => 'reviews.manage', 'support' => 'support.manage',
                     'messages' => 'reports.view', 'settings' => 'settings.manage', 'loyalty' => 'settings.manage', 'inventory' => 'inventory.view', 'pos' => 'sales.create',
                     'staff' => 'users.manage',
                 ];
                 if (isset($permissionBySection[$section])) abort_unless($user->hasPermission($permissionBySection[$section]), 403);
+                if ($section === 'orders') {
+                    abort_unless($user->hasPermission('orders.view') || $user->hasPermission('receipts.review'), 403);
+                }
+                if ($section === 'products') {
+                    abort_unless($user->hasPermission('catalog.view') || $user->hasPermission('inventory.manage'), 403);
+                }
                 if ($section === 'deploy') abort_unless($user->is_super_admin, 403);
                 DB::table('bale_subscribers')->where('bale_user_id', (string) $senderId)->update([
                     'conversation_state' => null, 'conversation_data' => null, 'support_mode' => false, 'updated_at' => now(),

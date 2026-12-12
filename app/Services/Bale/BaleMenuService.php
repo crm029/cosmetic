@@ -127,8 +127,12 @@ class BaleMenuService
         };
 
         $add('📊 نمای کلی', 'reports.view');
-        $add('📦 سفارش‌ها', 'orders.view');
-        $add('🧴 محصولات', 'catalog.view');
+        if ($user->hasPermission('orders.view') || $user->hasPermission('receipts.review')) {
+            $rows[] = [['text' => '📦 سفارش‌ها']];
+        }
+        if ($user->hasPermission('catalog.view') || $user->hasPermission('inventory.manage')) {
+            $rows[] = [['text' => '🧴 محصولات']];
+        }
         $add('🗂 دسته‌بندی‌ها', 'categories.view');
         $add('👥 مشتریان', 'orders.view');
         $add('📈 گزارش فروش', 'reports.view');
