@@ -115,6 +115,14 @@ class BaleMenuPermissionNavigationTest extends TestCase
         $bot = app(BaleBotService::class);
         app(BaleMenuService::class)->send($bot, $user, '700003');
 
+        Http::assertSent(function ($request): bool {
+            if (!str_ends_with($request->url(), '/sendMessage')) return false;
+            $rows = data_get($request->data(), 'reply_markup.keyboard', []);
+            $labels = collect($rows)->flatten(1)->pluck('text')->all();
+
+            return in_array('🗂 دسته‌بندی‌ها', $labels, true);
+        });
+
         app(BaleUpdateDispatcher::class)->dispatch([
             'update_id' => 700003,
             'callback_query' => [
