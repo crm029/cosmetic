@@ -133,7 +133,9 @@ class BaleMenuService
         if ($user->hasPermission('catalog.view') || $user->hasPermission('inventory.manage')) {
             $rows[] = [['text' => '🧴 محصولات']];
         }
-        $add('🗂 دسته‌بندی‌ها', 'categories.view');
+        if ($user->hasPermission('categories.view') || $user->hasPermission('categories.manage')) {
+            $rows[] = [['text' => '🗂 دسته‌بندی‌ها']];
+        }
         $add('👥 مشتریان', 'orders.view');
         $add('📈 گزارش فروش', 'reports.view');
         $add('📉 گزارش موجودی', 'inventory.view');
