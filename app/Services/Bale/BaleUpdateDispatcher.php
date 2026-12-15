@@ -193,12 +193,15 @@ class BaleUpdateDispatcher
                 $section = $sectionMatch[1];
                 $permissionBySection = [
                     'overview' => 'reports.view',
-                    'categories' => 'categories.view', 'customers' => 'orders.view', 'reports' => 'reports.view',
+                    'customers' => 'orders.view', 'reports' => 'reports.view',
                     'discounts' => 'settings.manage', 'reviews' => 'reviews.manage', 'support' => 'support.manage',
                     'messages' => 'reports.view', 'settings' => 'settings.manage', 'loyalty' => 'settings.manage', 'inventory' => 'inventory.view', 'pos' => 'sales.create',
                     'staff' => 'users.manage',
                 ];
                 if (isset($permissionBySection[$section])) abort_unless($user->hasPermission($permissionBySection[$section]), 403);
+                if ($section === 'categories') {
+                    abort_unless($user->hasPermission('categories.view') || $user->hasPermission('categories.manage'), 403);
+                }
                 if ($section === 'orders') {
                     abort_unless($user->hasPermission('orders.view') || $user->hasPermission('receipts.review'), 403);
                 }
