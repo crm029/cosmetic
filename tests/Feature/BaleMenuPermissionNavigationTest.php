@@ -100,4 +100,38 @@ class BaleMenuPermissionNavigationTest extends TestCase
                 && !in_array('🔎 جست‌وجو و مشاهده محصول', $labels, true);
         });
     }
+    public function test_category_manager_can_open_category_section_without_view_permission(): void
+    {
+        $user = User::factory()->create([
+            'is_admin' => true,
+            'is_super_admin' => false,
+            'bale_user_id' => '700003',
+        ]);
+        $user->permissions()->attach(Permission::firstOrCreate(
+            ['name' => 'categories.manage'],
+            ['label' => 'مدیریت دسته‌بندی‌ها']
+        ));
+
+        $bot = app(BaleBotService::class);
+        app(BaleMenuService::class)->send($bot, $user, '700003');
+
+        app(BaleUpdateDispatcher::class)->dispatch([
+            'update_id' => 700003,
+            'callback_query' => [
+                'id' => 'callback-700003',
+                'from' => ['id' => 700003],
+                'data' => 'menu.section.categories',
+                'message' => ['chat' => ['id' => 700003, 'type' => 'private']],
+            ],
+        ], $bot);
+
+        Http::assertSent(function ($request): bool {
+            if (!str_ends_with($request->url(), '/sendMessage')) return false;
+            $rows = data_get($request->data(), 'reply_markup.keyboard', []);
+            $labels = collect($rows)->flatten(1)->pluck('text')->all();
+
+            return in_array('➕ افزودن دسته‌بندی', $labels, true)
+                && !in_array('📂 فهرست دسته‌بندی‌ها', $labels, true);
+        });
+    }
 }
