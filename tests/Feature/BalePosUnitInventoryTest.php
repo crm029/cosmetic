@@ -76,6 +76,7 @@ class BalePosUnitInventoryTest extends TestCase
         $bot->shouldReceive('sendMessage')->once();
         $notifications = Mockery::mock(BaleNotificationService::class);
         $notifications->shouldReceive('notifyAdminsAndSuperAdmins')->once();
+        $this->app->instance(BaleNotificationService::class, $notifications);
 
         app(BalePosService::class)->choosePayment($bot, $seller, 'bale-unit-seller', 'cash');
 
