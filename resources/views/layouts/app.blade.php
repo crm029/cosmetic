@@ -45,7 +45,7 @@
    <div class="admin-sidebar-label">مدیریت فروشگاه</div>
    @php
     $availableBusinessUnits = auth()->user()->is_super_admin
-     ? \\App\\Models\\BusinessUnit::where('is_active', true)->orderBy('name')->get()
+     ? \App\Models\BusinessUnit::where('is_active', true)->orderBy('name')->get()
      : auth()->user()->businessUnits()->where('is_active', true)->orderBy('name')->get();
    @endphp
    @if($availableBusinessUnits->isNotEmpty())
