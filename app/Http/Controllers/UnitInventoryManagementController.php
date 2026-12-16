@@ -67,6 +67,10 @@ class UnitInventoryManagementController extends Controller
             foreach ($product->variants as $variant) {
                 $key = $product->id.':'.$variant->id;
                 $row = $stocks->get($key);
+                $variant->is_unit_managed = BusinessUnitStock::query()
+                    ->where('product_id', $product->id)
+                    ->where('product_variant_id', $variant->id)
+                    ->exists();
                 $variant->unit_stock = $row;
                 $variant->unit_available = $row
                     ? max(0, (int) $row->quantity - (int) ($reservations[$key] ?? 0))
@@ -84,15 +88,16 @@ class UnitInventoryManagementController extends Controller
 
         DB::transaction(function () use ($product, $unit) {
             $locked = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
-            if (BusinessUnitStock::query()->where('product_id', $locked->id)->exists()) {
-                throw ValidationException::withMessages([
-                    'stock' => 'این محصول قبلاً به موجودی واحدی منتقل شده است؛ برای واحدهای دیگر از فرم اصلاح موجودی استفاده کنید.',
-                ]);
-            }
-
             $variants = $locked->variants()->where('is_active', true)->lockForUpdate()->get();
             if ($variants->isNotEmpty()) {
+                $migrated = 0;
                 foreach ($variants as $variant) {
+                    $alreadyManaged = BusinessUnitStock::query()
+                        ->where('product_id', $locked->id)
+                        ->where('product_variant_id', $variant->id)
+                        ->exists();
+                    if ($alreadyManaged) continue;
+
                     $quantity = (int) $variant->stock;
                     BusinessUnitStock::create([
                         'business_unit_id' => $unit->id,
@@ -105,8 +110,19 @@ class UnitInventoryManagementController extends Controller
                     if ($quantity > 0) {
                         $this->recordMovement($locked, $variant, $unit, $quantity, 0, $quantity, 'انتقال موجودی قدیمی به واحد '.$unit->name);
                     }
+                    $migrated++;
+                }
+                if ($migrated === 0) {
+                    throw ValidationException::withMessages([
+                        'stock' => 'همه تنوع‌های فعال قبلاً واحدی شده‌اند؛ برای افزودن موجودی از فرم اصلاح استفاده کنید.',
+                    ]);
                 }
             } else {
+                if (BusinessUnitStock::query()->where('product_id', $locked->id)->exists()) {
+                    throw ValidationException::withMessages([
+                        'stock' => 'این محصول قبلاً به موجودی واحدی منتقل شده است؛ برای واحدهای دیگر از فرم اصلاح موجودی استفاده کنید.',
+                    ]);
+                }
                 $quantity = (int) $locked->stock;
                 BusinessUnitStock::create([
                     'business_unit_id' => $unit->id,
@@ -157,9 +173,12 @@ class UnitInventoryManagementController extends Controller
                     ->firstOrFail();
             }
 
-            $anyUnitStock = BusinessUnitStock::query()->where('product_id', $locked->id)->exists();
-            if (!$anyUnitStock && (($variant ? (int) $variant->stock : (int) $locked->stock) > 0)) {
-                throw ValidationException::withMessages(['stock' => 'ابتدا موجودی قدیمی را با گزینه «انتقال موجودی به این واحد» منتقل کنید.']);
+            $itemAlreadyManaged = BusinessUnitStock::query()
+                ->where('product_id', $locked->id)
+                ->when($variant, fn ($query) => $query->where('product_variant_id', $variant->id), fn ($query) => $query->whereNull('product_variant_id'))
+                ->exists();
+            if (!$itemAlreadyManaged && (($variant ? (int) $variant->stock : (int) $locked->stock) > 0)) {
+                throw ValidationException::withMessages(['stock' => 'ابتدا موجودی قدیمی این کالا یا تنوع را با گزینه «انتقال موجودی به این واحد» منتقل کنید.']);
             }
 
             $stockableKey = BusinessUnitStock::keyFor($locked->id, $variant?->id);
