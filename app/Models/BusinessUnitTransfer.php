@@ -39,4 +39,9 @@ class BusinessUnitTransfer extends Model
     {
         return $this->belongsTo(BusinessUnit::class, 'destination_business_unit_id');
     }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(BusinessUnitTransferItem::class);
+    }
 }
