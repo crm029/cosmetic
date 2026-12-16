@@ -5,6 +5,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Facades\DB;
 class User extends Authenticatable {
  protected $attributes=['is_active'=>true];
  use HasFactory,Notifiable;
@@ -22,10 +23,21 @@ class User extends Authenticatable {
   return $this->belongsToMany(Permission::class, 'business_unit_user_permission', 'user_id', 'permission_id')
    ->withPivot('business_unit_id')->wherePivot('business_unit_id', $unit->id)->withTimestamps();
  }
+ public function businessUnitPermissionIds(BusinessUnit $unit) {
+  return DB::table('business_unit_user_permission')
+   ->where('business_unit_id',$unit->id)
+   ->where('user_id',$this->id)
+   ->pluck('permission_id');
+ }
  public function hasPermissionInUnit(string $permission, BusinessUnit $unit): bool {
   if($this->is_super_admin)return true;
   if(!$this->is_active || !$unit->is_active || !$this->businessUnits()->whereKey($unit->id)->exists())return false;
-  return $this->businessUnitPermissions($unit)->where('permissions.name',$permission)->exists();
+  return DB::table('business_unit_user_permission')
+   ->join('permissions','permissions.id','=','business_unit_user_permission.permission_id')
+   ->where('business_unit_user_permission.business_unit_id',$unit->id)
+   ->where('business_unit_user_permission.user_id',$this->id)
+   ->where('permissions.name',$permission)
+   ->exists();
  }
  public function isStaffAccount(): bool {
   return $this->is_admin || $this->is_super_admin || $this->roles()->exists();
