@@ -20,7 +20,7 @@ class User extends Authenticatable {
  public function businessUnits(): BelongsToMany { return $this->belongsToMany(BusinessUnit::class)->withTimestamps(); }
  public function businessUnitPermissions(BusinessUnit $unit): BelongsToMany {
   return $this->belongsToMany(Permission::class, 'business_unit_user_permission', 'user_id', 'permission_id')
-   ->wherePivot('business_unit_id', $unit->id)->withTimestamps();
+   ->withPivotValue('business_unit_id', $unit->id)->withTimestamps();
  }
  public function hasPermissionInUnit(string $permission, BusinessUnit $unit): bool {
   if($this->is_super_admin)return true;
