@@ -167,6 +167,38 @@ class StaffController extends Controller
         abort_unless($user->isStaffAccount(), 403, 'ابتدا باید برای کاربر یک نقش عملیاتی تعیین شود.');
         abort_unless($this->canManageTarget($actor, $user), 403, 'شما اجازه تغییر دسترسی این حساب را ندارید.');
 
+        if ($request->has('permissions') && !$request->has('units')) {
+            $legacy = $request->validate([
+                'permissions' => ['nullable', 'array'],
+                'permissions.*' => ['integer', 'distinct', Rule::exists('permissions', 'id')],
+            ]);
+
+            $selectedIds = collect($legacy['permissions'] ?? [])->map(fn ($id) => (int) $id)->unique()->values();
+            $allowedQuery = Permission::query();
+
+            if (!$actor->is_super_admin) {
+                $allowedQuery->whereNotIn('name', ['users.manage', 'security.manage'])
+                    ->whereIn('id', $actor->permissions()->pluck('permissions.id'));
+            }
+
+            $allowedIds = $allowedQuery->pluck('id');
+            abort_unless($selectedIds->diff($allowedIds)->isEmpty(), 403, 'امکان اعطای دسترسی بالاتر از سطح مجاز شما وجود ندارد.');
+
+            $user->permissions()->sync($selectedIds->all());
+
+            AdminAuditLog::create([
+                'user_id' => $actor->id,
+                'source' => 'web',
+                'action' => 'staff.permissions.updated',
+                'subject_type' => User::class,
+                'subject_id' => $user->id,
+                'metadata' => ['permission_ids' => $selectedIds->all(), 'legacy_global_permissions' => true],
+                'ip_address' => $request->ip(),
+            ]);
+
+            return redirect()->route('admin.staff')->with('success', 'دسترسی‌های سراسری کاربر ذخیره شد.');
+        }
+
         $data = $request->validate([
             'units' => ['nullable', 'array'],
             'units.*.member' => ['nullable', 'boolean'],
