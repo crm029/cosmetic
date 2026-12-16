@@ -97,6 +97,18 @@
                         @endforeach
                     </select>
                     <small>سفارش را از شعبه انتخاب‌شده تحویل بگیرید.</small>
+                    @if($requiresPickupUnit)
+                        <label class="checkout-field" style="margin-top:12px">
+                            <span>شعبه مقصد برای تحویل سفارش <b>*</b></span>
+                            <select id="pickup-unit-select" name="pickup_business_unit_id" aria-label="شعبه مقصد تحویل حضوری">
+                                <option value="">انتخاب شعبه</option>
+                                @foreach($businessUnits as $unit)
+                                    <option value="{{ $unit->id }}" @selected((int) old('pickup_business_unit_id', $cardTransferCheckout['pickup_business_unit_id'] ?? 0) === (int) $unit->id)>{{ $unit->name }}</option>
+                                @endforeach
+                            </select>
+                            <small>اگر کالایی در این شعبه موجود نباشد، از واحدهای دیگر به این شعبه منتقل می‌شود.</small>
+                        </label>
+                    @endif
                 </div>
             </section>
         </div>
@@ -193,6 +205,8 @@
     const deliveryOptionInput = document.getElementById('delivery-option-id');
     const pickupBranch = document.getElementById('checkout-pickup-branch');
     const pickupBranchSelect = document.getElementById('pickup-branch-select');
+    const pickupUnitSelect = document.getElementById('pickup-unit-select');
+    const requiresPickupUnit = @json($requiresPickupUnit);
     const shippingFields = document.getElementById('checkout-shipping-fields');
     const address = document.getElementById('shipping-address');
     const postal = document.getElementById('postal-code');
@@ -243,9 +257,17 @@
         if (isPickup) {
             const branchOption = pickupBranchSelect?.selectedOptions?.[0];
             pickupBranchSelect?.setAttribute('required', 'required');
+            if (pickupUnitSelect && requiresPickupUnit) {
+                pickupUnitSelect.disabled = false;
+                pickupUnitSelect.setAttribute('required', 'required');
+            }
             if (branchOption?.value) deliveryOptionInput.value = branchOption.value;
         } else {
             pickupBranchSelect?.removeAttribute('required');
+            if (pickupUnitSelect) {
+                pickupUnitSelect.removeAttribute('required');
+                pickupUnitSelect.disabled = true;
+            }
         }
     }
 

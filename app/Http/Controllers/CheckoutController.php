@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use App\Models\Order;
+use App\Models\BusinessUnit;
 use App\Models\AdminAuditLog;
 use App\Models\DeliveryOption;
 use App\Models\IntegrationSetting;
@@ -11,6 +12,7 @@ use App\Models\ProductVariant;
 use App\Models\StoreSetting;
 use App\Services\ZarinpalService;
 use App\Services\StockReservationService;
+use App\Services\UnitInventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +32,24 @@ class CheckoutController extends Controller {
   throw new RuntimeException('ساخت شماره سفارش یکتا ممکن نشد؛ لطفاً دوباره تلاش کنید.');
  }
  private function parseCartKey(string|int $key): array { $parts=explode(':',(string)$key,2);return [(int)$parts[0],isset($parts[1])?(int)$parts[1]:0]; }
+ private function cartContainsUnitManagedItems(array $cart): bool {
+  if (!$cart) return false;
+  $productIds = [];
+  foreach (array_keys($cart) as $key) {
+   [$productId] = $this->parseCartKey($key);
+   if ($productId > 0) $productIds[] = $productId;
+  }
+  if (!$productIds) return false;
+  $managed = DB::table('business_unit_stocks')
+   ->whereIn('product_id', array_unique($productIds))
+   ->get(['product_id', 'product_variant_id'])
+   ->mapWithKeys(fn ($row) => [$row->product_id.':'.($row->product_variant_id ?: 0) => true]);
+  foreach ($cart as $key => $quantity) {
+   [$productId, $variantId] = $this->parseCartKey($key);
+   if ($managed->has($productId.':'.($variantId ?: 0))) return true;
+  }
+  return false;
+ }
  private function reserved(int $productId,?int $variantId): int {
   $query=DB::table('stock_reservations')->where('product_id',$productId)->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now());
   $variantId?$query->where('product_variant_id',$variantId):$query->whereNull('product_variant_id');
@@ -62,9 +82,9 @@ class CheckoutController extends Controller {
    if(($variantId&&!$variant)||($product->variants->isNotEmpty()&&!$variant)){$removedUnavailable=true;continue;}
    $price=$variant?$variant->price:$product->price;
    if($price===null){$removedUnavailable=true;continue;}
-   $qty=(int)$quantity;$stock=$variant?(int)$variant->stock:(int)$product->stock;
+   $qty=(int)$quantity;$available=app(UnitInventoryService::class)->availableAcrossUnits($product,$variant);
    if($qty<1||$qty>20)return redirect()->route('cart.index')->withErrors(['cart'=>'تعداد انتخاب‌شده برای '.$product->name.' معتبر نیست.']);
-   if($qty>$stock-$this->reserved($productId,$variant?->id))return redirect()->route('cart.index')->withErrors(['cart'=>'موجودی آزاد '.$product->name.' برای تنوع انتخاب‌شده کافی نیست.']);
+   if($qty>$available)return redirect()->route('cart.index')->withErrors(['cart'=>'موجودی آزاد '.$product->name.' برای تنوع انتخاب‌شده کافی نیست.']);
    $validCart[$key]=$qty;$line=$price*$qty;$subtotal+=$line;
    $lines[]=['product'=>$product,'variant'=>$variant,'quantity'=>$qty,'unit_price'=>$price,'line_total'=>$line];
   }
@@ -75,6 +95,8 @@ class CheckoutController extends Controller {
   $deliveryOptions=DeliveryOption::where('is_active',true)->orderBy('sort_order')->orderBy('id')->get();
   $shippingOptions=$deliveryOptions->where('type','shipping')->values();
   $pickupBranches=$deliveryOptions->where('type','pickup')->values();
+  $businessUnits=BusinessUnit::where('is_active',true)->orderBy('fulfillment_priority')->orderBy('id')->get();
+  $requiresPickupUnit=$this->cartContainsUnitManagedItems($cart);
   if($deliveryOptions->isEmpty())return redirect()->route('cart.index')->withErrors(['checkout'=>'در حال حاضر روش دریافت فعالی برای سفارش‌ها تعریف نشده است.']);
   $cardTransferCheckout=$request->session()->get('card_transfer_checkout',[]);
   $requestedOptionId=$request->query('delivery_option_id',$request->session()->getOldInput('delivery_option_id',$request->session()->get('checkout_delivery_option_id',$cardTransferCheckout['delivery_option_id']??null)));
@@ -85,7 +107,7 @@ class CheckoutController extends Controller {
   $coupon=\App\Models\Coupon::where('code',$request->session()->get('coupon_code'))->first();
   $discount=$coupon&&$coupon->isAvailable()?$coupon->discountFor($subtotal):0;$total=max(0,$subtotal+$shipping-$discount);
   $integrationSettings=IntegrationSetting::current();
-  return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','settings','deliveryOptions','shippingOptions','pickupBranches','selectedDeliveryOption','integrationSettings','cardTransferCheckout'));
+  return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','settings','deliveryOptions','shippingOptions','pickupBranches','businessUnits','requiresPickupUnit','selectedDeliveryOption','integrationSettings','cardTransferCheckout'));
  }
 
  private function cardDestinationOptions(IntegrationSetting $integration): array {
@@ -137,9 +159,9 @@ class CheckoutController extends Controller {
    if(($variantId&&!$variant)||($product->variants->isNotEmpty()&&!$variant)){$removedUnavailable=true;continue;}
    $price=$variant?$variant->price:$product->price;
    if($price===null){$removedUnavailable=true;continue;}
-   $qty=(int)$quantity;$stock=$variant?(int)$variant->stock:(int)$product->stock;
+   $qty=(int)$quantity;$available=app(UnitInventoryService::class)->availableAcrossUnits($product,$variant);
    if($qty<1||$qty>20)return redirect()->route('cart.index')->withErrors(['cart'=>'تعداد انتخاب‌شده برای '.$product->name.' معتبر نیست.']);
-   if($qty>$stock-$this->reserved($productId,$variant?->id))return redirect()->route('cart.index')->withErrors(['cart'=>'موجودی آزاد '.$product->name.' برای تنوع انتخاب‌شده کافی نیست.']);
+   if($qty>$available)return redirect()->route('cart.index')->withErrors(['cart'=>'موجودی آزاد '.$product->name.' برای تنوع انتخاب‌شده کافی نیست.']);
    $validCart[$key]=$qty;
    $subtotal+=$price*$qty;
   }
@@ -215,6 +237,14 @@ class CheckoutController extends Controller {
    return redirect()->route('checkout.index')->withErrors(['delivery_option_id'=>'روش دریافت انتخاب‌شده دیگر فعال نیست؛ لطفاً دوباره انتخاب کنید.']);
   }
 
+  $pickupBusinessUnitId = null;
+  if ($deliveryOption->type === 'pickup' && $this->cartContainsUnitManagedItems($request->session()->get('cart', []))) {
+   $pickupBusinessUnitId = (int) ($data['pickup_business_unit_id'] ?? 0);
+   if (!$pickupBusinessUnitId || !BusinessUnit::where('is_active', true)->whereKey($pickupBusinessUnitId)->exists()) {
+    return redirect()->route('checkout.index')->withErrors(['pickup_business_unit_id' => 'شعبه تحویل حضوری معتبر نیست؛ لطفاً دوباره انتخاب کنید.']);
+   }
+  }
+
   $file=$validated['receipt'];
   $extension=strtolower($file->guessExtension()?:$file->getClientOriginalExtension());
   $receiptPath=$file->storeAs('payment-receipts/pending',Str::uuid()->toString().'.'.$extension,'local');
@@ -224,7 +254,7 @@ class CheckoutController extends Controller {
 
   $couponCode=$request->session()->get('coupon_code');
   try {
-   $order=DB::transaction(function()use($request,$cart,$data,$reservations,$couponCode,$deliveryOption,$receiptPath,$destination){
+   $order=DB::transaction(function()use($request,$cart,$data,$reservations,$couponCode,$deliveryOption,$receiptPath,$destination,$pickupBusinessUnitId){
     $parsed=[];$productIds=[];
     foreach($cart as $key=>$qty){
      [$pid,$vid]=$this->parseCartKey($key);
@@ -246,9 +276,8 @@ class CheckoutController extends Controller {
      if(!$variant&&$product->variants()->exists())throw new RuntimeException('لطفاً تنوع محصول '.$product->name.' را انتخاب کنید.');
      $price=$variant?$variant->price:$product->price;
      if($price===null)throw new RuntimeException('قیمت '.$product->name.' نیازمند استعلام است و امکان پرداخت وجود ندارد.');
-     $stock=$variant?(int)$variant->stock:(int)$product->stock;
-     $reserved=$this->reserved($product->id,$variant?->id);
-     if($stock-$reserved<$line['quantity'])throw new RuntimeException('موجودی آزاد '.$product->name.' برای تنوع انتخاب‌شده کافی نیست.');
+     $available=app(UnitInventoryService::class)->availableAcrossUnits($product,$variant);
+     if($available<$line['quantity'])throw new RuntimeException('موجودی آزاد '.$product->name.' برای تنوع انتخاب‌شده کافی نیست.');
      $subtotal+=$price*$line['quantity'];
      $orderLines[]=['product'=>$product,'variant'=>$variant,'quantity'=>$line['quantity'],'price'=>$price];
     }
@@ -275,6 +304,7 @@ class CheckoutController extends Controller {
      'discount_amount'=>$discount,
      'shipping_method'=>$lockedDeliveryOption->type,
      'delivery_option_id'=>$lockedDeliveryOption->id,
+     'pickup_business_unit_id'=>$pickupBusinessUnitId,
      'delivery_option_name'=>$lockedDeliveryOption->name,
      'delivery_option_description'=>$lockedDeliveryOption->description,
      'order_number'=>$this->generateOrderNumber(),
@@ -367,6 +397,7 @@ class CheckoutController extends Controller {
    'recipient_mobile'=>['nullable','regex:/^09[0-9]{9}$/'],
    'email'=>['nullable','email','max:190'],
    'delivery_option_id'=>['required','integer','exists:delivery_options,id'],
+   'pickup_business_unit_id'=>['nullable','integer','exists:business_units,id'],
    'notes'=>['nullable','string','max:1000'],
   ]);
   $recipientIsCustomer=$request->boolean('recipient_is_customer');
@@ -379,11 +410,17 @@ class CheckoutController extends Controller {
   $data['recipient_is_customer']=$recipientIsCustomer;
   $deliveryOption=DeliveryOption::whereKey($data['delivery_option_id'])->where('is_active',true)->first();
   if(!$deliveryOption)return redirect()->route('checkout.index')->withErrors(['delivery_option_id'=>'روش دریافت انتخاب‌شده دیگر فعال نیست؛ لطفاً روش دیگری انتخاب کنید.'])->withInput();
+  $pickupBusinessUnitId=null;
+  if($deliveryOption->type==='pickup' && $this->cartContainsUnitManagedItems($request->session()->get('cart',[]))){
+   $pickupBusinessUnitId=(int)($data['pickup_business_unit_id']??0);
+   if(!$pickupBusinessUnitId||!BusinessUnit::where('is_active',true)->whereKey($pickupBusinessUnitId)->exists())return redirect()->route('checkout.index')->withErrors(['pickup_business_unit_id'=>'برای تحویل حضوری یک شعبه فعال انتخاب کنید.'])->withInput();
+  }
   $addressRules=$deliveryOption->type==='shipping'?['required','string','min:10','max:1500']:['nullable','string','max:1500'];
   $addressData=$request->validate(['shipping_address'=>$addressRules,'postal_code'=>['nullable','regex:/^[0-9]{10}$/']]);
   $data['shipping_address']=$addressData['shipping_address']??'';
   $data['postal_code']=$addressData['postal_code']??null;
   $data['shipping_method']=$deliveryOption->type;
+  $data['pickup_business_unit_id']=$pickupBusinessUnitId;
   $integration=IntegrationSetting::current();
   if($integration->zarinpal_enabled){
    if(!$integration->zarinpalReady())return redirect()->route('checkout.index')->withErrors(['checkout'=>'درگاه آنلاین فعال است اما تنظیمات اتصال آن کامل نیست. لطفاً با پشتیبانی تماس بگیرید.']);
@@ -407,7 +444,7 @@ class CheckoutController extends Controller {
   foreach($cart as $quantity)if(!is_numeric($quantity)||(int)$quantity<1||(int)$quantity>20)return redirect()->route('cart.index')->withErrors(['cart'=>'تعداد هر تنوع باید بین ۱ تا ۲۰ عدد باشد.']);
   $order=null;$couponCode=$request->session()->get('coupon_code');
   try {
-   $order=DB::transaction(function()use($cart,$data,$reservations,$couponCode,$deliveryOption){
+   $order=DB::transaction(function()use($cart,$data,$reservations,$couponCode,$deliveryOption,$pickupBusinessUnitId){
     $parsed=[];$productIds=[];
     foreach($cart as $key=>$qty){[$pid,$vid]=$this->parseCartKey($key);$parsed[]=['product_id'=>$pid,'variant_id'=>$vid?:null,'quantity'=>(int)$qty];$productIds[]=$pid;}
     $products=Product::whereIn('id',array_unique($productIds))->where('is_active',true)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
@@ -420,8 +457,8 @@ class CheckoutController extends Controller {
      if($line['variant_id']&&!$v)throw new RuntimeException('یکی از تنوع‌های انتخاب‌شده دیگر فعال نیست.');
      if(!$v&&$p->variants()->exists())throw new RuntimeException('لطفاً تنوع محصول '.$p->name.' را انتخاب کنید.');
      $price=$v?$v->price:$p->price;if($price===null)throw new RuntimeException('قیمت '.$p->name.' نیازمند استعلام است و امکان پرداخت آنلاین ندارد.');
-     $stock=$v?(int)$v->stock:(int)$p->stock;$reserved=$this->reserved($p->id,$v?->id);
-     if($stock-$reserved<$line['quantity'])throw new RuntimeException('موجودی آزاد '.$p->name.' برای تنوع انتخاب‌شده کافی نیست.');
+     $available=app(UnitInventoryService::class)->availableAcrossUnits($p,$v);
+     if($available<$line['quantity'])throw new RuntimeException('موجودی آزاد '.$p->name.' برای تنوع انتخاب‌شده کافی نیست.');
      $subtotal+=$price*$line['quantity'];$orderLines[]=['product'=>$p,'variant'=>$v,'quantity'=>$line['quantity'],'price'=>$price];
     }
     $settings=StoreSetting::current();
@@ -431,7 +468,7 @@ class CheckoutController extends Controller {
     $coupon=null;$discount=0;
     if($couponCode){$coupon=\App\Models\Coupon::where('code',$couponCode)->lockForUpdate()->first();if(!$coupon||!$coupon->isAvailable())throw new RuntimeException('کد تخفیف دیگر معتبر نیست؛ لطفاً آن را دوباره بررسی کنید.');$discount=$coupon->discountFor($subtotal);if($discount<1)throw new RuntimeException('حداقل مبلغ خرید برای استفاده از کد تخفیف فراهم نیست.');$coupon->increment('used_count');}
     $total=max(0,$subtotal+$shipping-$discount);
-    $created=Order::create(['user_id'=>auth()->check()&&!auth()->user()->isStaffAccount()?auth()->id():null,'coupon_id'=>$coupon?->id,'coupon_code'=>$coupon?->code,'discount_amount'=>$discount,'shipping_method'=>$lockedDeliveryOption->type,'delivery_option_id'=>$lockedDeliveryOption->id,'delivery_option_name'=>$lockedDeliveryOption->name,'delivery_option_description'=>$lockedDeliveryOption->description,'order_number'=>$this->generateOrderNumber(),'customer_name'=>$data['customer_name'],'recipient_name'=>$data['recipient_name'],'mobile'=>$data['mobile'],'recipient_mobile'=>$data['recipient_mobile'],'recipient_is_customer'=>$data['recipient_is_customer'],'email'=>$data['email']??null,'shipping_address'=>$data['shipping_address'],'postal_code'=>$data['postal_code'],'subtotal'=>$subtotal,'shipping_amount'=>$shipping,'total'=>$total,'status'=>'pending','payment_status'=>'unpaid','payment_method'=>$data['payment_method'],'payment_channel'=>'online','notes'=>$data['notes']??null]);
+    $created=Order::create(['user_id'=>auth()->check()&&!auth()->user()->isStaffAccount()?auth()->id():null,'coupon_id'=>$coupon?->id,'coupon_code'=>$coupon?->code,'discount_amount'=>$discount,'shipping_method'=>$lockedDeliveryOption->type,'delivery_option_id'=>$lockedDeliveryOption->id,'pickup_business_unit_id'=>$pickupBusinessUnitId,'delivery_option_name'=>$lockedDeliveryOption->name,'delivery_option_description'=>$lockedDeliveryOption->description,'order_number'=>$this->generateOrderNumber(),'customer_name'=>$data['customer_name'],'recipient_name'=>$data['recipient_name'],'mobile'=>$data['mobile'],'recipient_mobile'=>$data['recipient_mobile'],'recipient_is_customer'=>$data['recipient_is_customer'],'email'=>$data['email']??null,'shipping_address'=>$data['shipping_address'],'postal_code'=>$data['postal_code'],'subtotal'=>$subtotal,'shipping_amount'=>$shipping,'total'=>$total,'status'=>'pending','payment_status'=>'unpaid','payment_method'=>$data['payment_method'],'payment_channel'=>'online','notes'=>$data['notes']??null]);
     foreach($orderLines as $line){$p=$line['product'];$v=$line['variant'];OrderItem::create(['order_id'=>$created->id,'product_id'=>$p->id,'product_variant_id'=>$v?->id,'product_name'=>$p->name,'variant_name'=>$v?->name,'variant_sku'=>$v?->sku,'variant_attributes'=>$v?->attributes,'unit_price'=>$line['price'],'quantity'=>$line['quantity'],'line_total'=>$line['price']*$line['quantity']]);}
     OrderStatusHistory::create(['order_id'=>$created->id,'from_status'=>null,'to_status'=>'pending','actor_type'=>'customer','note'=>'سفارش توسط مشتری ثبت شد.']);
     $reservations->reserveForOrder($created);return $created;

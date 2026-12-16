@@ -47,6 +47,31 @@ class OrderUnitAllocationService
                 }
             }
 
+            $items = $order->items()->orderBy('id')->get();
+            if ($items->isEmpty()) {
+                return [];
+            }
+
+            $allUnitStockKeys = DB::table('business_unit_stocks')
+                ->whereIn('product_id', $items->pluck('product_id')->unique())
+                ->get(['product_id', 'product_variant_id'])
+                ->mapWithKeys(fn ($row) => [
+                    $row->product_id.':'.($row->product_variant_id ?: 0) => true,
+                ]);
+
+            $managedItems = $items->filter(function ($item) use ($allUnitStockKeys) {
+                $stockKey = $item->product_id.':'.($item->product_variant_id ?: 0);
+                return $allUnitStockKeys->has($stockKey);
+            })->values()->all();
+
+            if (!$managedItems) {
+                return [];
+            }
+
+            if (count($managedItems) !== $items->count()) {
+                throw new RuntimeException('برای تخصیص واحدی، موجودی تمام اقلام سفارش باید در واحدها ثبت شده باشد.');
+            }
+
             $units = BusinessUnit::query()
                 ->where('is_active', true)
                 ->orderBy('fulfillment_priority')
@@ -55,16 +80,11 @@ class OrderUnitAllocationService
                 ->get();
 
             if ($units->isEmpty()) {
-                return [];
+                throw new RuntimeException('هیچ واحد فعالی برای تأمین موجودی این کالا وجود ندارد؛ سفارش ثبت نشد.');
             }
 
             if ($isPickup && !$units->contains('id', $pickupBusinessUnitId)) {
                 throw new RuntimeException('شعبه انتخاب‌شده برای تحویل حضوری فعال نیست.');
-            }
-
-            $items = $order->items()->orderBy('id')->get();
-            if ($items->isEmpty()) {
-                return [];
             }
 
             $stockRows = BusinessUnitStock::query()
@@ -92,19 +112,6 @@ class OrderUnitAllocationService
             foreach ($stockRows as $stock) {
                 $key = $stock->business_unit_id.':'.$stock->product_id.':'.($stock->product_variant_id ?: 0);
                 $available[$key] = max(0, (int) $stock->quantity - (int) ($activeReservations[$key] ?? 0));
-            }
-
-            $unitStockIndex = $stockRows->keyBy(fn ($row) => $row->product_id.':'.($row->product_variant_id ?: 0));
-            $managedItems = [];
-            foreach ($items as $item) {
-                $stockKey = $item->product_id.':'.($item->product_variant_id ?: 0);
-                if ($unitStockIndex->has($stockKey)) {
-                    $managedItems[] = $item;
-                }
-            }
-
-            if (!$managedItems) {
-                return [];
             }
 
             $priorityIds = $units->pluck('id')->all();

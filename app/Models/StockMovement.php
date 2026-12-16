@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class StockMovement extends Model
 {
     protected $fillable = [
-        'product_id', 'product_variant_id', 'order_id', 'admin_user_id',
+        'product_id', 'product_variant_id', 'order_id', 'admin_user_id', 'business_unit_id', 'business_unit_transfer_id',
         'type', 'source', 'quantity', 'previous_stock', 'new_stock', 'note',
     ];
 
