@@ -1,0 +1,65 @@
+/* TAHA COSMETIC — storefront palettes. Admin styles are intentionally untouched. */
+html[data-theme="champagne"] body.storefront,
+body.storefront {
+  --taha-bg:#29251f; --taha-surface:#383027; --taha-surface2:#453a30;
+  --taha-text:#f7f2e9; --taha-muted:#c5b7a4; --taha-accent:#b99a70;
+  --taha-accent2:#e8d7bd; --taha-line:#ffffff22; --taha-glow:#b99a7030;
+}
+html[data-theme="burgundy"] body.storefront {
+  --taha-bg:#171216; --taha-surface:#301a25; --taha-surface2:#452532;
+  --taha-text:#f3e7e8; --taha-muted:#c9aeb7; --taha-accent:#a94b65;
+  --taha-accent2:#e8d7d2; --taha-line:#ffffff22; --taha-glow:#8e344a45;
+}
+html[data-theme="botanical"] body.storefront {
+  --taha-bg:#20271f; --taha-surface:#303a30; --taha-surface2:#414b3d;
+  --taha-text:#f2efe6; --taha-muted:#c4c8b8; --taha-accent:#89977a;
+  --taha-accent2:#d9d6c5; --taha-line:#ffffff22; --taha-glow:#89977a40;
+}
+html[data-theme="pearl"] body.storefront {
+  --taha-bg:#171620; --taha-surface:#302e3c; --taha-surface2:#403d4c;
+  --taha-text:#f1eff8; --taha-muted:#c5c2d2; --taha-accent:#b9b2d1;
+  --taha-accent2:#e9e6f2; --taha-line:#ffffff25; --taha-glow:#b9b2d140;
+}
+html[data-theme="soft-neutral"] body.storefront {
+  --taha-bg:#E8DFD3; --taha-surface:#F0E9E1; --taha-surface2:#DCD0C2;
+  --taha-text:#40372F; --taha-muted:#75685D; --taha-accent:#A77F55;
+  --taha-accent2:#76583E; --taha-line:#40372F30; --taha-glow:#A77F5528;
+}
+html[data-theme="blush-lilac"] body.storefront {
+  --taha-bg:#E5D9E0; --taha-surface:#EEE5EB; --taha-surface2:#D8C8D2;
+  --taha-text:#40353F; --taha-muted:#756775; --taha-accent:#AD8298;
+  --taha-accent2:#805E75; --taha-line:#40353F30; --taha-glow:#AD829830;
+}
+html[data-theme="pomegranate"] body.storefront {
+  --taha-bg:#F4EDE5; --taha-surface:#FFFAF5; --taha-surface2:#E9DED2;
+  --taha-text:#40332D; --taha-muted:#796B61; --taha-accent:#7B263D;
+  --taha-accent2:#C9A45C; --taha-line:#40332D2A; --taha-glow:#7B263D24;
+}
+body.storefront .taha-palettes button {
+  width:19px; height:19px; padding:0; border:2px solid transparent;
+  border-radius:50%; outline:1px solid var(--taha-line); outline-offset:2px;
+  cursor:pointer; transition:transform .2s ease,outline-color .2s ease;
+}
+body.storefront .taha-palettes button:hover { transform:scale(1.12); }
+body.storefront .taha-palettes button[data-theme="champagne"] { background:#b99a70; }
+body.storefront .taha-palettes button[data-theme="burgundy"] { background:#a94b65; }
+body.storefront .taha-palettes button[data-theme="botanical"] { background:#89977a; }
+body.storefront .taha-palettes button[data-theme="pearl"] { background:#b9b2d1; }
+body.storefront .taha-palettes button[data-theme="soft-neutral"] { background:#A77F55; }
+body.storefront .taha-palettes button[data-theme="blush-lilac"] { background:#AD8298; }
+body.storefront .taha-palettes button[data-theme="pomegranate"] { background:#7B263D; }
+body.storefront .taha-palettes button.active {
+  outline:2px solid var(--taha-accent2); outline-offset:3px;
+}
+body.storefront .tehran-clock {
+  color:var(--taha-muted); font-size:10px; white-space:nowrap;
+  font-variant-numeric:tabular-nums; direction:ltr;
+}
+@media(max-width:620px) {
+  body.storefront .tehran-clock { font-size:9px; }
+  body.storefront .taha-palettes { gap:7px; }
+  body.storefront .taha-palettes button { width:16px; height:16px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  body.storefront .taha-palettes button { transition:none; }
+}

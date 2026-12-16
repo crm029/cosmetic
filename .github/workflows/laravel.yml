@@ -54,6 +54,8 @@ jobs:
         run: "find app routes database -name '*.php' -print0 | xargs -0 -n1 php -l"
       - name: Check JavaScript syntax
         run: node --input-type=module --check < public/assets/js/store.js
+      - name: Check storefront theme script syntax
+        run: node --check public/assets/js/theme-switcher.js
       - name: Compile all Blade views
         run: php artisan view:cache
       - name: Run feature tests
