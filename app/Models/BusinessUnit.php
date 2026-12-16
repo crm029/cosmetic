@@ -22,6 +22,16 @@ class BusinessUnit extends Model
         return $this->hasMany(BusinessUnitStock::class);
     }
 
+    public function transfersOut(): HasMany
+    {
+        return $this->hasMany(BusinessUnitTransfer::class, 'source_business_unit_id');
+    }
+
+    public function transfersIn(): HasMany
+    {
+        return $this->hasMany(BusinessUnitTransfer::class, 'destination_business_unit_id');
+    }
+
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class)->withTimestamps();
