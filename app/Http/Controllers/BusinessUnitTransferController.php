@@ -115,6 +115,21 @@ class BusinessUnitTransferController extends Controller
         return back()->with('success', 'حواله انتقال داخلی ایجاد شد و موجودی آن تا زمان ارسال از موجودی آزاد مبدأ کنار گذاشته شد.');
     }
 
+    public function cancel(Request $request, BusinessUnitTransfer $businessUnitTransfer)
+    {
+        abort_unless(
+            !$businessUnitTransfer->order_id
+            && $businessUnitTransfer->status === 'pending'
+            && (int) $request->session()->get('active_business_unit_id') === (int) $businessUnitTransfer->source_business_unit_id,
+            403,
+            'فقط حواله دستی در انتظار ارسال از واحد مبدأ قابل لغو است.'
+        );
+
+        $businessUnitTransfer->update(['status' => 'cancelled']);
+
+        return back()->with('success', 'حواله لغو شد و موجودی آن دوباره آزاد شد.');
+    }
+
     public function dispatch(
         Request $request,
         BusinessUnitTransfer $businessUnitTransfer,
