@@ -123,7 +123,8 @@ default=>[],
             'shipped' => 'ارسال‌شده',
             'delivered' => 'تحویل‌شده',
             'cancelled' => 'لغوشده',
-            'paid_stock_issue' => 'مشکل موجودی',\n            'awaiting_transfer' => 'در انتظار انتقال کالا به شعبه مقصد',
+            'paid_stock_issue' => 'مشکل موجودی',
+            'awaiting_transfer' => 'در انتظار انتقال کالا به شعبه مقصد',
             'refund_required' => 'نیازمند بازپرداخت',
         ];
         $actorLabels = ['admin' => 'مدیر فروشگاه', 'system' => 'سیستم', 'payment_gateway' => 'درگاه پرداخت', 'customer' => 'مشتری'];
