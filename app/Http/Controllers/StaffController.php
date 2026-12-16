@@ -239,7 +239,7 @@ class StaffController extends Controller
 
             if ($isMember) {
                 $user->businessUnits()->syncWithoutDetaching([$unit->id]);
-                $user->businessUnitPermissions($unit)->sync($selectedIds->all());
+                $user->businessUnitPermissions($unit)->syncWithPivotValues($selectedIds->all(), ['business_unit_id' => $unit->id]);
             } else {
                 $user->businessUnits()->detach($unit->id);
             }
