@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\BusinessUnit;
 use App\Models\BusinessUnitStock;
 use App\Models\Product;
+use App\Models\Order;
 use App\Services\UnitInventoryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +35,7 @@ class UnitInventoryFoundationTest extends TestCase
         ]);
 
         DB::table('stock_reservations')->insert([
-            'order_id' => \App\Models\Order::factory()->create()->id,
+            'order_id' => Order::create(['order_number' => 'TEST-UNIT-1', 'customer_name' => 'Test', 'mobile' => '09120000000', 'shipping_address' => 'Test address', 'subtotal' => 1000, 'total' => 1000])->id,
             'business_unit_id' => $first->id,
             'product_id' => $product->id,
             'quantity' => 2,
