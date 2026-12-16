@@ -33,7 +33,7 @@ class BusinessUnitController extends Controller
         BusinessUnit::create([
             'name' => $data['name'],
             'code' => $code,
-            'unit_type' => $data['unit_type'] ?: 'retail',
+            'unit_type' => $data['unit_type'] ?? 'retail',
             'fulfillment_priority' => $data['fulfillment_priority'] ?? 100,
             'is_active' => true,
         ]);
@@ -50,7 +50,7 @@ class BusinessUnitController extends Controller
         ]);
         $businessUnit->update([
             'name' => $data['name'],
-            'unit_type' => $data['unit_type'] ?: 'retail',
+            'unit_type' => $data['unit_type'] ?? 'retail',
             'fulfillment_priority' => $data['fulfillment_priority'] ?? 100,
         ]);
 
