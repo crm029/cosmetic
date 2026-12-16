@@ -126,7 +126,10 @@ class BusinessUnitTransferController extends Controller
         );
 
         try {
-            $lifecycle->dispatchTransfer($businessUnitTransfer, $request->user()->id);
+            $updatedTransfer = $lifecycle->dispatchTransfer($businessUnitTransfer, $request->user()->id);
+            if (!$updatedTransfer->order_id) {
+                app(BaleNotificationService::class)->notifyTransferDispatched($updatedTransfer);
+            }
         } catch (RuntimeException $exception) {
             return back()->withErrors(['transfer' => $exception->getMessage()]);
         }
@@ -146,7 +149,10 @@ class BusinessUnitTransferController extends Controller
         );
 
         try {
-            $lifecycle->receiveTransfer($businessUnitTransfer, $request->user()->id);
+            $updatedTransfer = $lifecycle->receiveTransfer($businessUnitTransfer, $request->user()->id);
+            if (!$updatedTransfer->order_id) {
+                app(BaleNotificationService::class)->notifyTransferReceived($updatedTransfer);
+            }
         } catch (RuntimeException $exception) {
             return back()->withErrors(['transfer' => $exception->getMessage()]);
         }
