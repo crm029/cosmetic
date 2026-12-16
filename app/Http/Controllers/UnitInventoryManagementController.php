@@ -55,6 +55,20 @@ class UnitInventoryManagementController extends Controller
             ->groupBy(fn ($row) => $row->product_id.':'.($row->product_variant_id ?: 0))
             ->map(fn ($rows) => (int) $rows->sum('quantity'));
 
+        $pendingTransfers = DB::table('business_unit_transfer_items as items')
+            ->join('business_unit_transfers as transfers', 'transfers.id', '=', 'items.business_unit_transfer_id')
+            ->whereNull('transfers.order_id')
+            ->where('transfers.source_business_unit_id', $unit->id)
+            ->where('transfers.status', 'pending')
+            ->whereIn('items.product_id', $products->pluck('id'))
+            ->get(['items.product_id', 'items.product_variant_id', 'items.quantity'])
+            ->groupBy(fn ($row) => $row->product_id.':'.($row->product_variant_id ?: 0))
+            ->map(fn ($rows) => (int) $rows->sum('quantity'));
+
+        foreach ($pendingTransfers as $key => $quantity) {
+            $reservations[$key] = (int) ($reservations[$key] ?? 0) + $quantity;
+        }
+
         foreach ($products as $product) {
             $baseKey = $product->id.':0';
             $baseStock = $stocks->get($baseKey);

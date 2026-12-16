@@ -53,7 +53,8 @@ class UnitInventoryService
                 ->where('expires_at', '>', now())
                 ->sum('quantity');
 
-            $total += max(0, (int) $stock->quantity - $reserved);
+            $pendingTransfers = $this->pendingManualTransferQuantity($stock->business_unit_id, $product, $variant);
+            $total += max(0, (int) $stock->quantity - $reserved - $pendingTransfers);
         }
 
         return $total;
@@ -69,6 +70,25 @@ class UnitInventoryService
                 fn ($query) => $query->whereNull('product_variant_id')
             )
             ->exists();
+    }
+
+    private function pendingManualTransferQuantity(
+        int $businessUnitId,
+        Product $product,
+        ?ProductVariant $variant
+    ): int {
+        return (int) DB::table('business_unit_transfer_items as items')
+            ->join('business_unit_transfers as transfers', 'transfers.id', '=', 'items.business_unit_transfer_id')
+            ->whereNull('transfers.order_id')
+            ->where('transfers.source_business_unit_id', $businessUnitId)
+            ->where('transfers.status', 'pending')
+            ->where('items.product_id', $product->id)
+            ->when(
+                $variant,
+                fn ($query) => $query->where('items.product_variant_id', $variant->id),
+                fn ($query) => $query->whereNull('items.product_variant_id')
+            )
+            ->sum('items.quantity');
     }
 
     public function availableInUnit(
@@ -104,6 +124,7 @@ class UnitInventoryService
             ->where('expires_at', '>', now())
             ->sum('quantity');
 
-        return max(0, (int) $stock->quantity - $reserved);
+        $pendingTransfers = $this->pendingManualTransferQuantity($businessUnitId, $product, $variant);
+        return max(0, (int) $stock->quantity - $reserved - $pendingTransfers);
     }
 }

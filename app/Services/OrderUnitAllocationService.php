@@ -108,6 +108,24 @@ class OrderUnitAllocationService
                 ->groupBy(fn ($row) => $row->business_unit_id.':'.$row->product_id.':'.($row->product_variant_id ?: 0))
                 ->map(fn ($rows) => (int) $rows->sum('quantity'));
 
+            $pendingManualTransfers = DB::table('business_unit_transfer_items as items')
+                ->join('business_unit_transfers as transfers', 'transfers.id', '=', 'items.business_unit_transfer_id')
+                ->whereNull('transfers.order_id')
+                ->where('transfers.status', 'pending')
+                ->whereIn('transfers.source_business_unit_id', $unitIds)
+                ->whereIn('items.product_id', $items->pluck('product_id')->unique())
+                ->get([
+                    'transfers.source_business_unit_id',
+                    'items.product_id',
+                    'items.product_variant_id',
+                    'items.quantity',
+                ]);
+
+            foreach ($pendingManualTransfers as $pendingTransfer) {
+                $key = $pendingTransfer->source_business_unit_id.':'.$pendingTransfer->product_id.':'.($pendingTransfer->product_variant_id ?: 0);
+                $activeReservations[$key] = (int) ($activeReservations[$key] ?? 0) + (int) $pendingTransfer->quantity;
+            }
+
             $available = [];
             foreach ($stockRows as $stock) {
                 $key = $stock->business_unit_id.':'.$stock->product_id.':'.($stock->product_variant_id ?: 0);

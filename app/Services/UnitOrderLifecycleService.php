@@ -182,13 +182,27 @@ class UnitOrderLifecycleService
                         fn ($query) => $query->where('product_variant_id', $item->product_variant_id),
                         fn ($query) => $query->whereNull('product_variant_id')
                     )
-                    ->where('order_id', '!=', $locked->order_id)
+                    ->when($locked->order_id, fn ($query) => $query->where('order_id', '!=', $locked->order_id))
                     ->whereNull('released_at')
                     ->whereNull('consumed_at')
                     ->where('expires_at', '>', now())
                     ->sum('quantity');
 
-                if (!$stock || (int) $stock->quantity - $reservedByOthers < (int) $item->quantity) {
+                $otherPendingTransfers = (int) DB::table('business_unit_transfer_items as items')
+                    ->join('business_unit_transfers as transfers', 'transfers.id', '=', 'items.business_unit_transfer_id')
+                    ->whereNull('transfers.order_id')
+                    ->where('transfers.source_business_unit_id', $locked->source_business_unit_id)
+                    ->where('transfers.status', 'pending')
+                    ->where('transfers.id', '!=', $locked->id)
+                    ->where('items.product_id', $item->product_id)
+                    ->when(
+                        $item->product_variant_id,
+                        fn ($query) => $query->where('items.product_variant_id', $item->product_variant_id),
+                        fn ($query) => $query->whereNull('items.product_variant_id')
+                    )
+                    ->sum('items.quantity');
+
+                if (!$stock || (int) $stock->quantity - $reservedByOthers - $otherPendingTransfers < (int) $item->quantity) {
                     throw new RuntimeException('موجودی آزاد مبدأ برای ارسال کامل حواله کافی نیست.');
                 }
 
