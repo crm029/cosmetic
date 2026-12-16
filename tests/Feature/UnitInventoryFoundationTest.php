@@ -1,14 +1,14 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Models\\BusinessUnit;
-use App\\Models\\BusinessUnitStock;
-use App\\Models\\Product;
-use App\\Services\\UnitInventoryService;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Facades\\DB;
-use Tests\\TestCase;
+use App\Models\BusinessUnit;
+use App\Models\BusinessUnitStock;
+use App\Models\Product;
+use App\Services\UnitInventoryService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
 
 class UnitInventoryFoundationTest extends TestCase
 {
@@ -16,7 +16,7 @@ class UnitInventoryFoundationTest extends TestCase
 
     public function test_total_available_stock_is_summed_across_active_units_and_unit_reservations(): void
     {
-        $product = Product::factory()->create(['stock' => 99]);
+        $product = Product::create(['name' => 'Test product', 'slug' => 'test-product', 'price' => 1000, 'stock' => 99, 'is_active' => true]);
         $first = BusinessUnit::create(['name' => 'پخش', 'code' => 'dispatch']);
         $second = BusinessUnit::create(['name' => 'شعبه', 'code' => 'branch']);
 
@@ -34,7 +34,7 @@ class UnitInventoryFoundationTest extends TestCase
         ]);
 
         DB::table('stock_reservations')->insert([
-            'order_id' => \App\\Models\\Order::factory()->create()->id,
+            'order_id' => \App\Models\Order::factory()->create()->id,
             'business_unit_id' => $first->id,
             'product_id' => $product->id,
             'quantity' => 2,
@@ -48,7 +48,7 @@ class UnitInventoryFoundationTest extends TestCase
 
     public function test_products_without_unit_stock_keep_legacy_available_quantity(): void
     {
-        $product = Product::factory()->create(['stock' => 8]);
+        $product = Product::create(['name' => 'Legacy product', 'slug' => 'legacy-product', 'price' => 1000, 'stock' => 8, 'is_active' => true]);
 
         $this->assertSame(8, app(UnitInventoryService::class)->availableAcrossUnits($product));
     }
