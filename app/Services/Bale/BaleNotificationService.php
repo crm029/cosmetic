@@ -132,7 +132,7 @@ class BaleNotificationService
             foreach ($warehouses as $warehouse) {
                 try {
                     $this->bot->sendMessage((string) $warehouse->bale_user_id, $warehouseText);
-                } catch (\\Throwable $exception) {
+                } catch (\Throwable $exception) {
                     Log::warning('Could not send warehouse Bale notification.', [
                         'user_id' => $warehouse->id,
                         'exception' => get_class($exception),
@@ -168,7 +168,7 @@ class BaleNotificationService
                 foreach ($this->warehouseUsersForUnit((int) $unitId) as $warehouse) {
                     try {
                         $this->bot->sendMessage((string) $warehouse->bale_user_id, $message);
-                    } catch (\\Throwable $exception) {
+                    } catch (\Throwable $exception) {
                         Log::warning('Could not send unit warehouse Bale notification.', [
                             'user_id' => $warehouse->id,
                             'business_unit_id' => (int) $unitId,
@@ -195,7 +195,7 @@ class BaleNotificationService
                     foreach ($this->warehouseUsersForUnit((int) $destinationId) as $warehouse) {
                         try {
                             $this->bot->sendMessage((string) $warehouse->bale_user_id, $message);
-                        } catch (\\Throwable $exception) {
+                        } catch (\Throwable $exception) {
                             Log::warning('Could not send pickup destination Bale notification.', [
                                 'user_id' => $warehouse->id,
                                 'business_unit_id' => (int) $destinationId,
