@@ -218,6 +218,14 @@ class CheckoutController extends Controller {
    return redirect()->route('checkout.index')->withErrors(['delivery_option_id'=>'روش دریافت انتخاب‌شده دیگر فعال نیست؛ لطفاً دوباره انتخاب کنید.']);
   }
 
+  $pickupBusinessUnitId = null;
+  if ($deliveryOption->type === 'pickup') {
+   $pickupBusinessUnitId = (int) ($data['pickup_business_unit_id'] ?? 0);
+   if (!$pickupBusinessUnitId || !BusinessUnit::where('is_active', true)->whereKey($pickupBusinessUnitId)->exists()) {
+    return redirect()->route('checkout.index')->withErrors(['pickup_business_unit_id' => 'شعبه تحویل حضوری معتبر نیست؛ لطفاً دوباره انتخاب کنید.']);
+   }
+  }
+
   $file=$validated['receipt'];
   $extension=strtolower($file->guessExtension()?:$file->getClientOriginalExtension());
   $receiptPath=$file->storeAs('payment-receipts/pending',Str::uuid()->toString().'.'.$extension,'local');
