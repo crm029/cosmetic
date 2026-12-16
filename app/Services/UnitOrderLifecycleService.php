@@ -51,6 +51,13 @@ class UnitOrderLifecycleService
                     'پرداخت تأیید شد؛ سفارش حضوری تا تکمیل انتقال کالا به شعبه مقصد در انتظار تأمین است.'
                 );
 
+                DB::afterCommit(function () use ($order) {
+                    $freshOrder = Order::with(['items', 'unitFulfillments.orderItem', 'unitFulfillments.source', 'unitFulfillments.destination'])->find($order->id);
+                    if ($freshOrder) {
+                        app(\App\Services\Bale\BaleNotificationService::class)->notifyOrderPaid($freshOrder);
+                    }
+                });
+
                 return false;
             }
         }
@@ -196,6 +203,7 @@ class UnitOrderLifecycleService
                     'business_unit_id' => $locked->source_business_unit_id,
                     'business_unit_transfer_id' => $locked->id,
                     'type' => 'transfer_out',
+                    'source' => 'system',
                     'quantity' => -(int) $item->quantity,
                     'previous_stock' => $previous,
                     'new_stock' => $next,
@@ -279,6 +287,7 @@ class UnitOrderLifecycleService
                     'business_unit_id' => $locked->destination_business_unit_id,
                     'business_unit_transfer_id' => $locked->id,
                     'type' => 'transfer_in',
+                    'source' => 'system',
                     'quantity' => (int) $item->quantity,
                     'previous_stock' => $previous,
                     'new_stock' => $next,

@@ -1,6 +1,7 @@
 <?php
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InventoryReportController;
+use App\Http\Controllers\UnitInventoryManagementController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
@@ -157,6 +158,9 @@ Route::middleware(['auth','admin'])->prefix('admin')->name('admin.')->group(func
  Route::patch('/messages/{message}/read',[AdminController::class,'markMessageRead'])->middleware('permission:reports.view')->name('messages.read');
  Route::get('/reports',[AdminController::class,'reports'])->middleware('permission:reports.view')->name('reports');
  Route::get('/reports/inventory',[InventoryReportController::class,'index'])->middleware('permission:inventory.view')->name('reports.inventory');
+ Route::get('/unit-inventory',[UnitInventoryManagementController::class,'index'])->middleware('permission:inventory.view')->name('unit-inventory');
+ Route::post('/unit-inventory/{product}/initialize',[UnitInventoryManagementController::class,'initialize'])->middleware('permission:inventory.manage')->name('unit-inventory.initialize');
+ Route::post('/unit-inventory/{product}/adjust',[UnitInventoryManagementController::class,'adjust'])->middleware('permission:inventory.manage')->name('unit-inventory.adjust');
  Route::get('/customers',[AdminController::class,'customers'])->middleware('permission:orders.view')->name('customers');
  Route::get('/customers/{mobile}',[AdminController::class,'showCustomer'])->middleware('permission:orders.view')->name('customers.show');
  Route::get('/orders',[AdminController::class,'orders'])->middleware('permission:orders.view')->name('orders');
