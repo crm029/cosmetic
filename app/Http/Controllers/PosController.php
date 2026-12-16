@@ -167,7 +167,7 @@ class PosController extends Controller
                 throw ValidationException::withMessages(['items' => 'در یک فاکتور نمی‌توان موجودی واحدی و موجودی قدیمی را با هم ترکیب کرد؛ ابتدا انتقال موجودی را کامل کنید.']);
             }
 
-            $saleBusinessUnitId = ($unitManagedFlags[0] ?? false) ? $activeUnitId : null;
+            $saleBusinessUnitId = $activeUnitId > 0 ? $activeUnitId : null;
             $receipt = app(\App\Services\PosOrderSyncService::class)->generateNumber();
             $sale = PosSale::create([
                 'receipt_number' => $receipt,
