@@ -40,6 +40,7 @@ class PosOrderSyncService
             'recipient_is_customer' => true,
             'email' => null,
             'shipping_method' => 'pickup',
+            'pickup_business_unit_id' => $sale->business_unit_id,
             'shipping_address' => 'فروش حضوری',
             'postal_code' => null,
             'subtotal' => $sale->subtotal,
