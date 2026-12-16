@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class PosSale extends Model
 {
     protected $fillable = [
-        'receipt_number', 'seller_user_id', 'customer_name', 'customer_mobile',
+        'receipt_number', 'seller_user_id', 'business_unit_id', 'customer_name', 'customer_mobile',
         'payment_method', 'subtotal', 'discount_amount', 'total', 'status',
     ];
 

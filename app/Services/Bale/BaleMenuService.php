@@ -90,6 +90,20 @@ class BaleMenuService
         return $paired;
     }
 
+
+    private function canUsePermission(User $user, string $permission): bool
+    {
+        if ($permission === 'sales.create') {
+            if ($user->is_super_admin) return true;
+            if ($user->businessUnits()->exists()) {
+                return $user->businessUnits()->where('is_active', true)->get()
+                    ->contains(fn ($unit) => $user->hasPermissionInUnit($permission, $unit));
+            }
+        }
+
+        return $user->hasPermission($permission);
+    }
+
     private function keyboard(array $rows): array
     {
         $rows = $this->twoColumnRows($rows);
@@ -123,7 +137,7 @@ class BaleMenuService
 
         $rows = [];
         $add = function (string $label, string $permission) use (&$rows, $user): void {
-            if ($user->hasPermission($permission)) $rows[] = [['text' => $label]];
+            if ($this->canUsePermission($user, $permission)) $rows[] = [['text' => $label]];
         };
 
         $add('📊 نمای کلی', 'reports.view');
