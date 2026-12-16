@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class BusinessUnit extends Model
 {
+    protected $attributes = ['is_active' => true];
+
     protected $fillable = ['name', 'code', 'is_active'];
 
     protected function casts(): array
