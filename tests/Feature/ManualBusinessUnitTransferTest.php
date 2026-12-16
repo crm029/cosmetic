@@ -10,6 +10,7 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\UnitInventoryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class ManualBusinessUnitTransferTest extends TestCase
@@ -27,7 +28,7 @@ class ManualBusinessUnitTransferTest extends TestCase
         $user->businessUnits()->attach($unit->id);
         $permissionIds = Permission::whereIn('name', ['inventory.manage', 'inventory.view'])->pluck('id');
         foreach ($permissionIds as $permissionId) {
-            Illuminate\Support\Facades\DB::table('business_unit_user_permission')->insert([
+            DB::table('business_unit_user_permission')->insert([
                 'business_unit_id' => $unit->id,
                 'user_id' => $user->id,
                 'permission_id' => $permissionId,
