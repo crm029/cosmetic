@@ -28,7 +28,7 @@ class BusinessUnitStaffAccessTest extends TestCase
         $sales = Permission::where('name', 'sales.create')->firstOrFail();
 
         $staff->businessUnits()->sync([$first->id, $second->id]);
-        $staff->businessUnitPermissions($first)->sync([$sales->id]);
+        $staff->businessUnitPermissions($first)->syncWithPivotValues([$sales->id], ['business_unit_id' => $first->id]);
 
         $this->actingAs($staff)->withSession([
             'admin_mfa_verified' => true,
@@ -98,7 +98,7 @@ class BusinessUnitStaffAccessTest extends TestCase
         $unit = BusinessUnit::create(['name' => 'شعبه', 'code' => 'branch-role-reset']);
         $permission = Permission::where('name', 'sales.create')->firstOrFail();
         $staff->businessUnits()->attach($unit);
-        $staff->businessUnitPermissions($unit)->sync([$permission->id]);
+        $staff->businessUnitPermissions($unit)->syncWithPivotValues([$permission->id], ['business_unit_id' => $unit->id]);
 
         $this->actingAsAdmin($superadmin)
             ->put(route('admin.staff.update', $staff), [
@@ -121,7 +121,7 @@ class BusinessUnitStaffAccessTest extends TestCase
         $unit = BusinessUnit::create(['name' => 'شعبه غیرفعال', 'code' => 'inactive-branch', 'is_active' => false]);
         $staff->businessUnits()->attach($unit);
         $permission = Permission::where('name', 'inventory.view')->firstOrFail();
-        $staff->businessUnitPermissions($unit)->sync([$permission->id]);
+        $staff->businessUnitPermissions($unit)->syncWithPivotValues([$permission->id], ['business_unit_id' => $unit->id]);
 
         $this->assertFalse($staff->fresh()->hasPermissionInUnit('inventory.view', $unit));
     }
