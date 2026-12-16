@@ -53,7 +53,8 @@ class UnitInventoryService
                 ->where('expires_at', '>', now())
                 ->sum('quantity');
 
-            $pendingTransfers = $this->pendingManualTransferQuantity($stock->business_unit_id, $product, $variant);\n            $total += max(0, (int) $stock->quantity - $reserved - $pendingTransfers);
+            $pendingTransfers = $this->pendingManualTransferQuantity($stock->business_unit_id, $product, $variant);
+            $total += max(0, (int) $stock->quantity - $reserved - $pendingTransfers);
         }
 
         return $total;
@@ -123,6 +124,7 @@ class UnitInventoryService
             ->where('expires_at', '>', now())
             ->sum('quantity');
 
-        $pendingTransfers = $this->pendingManualTransferQuantity($businessUnitId, $product, $variant);\n        return max(0, (int) $stock->quantity - $reserved - $pendingTransfers);
+        $pendingTransfers = $this->pendingManualTransferQuantity($businessUnitId, $product, $variant);
+        return max(0, (int) $stock->quantity - $reserved - $pendingTransfers);
     }
 }
