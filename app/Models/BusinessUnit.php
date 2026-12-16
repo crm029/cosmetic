@@ -4,16 +4,22 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class BusinessUnit extends Model
 {
     protected $attributes = ['is_active' => true];
 
-    protected $fillable = ['name', 'code', 'is_active'];
+    protected $fillable = ['name', 'code', 'unit_type', 'fulfillment_priority', 'is_active'];
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return ['is_active' => 'boolean', 'fulfillment_priority' => 'integer'];
+    }
+
+    public function stocks(): HasMany
+    {
+        return $this->hasMany(BusinessUnitStock::class);
     }
 
     public function users(): BelongsToMany
