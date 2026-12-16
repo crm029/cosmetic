@@ -147,6 +147,8 @@ Route::middleware(['auth','admin'])->prefix('admin')->name('admin.')->group(func
  Route::put('/business-units/{businessUnit}',[BusinessUnitController::class,'update'])->middleware('permission:users.manage')->name('business-units.update');
  Route::patch('/business-units/{businessUnit}/toggle',[BusinessUnitController::class,'toggle'])->middleware('permission:users.manage')->name('business-units.toggle');
  Route::post('/business-units/{businessUnit}/select',[BusinessUnitController::class,'select'])->name('business-units.select');
+ Route::get('/transfers',[BusinessUnitTransferController::class,'index'])->middleware('permission:inventory.view')->name('transfers.index');
+ Route::post('/transfers',[BusinessUnitTransferController::class,'store'])->middleware('permission:inventory.manage')->name('transfers.store');
  Route::post('/transfers/{businessUnitTransfer}/dispatch',[BusinessUnitTransferController::class,'dispatch'])->middleware('permission:inventory.manage')->name('transfers.dispatch');
  Route::post('/transfers/{businessUnitTransfer}/receive',[BusinessUnitTransferController::class,'receive'])->middleware('permission:inventory.manage')->name('transfers.receive');
  Route::get('/staff',[StaffController::class,'index'])->middleware('permission:users.manage')->name('staff');
