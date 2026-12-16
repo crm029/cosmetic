@@ -34,7 +34,7 @@ class BusinessUnitFoundationTest extends TestCase
         $inventory = Permission::where('name', 'inventory.manage')->firstOrFail();
 
         $staff->businessUnits()->sync([$wholesale->id, $retail->id]);
-        $staff->businessUnitPermissions($wholesale)->sync([$inventory->id]);
+        $staff->businessUnitPermissions($wholesale)->syncWithPivotValues([$inventory->id], ['business_unit_id' => $wholesale->id]);
 
         $this->assertTrue($staff->hasPermissionInUnit('inventory.manage', $wholesale));
         $this->assertFalse($staff->hasPermissionInUnit('inventory.manage', $retail));
