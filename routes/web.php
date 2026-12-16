@@ -20,6 +20,7 @@ use App\Http\Controllers\BaleCampaignController;
 use App\Http\Controllers\BaleSupportController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\StaffController;
+use App\Http\Controllers\BusinessUnitController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DeployController;
 use App\Http\Controllers\LoyaltyProgramController;
@@ -139,6 +140,10 @@ Route::middleware(['auth','admin'])->prefix('admin')->name('admin.')->group(func
  Route::post('/bale/campaigns',[BaleCampaignController::class,'store'])->middleware(['permission:bot.manage','throttle:5,1'])->name('bale.campaigns.store');
  Route::get('/bale/support',[BaleSupportController::class,'index'])->middleware('permission:support.manage')->name('bale.support');
  Route::post('/bale/support/{ticket}/reply',[BaleSupportController::class,'reply'])->middleware(['permission:support.manage','throttle:20,1'])->name('bale.support.reply');
+ Route::get('/business-units',[BusinessUnitController::class,'index'])->middleware('permission:users.manage')->name('business-units.index');
+ Route::post('/business-units',[BusinessUnitController::class,'store'])->middleware('permission:users.manage')->name('business-units.store');
+ Route::put('/business-units/{businessUnit}',[BusinessUnitController::class,'update'])->middleware('permission:users.manage')->name('business-units.update');
+ Route::patch('/business-units/{businessUnit}/toggle',[BusinessUnitController::class,'toggle'])->middleware('permission:users.manage')->name('business-units.toggle');
  Route::get('/staff',[StaffController::class,'index'])->middleware('permission:users.manage')->name('staff');
  Route::get('/staff/search',[StaffController::class,'search'])->middleware('permission:users.manage')->name('staff.search');
  Route::put('/staff/{user}',[StaffController::class,'update'])->middleware('permission:users.manage')->name('staff.update');
