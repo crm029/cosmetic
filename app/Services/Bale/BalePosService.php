@@ -28,8 +28,11 @@ class BalePosService
     {
         $units = $this->allowedUnits($user);
         $hasMemberships = $user->businessUnits()->exists();
+        $isGlobalManager = !$hasMemberships && ($user->is_admin || $user->hasRole('admin')) && $user->hasPermission('sales.create');
 
-        abort_unless($user->is_super_admin || $units->isNotEmpty() || (!$hasMemberships && $user->hasPermission('sales.create')), 403);
+        if ($isGlobalManager) $units = $units->values();
+
+        abort_unless($user->is_super_admin || $isGlobalManager || $units->isNotEmpty() || (!$hasMemberships && $user->hasPermission('sales.create')), 403);
 
         if ($units->count() > 1) {
             DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
@@ -59,7 +62,12 @@ class BalePosService
     public function selectUnit(BaleBotService $bot, User $user, string|int $chatId, int $businessUnitId): void
     {
         $unit = BusinessUnit::query()->where('is_active', true)->findOrFail($businessUnitId);
-        abort_unless($user->is_super_admin || $user->hasPermissionInUnit('sales.create', $unit), 403);
+        abort_unless(
+            $user->is_super_admin
+            || ($user->businessUnits()->exists() && $user->hasPermissionInUnit('sales.create', $unit))
+            || (!$user->businessUnits()->exists() && ($user->is_admin || $user->hasRole('admin')) && $user->hasPermission('sales.create')),
+            403
+        );
 
         DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
             'conversation_state' => 'pos.search',
@@ -394,7 +402,12 @@ class BalePosService
         $unitId = (int) ($data['business_unit_id'] ?? 0);
         if ($unitId > 0) {
             $unit = BusinessUnit::query()->where('is_active', true)->findOrFail($unitId);
-            abort_unless($user->is_super_admin || $user->hasPermissionInUnit('sales.create', $unit), 403);
+            abort_unless(
+                $user->is_super_admin
+                || ($user->businessUnits()->exists() && $user->hasPermissionInUnit('sales.create', $unit))
+                || (!$user->businessUnits()->exists() && ($user->is_admin || $user->hasRole('admin')) && $user->hasPermission('sales.create')),
+                403
+            );
             return;
         }
 
