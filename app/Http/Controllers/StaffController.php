@@ -8,6 +8,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -105,6 +106,7 @@ class StaffController extends Controller
 
         if ($oldRoleIds !== $newRoleIds) {
             $user->permissions()->detach();
+            DB::table('business_unit_user_permission')->where('user_id', $user->id)->delete();
         }
 
         AdminAuditLog::create([
