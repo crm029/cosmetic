@@ -240,6 +240,48 @@ class BaleNotificationService
         ]);
     }
 
+    public function notifyTransferDispatched(BusinessUnitTransfer $transfer): void
+    {
+        $transfer->loadMissing(['source', 'destination', 'items.product', 'items.variant']);
+        $lines = $transfer->items->map(fn ($item) =>
+            ($item->product?->name ?: 'کالا').($item->variant ? ' · '.$item->variant->name : '').' × '.$item->quantity
+        )->implode("\n");
+        $message = "🚚 حواله انتقال داخلی ارسال شد\nشماره حواله: {$transfer->transfer_number}\nمبدأ: {$transfer->source?->name}\nمقصد: {$transfer->destination?->name}\nاقلام:\n{$lines}\nلطفاً پس از رسیدن کالا، دریافت حواله را در پنل ثبت کنید.";
+
+        foreach ($this->warehouseUsersForUnit((int) $transfer->destination_business_unit_id) as $warehouse) {
+            try {
+                $this->bot->sendMessage((string) $warehouse->bale_user_id, $message);
+            } catch (\\Throwable $exception) {
+                Log::warning('Could not send transfer arrival Bale notification.', [
+                    'user_id' => $warehouse->id,
+                    'transfer_id' => $transfer->id,
+                    'exception' => get_class($exception),
+                ]);
+            }
+        }
+    }
+
+    public function notifyTransferReceived(BusinessUnitTransfer $transfer): void
+    {
+        $transfer->loadMissing(['source', 'destination', 'items.product', 'items.variant']);
+        $lines = $transfer->items->map(fn ($item) =>
+            ($item->product?->name ?: 'کالا').($item->variant ? ' · '.$item->variant->name : '').' × '.$item->quantity
+        )->implode("\n");
+        $message = "✅ حواله انتقال داخلی دریافت شد\nشماره حواله: {$transfer->transfer_number}\nمبدأ: {$transfer->source?->name}\nمقصد: {$transfer->destination?->name}\nاقلام دریافت‌شده:\n{$lines}";
+
+        foreach ($this->warehouseUsersForUnit((int) $transfer->source_business_unit_id) as $warehouse) {
+            try {
+                $this->bot->sendMessage((string) $warehouse->bale_user_id, $message);
+            } catch (\\Throwable $exception) {
+                Log::warning('Could not send transfer receipt Bale notification.', [
+                    'user_id' => $warehouse->id,
+                    'transfer_id' => $transfer->id,
+                    'exception' => get_class($exception),
+                ]);
+            }
+        }
+    }
+
     private function warehouseUsersForUnit(int $unitId)
     {
         $unit = BusinessUnit::find($unitId);
