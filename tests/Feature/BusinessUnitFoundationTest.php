@@ -36,6 +36,13 @@ class BusinessUnitFoundationTest extends TestCase
         $staff->businessUnits()->sync([$wholesale->id, $retail->id]);
         $staff->businessUnitPermissions($wholesale)->syncWithPivotValues([$inventory->id], ['business_unit_id' => $wholesale->id]);
 
+        $this->assertDatabaseHas('business_unit_user_permission', [
+            'business_unit_id' => $wholesale->id,
+            'user_id' => $staff->id,
+            'permission_id' => $inventory->id,
+        ]);
+        $this->assertTrue($staff->businessUnitPermissions($wholesale)->exists());
+        $this->assertTrue((bool) $wholesale->is_active);
         $this->assertTrue($staff->hasPermissionInUnit('inventory.manage', $wholesale));
         $this->assertFalse($staff->hasPermissionInUnit('inventory.manage', $retail));
     }
