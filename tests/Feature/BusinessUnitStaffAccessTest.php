@@ -7,6 +7,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class BusinessUnitStaffAccessTest extends TestCase
@@ -28,7 +29,13 @@ class BusinessUnitStaffAccessTest extends TestCase
         $sales = Permission::where('name', 'sales.create')->firstOrFail();
 
         $staff->businessUnits()->sync([$first->id, $second->id]);
-        $staff->businessUnitPermissions($first)->syncWithPivotValues([$sales->id], ['business_unit_id' => $first->id]);
+        DB::table('business_unit_user_permission')->insert([
+            'business_unit_id' => $first->id,
+            'user_id' => $staff->id,
+            'permission_id' => $sales->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         $this->actingAs($staff)->withSession([
             'admin_mfa_verified' => true,
@@ -98,7 +105,13 @@ class BusinessUnitStaffAccessTest extends TestCase
         $unit = BusinessUnit::create(['name' => 'شعبه', 'code' => 'branch-role-reset']);
         $permission = Permission::where('name', 'sales.create')->firstOrFail();
         $staff->businessUnits()->attach($unit);
-        $staff->businessUnitPermissions($unit)->syncWithPivotValues([$permission->id], ['business_unit_id' => $unit->id]);
+        DB::table('business_unit_user_permission')->insert([
+            'business_unit_id' => $unit->id,
+            'user_id' => $staff->id,
+            'permission_id' => $permission->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         $this->actingAsAdmin($superadmin)
             ->put(route('admin.staff.update', $staff), [
