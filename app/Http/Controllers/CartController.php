@@ -2,6 +2,7 @@
 namespace App\Http\Controllers;
 use App\Models\Product;
 use App\Models\ProductVariant;
+use App\Services\UnitInventoryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -10,9 +11,7 @@ class CartController extends Controller {
  private function key(int $productId,?int $variantId): string { return $variantId ? $productId.':'.$variantId : (string)$productId; }
  private function parseKey(string|int $key): array { $parts=explode(':',(string)$key,2); return [(int)$parts[0],isset($parts[1])?(int)$parts[1]:0]; }
  private function available(Product $product,?ProductVariant $variant): int {
-  $query=DB::table('stock_reservations')->where('product_id',$product->id)->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now());
-  if($variant)$query->where('product_variant_id',$variant->id); else $query->whereNull('product_variant_id');
-  return max(0,(int)($variant?$variant->stock:$product->stock)-(int)$query->sum('quantity'));
+  return app(UnitInventoryService::class)->availableAcrossUnits($product,$variant);
  }
  public function index(Request $request): View {
   $cart=$request->session()->get('cart',[]);$normalized=[];$lines=[];$total=0;$needsReselect=false;
