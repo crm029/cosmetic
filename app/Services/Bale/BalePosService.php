@@ -3,6 +3,8 @@
 namespace App\Services\Bale;
 
 use App\Models\AdminAuditLog;
+use App\Models\BusinessUnit;
+use App\Models\BusinessUnitStock;
 use App\Models\PosSale;
 use App\Models\PosSaleItem;
 use App\Models\Product;
@@ -11,6 +13,7 @@ use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\BaleBotService;
 use App\Services\StockReservationService;
+use App\Services\UnitInventoryService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -23,13 +26,56 @@ class BalePosService
 
     public function start(BaleBotService $bot, User $user, string|int $chatId): void
     {
-        abort_unless($user->hasPermission('sales.create'), 403);
+        $units = $this->allowedUnits($user);
+        $hasMemberships = $user->businessUnits()->exists();
+
+        abort_unless($user->is_super_admin || $units->isNotEmpty() || (!$hasMemberships && $user->hasPermission('sales.create')), 403);
+
+        if ($units->count() > 1) {
+            DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
+                'conversation_state' => 'pos.choose_unit',
+                'conversation_data' => json_encode([], JSON_UNESCAPED_UNICODE),
+                'updated_at' => now(),
+            ]);
+
+            $buttons = $units->map(fn ($unit) => [[
+                'text' => $unit->name,
+                'callback_data' => 'pos.unit.'.$unit->id,
+            ]])->values()->all();
+            $buttons[] = [['text' => '↩️ انصراف و بازگشت به منو', 'callback_data' => 'conversation.cancel']];
+            $bot->sendMessage($chatId, 'فروش حضوری را برای کدام واحد ثبت می‌کنی؟', ['inline_keyboard' => $buttons]);
+            return;
+        }
+
+        $data = $units->isNotEmpty() ? ['business_unit_id' => $units->first()->id] : [];
         DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
             'conversation_state' => 'pos.search',
-            'conversation_data' => json_encode([], JSON_UNESCAPED_UNICODE),
+            'conversation_data' => json_encode($data, JSON_UNESCAPED_UNICODE),
             'updated_at' => now(),
         ]);
         $bot->sendMessage($chatId, 'برای ثبت فروش حضوری، نام محصول یا کد SKU را ارسال کن:', ['inline_keyboard' => [[['text' => '↩️ انصراف و بازگشت به منو', 'callback_data' => 'conversation.cancel']]]]);
+    }
+
+    public function selectUnit(BaleBotService $bot, User $user, string|int $chatId, int $businessUnitId): void
+    {
+        $unit = BusinessUnit::query()->where('is_active', true)->findOrFail($businessUnitId);
+        abort_unless($user->is_super_admin || $user->hasPermissionInUnit('sales.create', $unit), 403);
+
+        DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
+            'conversation_state' => 'pos.search',
+            'conversation_data' => json_encode(['business_unit_id' => $unit->id], JSON_UNESCAPED_UNICODE),
+            'updated_at' => now(),
+        ]);
+
+        $bot->sendMessage($chatId, 'واحد انتخاب‌شده: '.$unit->name."\nحالا نام محصول یا کد SKU را ارسال کن:", ['inline_keyboard' => [[['text' => '↩️ انصراف و بازگشت به منو', 'callback_data' => 'conversation.cancel']]]]);
+    }
+
+    private function allowedUnits(User $user)
+    {
+        $units = BusinessUnit::query()->where('is_active', true)->orderBy('fulfillment_priority')->orderBy('id')->get();
+        if ($user->is_super_admin) return $units;
+
+        return $units->filter(fn ($unit) => $user->hasPermissionInUnit('sales.create', $unit))->values();
     }
 
     public function handleInput(BaleBotService $bot, User $user, string|int $chatId, string $text): bool
