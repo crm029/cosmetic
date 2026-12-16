@@ -18,7 +18,7 @@ class BusinessUnitController extends Controller
 
     public function store(Request $request)
     {
-        $data = $request->validate(['name' => ['required', 'string', 'max:120']]);
+        $data = $request->validate([\n            'name' => ['required', 'string', 'max:120'],\n            'unit_type' => ['nullable', 'string', 'max:30'],\n            'fulfillment_priority' => ['nullable', 'integer', 'min:0', 'max:9999'],\n        ]);
         $base = Str::slug($data['name']) ?: 'unit';
         $code = $base;
         $suffix = 2;
@@ -26,7 +26,7 @@ class BusinessUnitController extends Controller
             $code = $base.'-'.$suffix++;
         }
 
-        BusinessUnit::create(['name' => $data['name'], 'code' => $code, 'is_active' => true]);
+        BusinessUnit::create([\n            'name' => $data['name'],\n            'code' => $code,\n            'unit_type' => $data['unit_type'] ?: 'retail',\n            'fulfillment_priority' => $data['fulfillment_priority'] ?? 100,\n            'is_active' => true,\n        ]);
 
         return back()->with('success', 'واحد تجاری ایجاد شد.');
     }
