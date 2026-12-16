@@ -55,7 +55,10 @@ class StockReservationService {
   foreach($items as $rows){$first=$rows->first();DB::table('stock_reservations')->insert(['order_id'=>$order->id,'product_id'=>$first->product_id,'product_variant_id'=>$first->product_variant_id,'quantity'=>(int)$rows->sum('quantity'),'expires_at'=>$expiresAt,'created_at'=>$now,'updated_at'=>$now]);}
  }
  public function releaseForOrder(Order $order): void {
-  $now=now();DB::table('stock_reservations')->where('order_id',$order->id)->whereNull('released_at')->whereNull('consumed_at')->update(['released_at'=>$now,'updated_at'=>$now]);
+  $now=now();
+  DB::table('stock_reservations')->where('order_id',$order->id)->whereNull('released_at')->whereNull('consumed_at')->update(['released_at'=>$now,'updated_at'=>$now]);
+  DB::table('business_unit_transfers')->where('order_id',$order->id)->where('status','pending')->update(['status'=>'cancelled','updated_at'=>$now]);
+  DB::table('order_item_fulfillments')->where('order_id',$order->id)->whereIn('status',['reserved','transfer_pending'])->update(['status'=>'cancelled','updated_at'=>$now]);
  }
  public function releaseExpired(): int {
   $now=now();return DB::table('stock_reservations')->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','<=',$now)->update(['released_at'=>$now,'updated_at'=>$now]);
