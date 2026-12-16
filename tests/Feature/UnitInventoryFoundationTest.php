@@ -1,0 +1,55 @@
+<?php
+
+namespace Tests\\Feature;
+
+use App\\Models\\BusinessUnit;
+use App\\Models\\BusinessUnitStock;
+use App\\Models\\Product;
+use App\\Services\\UnitInventoryService;
+use Illuminate\\Foundation\\Testing\\RefreshDatabase;
+use Illuminate\\Support\\Facades\\DB;
+use Tests\\TestCase;
+
+class UnitInventoryFoundationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_total_available_stock_is_summed_across_active_units_and_unit_reservations(): void
+    {
+        $product = Product::factory()->create(['stock' => 99]);
+        $first = BusinessUnit::create(['name' => 'پخش', 'code' => 'dispatch']);
+        $second = BusinessUnit::create(['name' => 'شعبه', 'code' => 'branch']);
+
+        BusinessUnitStock::create([
+            'business_unit_id' => $first->id,
+            'product_id' => $product->id,
+            'stockable_key' => BusinessUnitStock::keyFor($product->id),
+            'quantity' => 5,
+        ]);
+        BusinessUnitStock::create([
+            'business_unit_id' => $second->id,
+            'product_id' => $product->id,
+            'stockable_key' => BusinessUnitStock::keyFor($product->id),
+            'quantity' => 4,
+        ]);
+
+        DB::table('stock_reservations')->insert([
+            'order_id' => \App\\Models\\Order::factory()->create()->id,
+            'business_unit_id' => $first->id,
+            'product_id' => $product->id,
+            'quantity' => 2,
+            'expires_at' => now()->addMinutes(20),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->assertSame(7, app(UnitInventoryService::class)->availableAcrossUnits($product));
+    }
+
+    public function test_products_without_unit_stock_keep_legacy_available_quantity(): void
+    {
+        $product = Product::factory()->create(['stock' => 8]);
+
+        $this->assertSame(8, app(UnitInventoryService::class)->availableAcrossUnits($product));
+    }
+}
