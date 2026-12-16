@@ -1,11 +1,11 @@
 <?php
 
-namespace App\\Services;
+namespace App\Services;
 
-use App\\Models\\BusinessUnitStock;
-use App\\Models\\Product;
-use App\\Models\\ProductVariant;
-use Illuminate\\Support\\Facades\\DB;
+use App\Models\BusinessUnitStock;
+use App\Models\Product;
+use App\Models\ProductVariant;
+use Illuminate\Support\Facades\DB;
 
 class UnitInventoryService
 {
