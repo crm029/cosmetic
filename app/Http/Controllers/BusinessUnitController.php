@@ -70,7 +70,7 @@ class BusinessUnitController extends Controller
 
         $user = $request->user();
         abort_unless(
-            $user->is_super_admin || $user->businessUnits()->whereKey($businessUnit->id)->exists(),
+            $user->is_super_admin || $user->is_admin || $user->hasRole('admin') || $user->businessUnits()->whereKey($businessUnit->id)->exists(),
             403,
             'شما به این واحد تجاری دسترسی ندارید.'
         );
