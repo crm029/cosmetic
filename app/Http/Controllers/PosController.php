@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\AdminAuditLog;
+use App\Models\BusinessUnitStock;
 use App\Models\PosSale;
 use App\Models\PosSaleItem;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\StockMovement;
 use App\Services\StockReservationService;
+use App\Services\UnitInventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -23,6 +25,10 @@ class PosController extends Controller
         $canViewAllSales = $user->is_super_admin || $user->is_admin || $user->hasRole('admin');
 
         $salesQuery = PosSale::with('seller')->latest();
+        $activeUnitId = (int) request()->session()->get('active_business_unit_id', 0);
+        if ($activeUnitId > 0) {
+            $salesQuery->where('business_unit_id', $activeUnitId);
+        }
 
         if (! $canViewAllSales) {
             $salesQuery->where('seller_user_id', $user->id);
@@ -34,8 +40,12 @@ class PosController extends Controller
         ]);
     }
 
-    public function searchProducts(Request $request, StockReservationService $reservations)
-    {
+    public function searchProducts(
+        Request $request,
+        StockReservationService $reservations,
+        UnitInventoryService $inventory
+    ) {
+        $activeUnitId = (int) $request->session()->get('active_business_unit_id', 0);
         $data = $request->validate(['q' => ['required', 'string', 'min:1', 'max:100']]);
         $term = trim($data['q']);
 
@@ -56,14 +66,18 @@ class PosController extends Controller
             'sku' => $product->sku,
             'price' => $product->price,
             'stock' => $product->stock,
-            'available_stock' => $reservations->availableQuantity($product),
+            'available_stock' => $inventory->hasUnitStock($product)
+                ? ($activeUnitId > 0 ? $inventory->availableInUnit($activeUnitId, $product) : 0)
+                : $reservations->availableQuantity($product),
             'variants' => $product->variants->map(fn ($variant) => [
                 'id' => $variant->id,
                 'name' => $variant->name,
                 'sku' => $variant->sku,
                 'price' => $variant->price,
                 'stock' => $variant->stock,
-                'available_stock' => $reservations->availableQuantity($product, $variant),
+                'available_stock' => $inventory->hasUnitStock($product, $variant)
+                    ? ($activeUnitId > 0 ? $inventory->availableInUnit($activeUnitId, $product, $variant) : 0)
+                    : $reservations->availableQuantity($product, $variant),
             ])->values(),
         ])->values());
     }
@@ -81,6 +95,8 @@ class PosController extends Controller
         ]);
 
         $sale = DB::transaction(function () use ($data, $request) {
+            $activeUnitId = (int) $request->session()->get('active_business_unit_id', 0);
+            $inventory = app(UnitInventoryService::class);
             $groups = collect($data['items'])->groupBy(fn ($item) =>
                 $item['product_id'].':'.((int) ($item['variant_id'] ?? 0))
             );
@@ -97,6 +113,7 @@ class PosController extends Controller
                 ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
             $lines = [];
+            $unitManagedFlags = [];
             $subtotal = 0;
             foreach ($groups as $rows) {
                 $first = $rows->first();
@@ -111,16 +128,31 @@ class PosController extends Controller
                 }
 
                 $quantity = (int) $rows->sum('quantity');
-                $stock = (int) ($variant ? $variant->stock : $product->stock);
-                $reserved = (int) DB::table('stock_reservations')
-                    ->where('product_id', $product->id)
-                    ->when($variant, fn ($query) => $query->where('product_variant_id', $variant->id), fn ($query) => $query->whereNull('product_variant_id'))
-                    ->whereNull('released_at')->whereNull('consumed_at')->where('expires_at', '>', now())
-                    ->sum('quantity');
+                $unitManaged = $inventory->hasUnitStock($product, $variant);
+                $unitStock = null;
 
-                if ($stock - $reserved < $quantity) {
-                    throw ValidationException::withMessages(['items' => 'موجودی آزاد '.$product->name.' برای فروش حضوری کافی نیست.']);
+                if ($unitManaged) {
+                    if ($activeUnitId < 1) {
+                        throw ValidationException::withMessages(['items' => 'برای فروش از موجودی واحدی، ابتدا واحد فعال پنل را انتخاب کنید.']);
+                    }
+
+                    $unitStock = BusinessUnitStock::query()
+                        ->where('business_unit_id', $activeUnitId)
+                        ->where('product_id', $product->id)
+                        ->when($variant, fn ($query) => $query->where('product_variant_id', $variant->id), fn ($query) => $query->whereNull('product_variant_id'))
+                        ->lockForUpdate()
+                        ->first();
+
+                    $available = $unitStock ? $inventory->availableInUnit($activeUnitId, $product, $variant) : 0;
+                } else {
+                    $available = app(StockReservationService::class)->availableQuantity($product, $variant);
                 }
+
+                if ($available < $quantity) {
+                    throw ValidationException::withMessages(['items' => 'موجودی آزاد '.$product->name.' در واحد فعال برای فروش حضوری کافی نیست.']);
+                }
+
+                $unitManagedFlags[] = $unitManaged;
 
                 $price = $variant ? $variant->price : $product->price;
                 if ($price === null) {
@@ -128,13 +160,19 @@ class PosController extends Controller
                 }
 
                 $subtotal += (int) $price * $quantity;
-                $lines[] = compact('product', 'variant', 'quantity', 'price');
+                $lines[] = compact('product', 'variant', 'quantity', 'price', 'unitManaged', 'unitStock');
             }
 
+            if (count(array_unique($unitManagedFlags)) > 1) {
+                throw ValidationException::withMessages(['items' => 'در یک فاکتور نمی‌توان موجودی واحدی و موجودی قدیمی را با هم ترکیب کرد؛ ابتدا انتقال موجودی را کامل کنید.']);
+            }
+
+            $saleBusinessUnitId = ($unitManagedFlags[0] ?? false) ? $activeUnitId : null;
             $receipt = app(\App\Services\PosOrderSyncService::class)->generateNumber();
             $sale = PosSale::create([
                 'receipt_number' => $receipt,
                 'seller_user_id' => $request->user()->id,
+                'business_unit_id' => $saleBusinessUnitId,
                 'customer_name' => $data['customer_name'] ?? null,
                 'customer_mobile' => $data['customer_mobile'] ?? null,
                 'payment_method' => $data['payment_method'],
@@ -148,13 +186,21 @@ class PosController extends Controller
                 $product = $line['product'];
                 $variant = $line['variant'];
                 $quantity = $line['quantity'];
-                $previous = (int) ($variant ? $variant->stock : $product->stock);
-                $next = $previous - $quantity;
-
-                if ($variant) {
-                    $variant->update(['stock' => $next]);
+                if ($line['unitManaged']) {
+                    $stockRow = BusinessUnitStock::query()
+                        ->where('business_unit_id', $activeUnitId)
+                        ->where('product_id', $product->id)
+                        ->when($variant, fn ($query) => $query->where('product_variant_id', $variant->id), fn ($query) => $query->whereNull('product_variant_id'))
+                        ->lockForUpdate()
+                        ->firstOrFail();
+                    $previous = (int) $stockRow->quantity;
+                    $next = $previous - $quantity;
+                    $stockRow->update(['quantity' => $next]);
                 } else {
-                    $product->update(['stock' => $next]);
+                    $previous = (int) ($variant ? $variant->stock : $product->stock);
+                    $next = $previous - $quantity;
+                    if ($variant) $variant->update(['stock' => $next]);
+                    else $product->update(['stock' => $next]);
                 }
 
                 PosSaleItem::create([
@@ -173,6 +219,7 @@ class PosController extends Controller
                     'product_id' => $product->id,
                     'product_variant_id' => $variant?->id,
                     'admin_user_id' => $request->user()->id,
+                    'business_unit_id' => $line['unitManaged'] ? $activeUnitId : null,
                     'type' => 'sale',
                     'quantity' => -$quantity,
                     'previous_stock' => $previous,
