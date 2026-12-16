@@ -24,6 +24,9 @@ class StockReservationService {
    ->mapWithKeys(fn ($row) => [$this->key($row->product_id, $row->product_variant_id) => true]);
 
   $unitItems = $allItems->filter(fn ($item) => $unitStockKeys->has($this->key($item->product_id, $item->product_variant_id)));
+  if ($unitItems->isNotEmpty() && $unitItems->count() !== $allItems->count()) {
+   throw new RuntimeException('سبد خرید شامل کالاهایی است که هنوز موجودی آن‌ها به واحدها منتقل نشده؛ سفارش را پس از تکمیل انتقال موجودی ثبت کنید.');
+  }
   if ($unitItems->isNotEmpty()) {
    app(OrderUnitAllocationService::class)->reserve($order, $order->pickup_business_unit_id);
   }
