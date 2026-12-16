@@ -279,12 +279,23 @@ class PaymentController extends Controller
             ]);
 
             if (!$fulfillment->deductStock($order->fresh())) {
+                $freshOrder = $order->fresh();
+
+                if ($freshOrder->status === 'awaiting_transfer') {
+                    return $this->result(
+                        $freshOrder,
+                        'success',
+                        'پرداخت با موفقیت تأیید شد. کالاهای کسری در حال انتقال به شعبه انتخابی شما هستند؛ پس از تکمیل تأمین، سفارش آماده تحویل می‌شود.',
+                        $settlement['reference_id']
+                    );
+                }
+
                 Log::error('PAYMENT CALLBACK: کسر موجودی ناموفق بود', [
                     'order_number' => $order->order_number,
                 ]);
 
                 return $this->result(
-                    $order->fresh(),
+                    $freshOrder,
                     'warning',
                     'پرداخت با موفقیت تأیید شد؛ اما ثبت نهایی موجودی نیازمند بررسی پشتیبانی است. شماره سفارش را نگه دارید.',
                     $settlement['reference_id']
