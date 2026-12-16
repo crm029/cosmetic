@@ -21,6 +21,11 @@ class StockMovement extends Model
         ];
     }
 
+    public function businessUnit(): BelongsTo
+    {
+        return $this->belongsTo(BusinessUnit::class);
+    }
+
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
