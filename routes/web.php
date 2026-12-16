@@ -21,6 +21,7 @@ use App\Http\Controllers\BaleSupportController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\BusinessUnitController;
+use App\Http\Controllers\BusinessUnitTransferController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DeployController;
 use App\Http\Controllers\LoyaltyProgramController;
@@ -145,6 +146,8 @@ Route::middleware(['auth','admin'])->prefix('admin')->name('admin.')->group(func
  Route::put('/business-units/{businessUnit}',[BusinessUnitController::class,'update'])->middleware('permission:users.manage')->name('business-units.update');
  Route::patch('/business-units/{businessUnit}/toggle',[BusinessUnitController::class,'toggle'])->middleware('permission:users.manage')->name('business-units.toggle');
  Route::post('/business-units/{businessUnit}/select',[BusinessUnitController::class,'select'])->name('business-units.select');
+ Route::post('/transfers/{businessUnitTransfer}/dispatch',[BusinessUnitTransferController::class,'dispatch'])->middleware('permission:inventory.manage')->name('transfers.dispatch');
+ Route::post('/transfers/{businessUnitTransfer}/receive',[BusinessUnitTransferController::class,'receive'])->middleware('permission:inventory.manage')->name('transfers.receive');
  Route::get('/staff',[StaffController::class,'index'])->middleware('permission:users.manage')->name('staff');
  Route::get('/staff/search',[StaffController::class,'search'])->middleware('permission:users.manage')->name('staff.search');
  Route::put('/staff/{user}',[StaffController::class,'update'])->middleware('permission:users.manage')->name('staff.update');
