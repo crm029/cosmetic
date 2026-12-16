@@ -10,12 +10,12 @@
         'id' => (int) $variant->id,
         'name' => (string) $variant->name,
         'price' => $variant->price,
-        'stock' => (int) $variant->stock,
+        'stock' => (int) ($variant->available_stock ?? $variant->stock),
     ])->values();
     $hasVariants = $activeVariants->isNotEmpty();
     $canAddToCart = $hasVariants
         ? $activeVariants->contains(fn ($variant) => $variant->price !== null && (int) $variant->stock > 0)
-        : ($product->price !== null && (int) $product->stock > 0);
+        : ($product->price !== null && (int) ($product->available_stock ?? $product->stock) > 0);
 @endphp
 <article class="{{ $cardClass }} product-card-item" data-product-card>
     <div class="{{ $cardClass === 'taha-product-card' ? 'taha-product-image' : 'product-image' }}">
@@ -55,7 +55,7 @@
             data-cart-open
             data-cart-url="{{ route('cart.add', $product) }}"
             data-cart-name="{{ $product->name }}"
-            data-cart-stock="{{ (int) $product->stock }}"
+            data-cart-stock="{{ (int) ($product->available_stock ?? $product->stock) }}"
             data-cart-has-variants="{{ $hasVariants ? '1' : '0' }}"
             data-cart-variants="{{ $variantPayload->toJson(JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG) }}"
             aria-label="افزودن {{ $product->name }} به سبد خرید"
