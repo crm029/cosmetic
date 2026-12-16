@@ -1,6 +1,8 @@
 <?php
 namespace App\Http\Controllers;
 use App\Models\Category;
+use App\Models\BusinessUnit;
+use App\Services\UnitInventoryService;
 use App\Models\Product;
 use App\Models\StoreSetting;
 use Illuminate\Http\Request;
@@ -28,6 +30,7 @@ class ProductController extends Controller {
    ->when(($filters['sort']??'latest')==='price_desc',fn($q)=>$q->orderByRaw('COALESCE(price,(SELECT MIN(price) FROM product_variants WHERE product_variants.product_id=products.id AND product_variants.is_active=1)) DESC'))
    ->when(($filters['sort']??'latest')==='latest',fn($q)=>$q->latest())
    ->paginate(12)->withQueryString();
+  $this->attachAvailability($products->getCollection());
   return view('shop.index',['products'=>$products,'categories'=>Category::where('is_active',true)->orderBy('sort_order')->get(),'brands'=>Product::where('is_active',true)->whereNotNull('brand')->where('brand','!=','')->distinct()->orderBy('brand')->pluck('brand'),'seoTitle'=>'فروشگاه محصولات زیبایی | '.StoreSetting::current()->store_name,'seoDescription'=>'محصولات مراقبت پوست، مو و زیبایی را بررسی کنید.']);
  }
  public function suggestions(Request $request) {
@@ -51,6 +54,7 @@ class ProductController extends Controller {
   });
   $count=(clone $query)->count();
   $products=(clone $query)->latest()->take(12)->get();
+  $this->attachAvailability($products);
   return response()->json([
    'count'=>$count,
    'html'=>view('shop.partials.product-grid',['products'=>$products])->render(),
@@ -67,17 +71,35 @@ class ProductController extends Controller {
  public function category(Category $category): View {
   abort_unless($category->is_active,404);
   $products=$category->products()->with('variants')->where('is_active',true)->latest()->paginate(12)->withQueryString();
+  $this->attachAvailability($products->getCollection());
   return view('shop.category',['category'=>$category,'products'=>$products,'seoTitle'=>$category->seo_title ?: $category->name.' | '.config('app.name'),'seoDescription'=>$category->seo_description ?: ($category->description ?: 'مشاهده محصولات '.$category->name)]);
+ }
+ private function attachAvailability($products): void {
+  $inventory = app(UnitInventoryService::class);
+  foreach ($products as $product) {
+   $product->setAttribute('available_stock', $inventory->availableAcrossUnits($product));
+   foreach ($product->variants as $variant) {
+    $variant->setAttribute('available_stock', $inventory->availableAcrossUnits($product, $variant));
+   }
+  }
  }
  public function show(Product $product): View {
   abort_unless($product->is_active,404);
+  $inventory = app(UnitInventoryService::class);
+  $businessUnits = BusinessUnit::query()->where('is_active', true)->orderBy('fulfillment_priority')->orderBy('id')->get();
   $variants=$product->variants()->where('is_active',true)->get();
   foreach($variants as $variant){
-   $reserved=(int)DB::table('stock_reservations')->where('product_id',$product->id)->where('product_variant_id',$variant->id)->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now())->sum('quantity');
-   $variant->setAttribute('available_stock',max(0,(int)$variant->stock-$reserved));
+   $variant->setAttribute('available_stock', $inventory->availableAcrossUnits($product, $variant));
+   $variant->setAttribute('unit_managed', $inventory->hasUnitStock($product, $variant));
+   $variant->setAttribute('unit_stock_breakdown', $inventory->hasUnitStock($product, $variant)
+    ? $businessUnits->map(fn ($unit) => ['id' => $unit->id, 'name' => $unit->name, 'available' => $inventory->availableInUnit($unit->id, $product, $variant)])->values()->all()
+    : []);
   }
-  $reserved=(int)DB::table('stock_reservations')->where('product_id',$product->id)->whereNull('product_variant_id')->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now())->sum('quantity');
-  $availableStock=max(0,(int)$product->stock-$reserved);
+  $availableStock = $inventory->availableAcrossUnits($product);
+  $productUnitManaged = $inventory->hasUnitStock($product);
+  $businessUnitAvailability = $productUnitManaged
+   ? $businessUnits->map(fn ($unit) => ['id' => $unit->id, 'name' => $unit->name, 'available' => $inventory->availableInUnit($unit->id, $product)])->values()
+   : collect();
   $images=[];if($product->image)$images[]=asset('storage/'.$product->image);foreach($product->gallery??[] as $image)$images[]=asset('storage/'.$image);
   $pricedVariants=$variants->whereNotNull('price');
   $productSchema=['@context'=>'https://schema.org','@type'=>'Product','name'=>$product->name,'brand'=>$product->brand?['@type'=>'Brand','name'=>$product->brand]:null,'url'=>route('products.show',$product),'description'=>$product->short_description ?: $product->description,'sku'=>$product->sku,'category'=>$product->category?->name];
@@ -97,6 +119,6 @@ class ProductController extends Controller {
   $approvedReviews=$product->approvedReviews()->with('user')->latest()->paginate(10);
   $reviewStats=$product->approvedReviews()->selectRaw('COUNT(*) as count, AVG(rating) as average')->first();
   if((int)$reviewStats->count>0)$productSchema['aggregateRating']=['@type'=>'AggregateRating','ratingValue'=>round((float)$reviewStats->average,1),'reviewCount'=>(int)$reviewStats->count,'bestRating'=>5,'worstRating'=>1];
-  return view('shop.show',['approvedReviews'=>$approvedReviews,'reviewStats'=>$reviewStats,'product'=>$product,'variants'=>$variants,'availableStock'=>$availableStock,'relatedProducts'=>$relatedProducts,'productSchema'=>$productSchema,'breadcrumbSchema'=>$breadcrumbSchema,'seoTitle'=>$product->seo_title ?: trim(($product->brand?$product->brand.' ':'').$product->name.' | خرید آنلاین از '.StoreSetting::current()->store_name),'seoDescription'=>$product->seo_description ?: ($product->short_description ?: 'خرید '.($product->brand?$product->brand.' ':'').$product->name.' از فروشگاه '.StoreSetting::current()->store_name)]);
+  return view('shop.show',['approvedReviews'=>$approvedReviews,'reviewStats'=>$reviewStats,'product'=>$product,'variants'=>$variants,'availableStock'=>$availableStock,'businessUnits'=>$businessUnits,'productUnitManaged'=>$productUnitManaged,'businessUnitAvailability'=>$businessUnitAvailability,'relatedProducts'=>$relatedProducts,'productSchema'=>$productSchema,'breadcrumbSchema'=>$breadcrumbSchema,'seoTitle'=>$product->seo_title ?: trim(($product->brand?$product->brand.' ':'').$product->name.' | خرید آنلاین از '.StoreSetting::current()->store_name),'seoDescription'=>$product->seo_description ?: ($product->short_description ?: 'خرید '.($product->brand?$product->brand.' ':'').$product->name.' از فروشگاه '.StoreSetting::current()->store_name)]);
  }
 }
