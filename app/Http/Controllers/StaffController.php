@@ -146,14 +146,14 @@ class StaffController extends Controller
 
             if (!$actor->is_super_admin) {
                 $grantableIds = $actorHasUnitMemberships
-                    ? $actor->businessUnitPermissions($unit)->pluck('permissions.id')
+                    ? $actor->businessUnitPermissionIds($unit)
                     : $actor->permissions()->pluck('permissions.id');
                 $allowed->whereIn('id', $grantableIds);
             }
 
             $permissionsByUnit[$unit->id] = $allowed->orderBy('id')->get();
             $unit->setAttribute('is_member', $user->businessUnits()->whereKey($unit->id)->exists());
-            $unit->setAttribute('assigned_permission_ids', $user->businessUnitPermissions($unit)->pluck('permissions.id')->map(fn ($id) => (int) $id)->all());
+            $unit->setAttribute('assigned_permission_ids', $user->businessUnitPermissionIds($unit)->map(fn ($id) => (int) $id)->all());
         }
 
         return view('admin.staff.permissions', [
@@ -239,7 +239,20 @@ class StaffController extends Controller
 
             if ($isMember) {
                 $user->businessUnits()->syncWithoutDetaching([$unit->id]);
-                $user->businessUnitPermissions($unit)->syncWithPivotValues($selectedIds->all(), ['business_unit_id' => $unit->id]);
+                DB::table('business_unit_user_permission')
+                    ->where('business_unit_id', $unit->id)
+                    ->where('user_id', $user->id)
+                    ->delete();
+                if ($selectedIds->isNotEmpty()) {
+                    $now = now();
+                    DB::table('business_unit_user_permission')->insert($selectedIds->map(fn ($permissionId) => [
+                        'business_unit_id' => $unit->id,
+                        'user_id' => $user->id,
+                        'permission_id' => $permissionId,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ])->all());
+                }
             } else {
                 $user->businessUnits()->detach($unit->id);
             }
