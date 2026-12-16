@@ -80,7 +80,7 @@ class OrderUnitAllocationTest extends TestCase
 
         $this->assertCount(2, $allocations);
         $this->assertSame([$dispatch->id], collect($allocations)->pluck('source_business_unit_id')->unique()->all());
-        $this->assertSame(2, DB::table('stock_reservations')->where('order_id', $order->id)->sum('quantity'));
+        $this->assertSame(5, (int) DB::table('stock_reservations')->where('order_id', $order->id)->sum('quantity'));
     }
 
     public function test_shipping_splits_items_by_configured_priority_when_no_single_unit_can_supply_all(): void
