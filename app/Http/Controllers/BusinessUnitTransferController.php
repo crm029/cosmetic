@@ -36,7 +36,7 @@ class BusinessUnitTransferController extends Controller
 
         $destinations = BusinessUnit::query()
             ->where('is_active', true)
-            ->whereKeyNot($unit->id)
+            ->where('id', '!=', $unit->id)
             ->orderBy('name')
             ->get();
 
