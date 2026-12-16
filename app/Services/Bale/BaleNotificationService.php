@@ -74,7 +74,7 @@ class BaleNotificationService
         foreach ($users as $recipient) {
             try {
                 $this->bot->sendMessage((string) $recipient->bale_user_id, $message);
-            } catch (\\Throwable $exception) {
+            } catch (\Throwable $exception) {
                 Log::warning('Could not send '.$recipientType.' Bale notification.', [
                     'user_id' => $recipient->id,
                     'chat_id' => (string) $recipient->bale_user_id,
