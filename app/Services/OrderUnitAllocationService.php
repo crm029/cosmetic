@@ -68,6 +68,10 @@ class OrderUnitAllocationService
                 return [];
             }
 
+            if (count($managedItems) !== $items->count()) {
+                throw new RuntimeException('برای تخصیص واحدی، موجودی تمام اقلام سفارش باید در واحدها ثبت شده باشد.');
+            }
+
             $units = BusinessUnit::query()
                 ->where('is_active', true)
                 ->orderBy('fulfillment_priority')
