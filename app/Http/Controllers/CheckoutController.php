@@ -95,7 +95,8 @@ class CheckoutController extends Controller {
   $deliveryOptions=DeliveryOption::where('is_active',true)->orderBy('sort_order')->orderBy('id')->get();
   $shippingOptions=$deliveryOptions->where('type','shipping')->values();
   $pickupBranches=$deliveryOptions->where('type','pickup')->values();
-  $businessUnits=BusinessUnit::where('is_active',true)->orderBy('fulfillment_priority')->orderBy('id')->get();\n  $requiresPickupUnit=$this->cartContainsUnitManagedItems($cart);
+  $businessUnits=BusinessUnit::where('is_active',true)->orderBy('fulfillment_priority')->orderBy('id')->get();
+  $requiresPickupUnit=$this->cartContainsUnitManagedItems($cart);
   if($deliveryOptions->isEmpty())return redirect()->route('cart.index')->withErrors(['checkout'=>'در حال حاضر روش دریافت فعالی برای سفارش‌ها تعریف نشده است.']);
   $cardTransferCheckout=$request->session()->get('card_transfer_checkout',[]);
   $requestedOptionId=$request->query('delivery_option_id',$request->session()->getOldInput('delivery_option_id',$request->session()->get('checkout_delivery_option_id',$cardTransferCheckout['delivery_option_id']??null)));
