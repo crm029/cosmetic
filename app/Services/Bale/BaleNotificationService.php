@@ -244,15 +244,20 @@ class BaleNotificationService
         $unit = BusinessUnit::find($unitId);
         if (!$unit) return collect();
 
+        $authorizedUserIds = DB::table('business_unit_user_permission')
+            ->join('permissions', 'permissions.id', '=', 'business_unit_user_permission.permission_id')
+            ->where('business_unit_user_permission.business_unit_id', $unitId)
+            ->where('permissions.name', 'inventory.manage')
+            ->pluck('business_unit_user_permission.user_id');
+
         return User::query()
+            ->whereIn('id', $authorizedUserIds)
             ->where('is_active', true)
             ->where('is_super_admin', false)
             ->whereNotNull('bale_user_id')
             ->where('bale_user_id', '<>', '')
             ->whereHas('roles', fn ($query) => $query->where('roles.name', 'warehouse'))
-            ->whereHas('businessUnits', fn ($query) => $query->where('business_units.id', $unitId))
             ->get(['id', 'bale_user_id'])
-            ->filter(fn ($user) => $user->hasPermissionInUnit('inventory.manage', $unit))
             ->values();
     }
 
