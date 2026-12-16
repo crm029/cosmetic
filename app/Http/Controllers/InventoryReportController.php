@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BusinessUnit;
 use App\Models\Product;
 use App\Models\StockMovement;
 use Illuminate\Http\Request;
@@ -14,7 +15,8 @@ class InventoryReportController extends Controller
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'source' => ['nullable', 'in:web,bale,system'],
-            'type' => ['nullable', 'in:initial,adjustment,sale,order,transfer_in,transfer_out'],\n            'business_unit_id' => ['nullable', 'integer', 'exists:business_units,id'],
+            'type' => ['nullable', 'in:initial,adjustment,sale,order,transfer_in,transfer_out'],
+            'business_unit_id' => ['nullable', 'integer', 'exists:business_units,id'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
         ]);
@@ -24,7 +26,8 @@ class InventoryReportController extends Controller
                 $term = '%'.$filters['q'].'%';
                 $query->whereHas('product', fn ($product) => $product->where('name', 'like', $term)->orWhere('sku', 'like', $term));
             })
-            ->when(!empty($filters['source']), fn ($query) => $query->where('source', $filters['source']))\n            ->when(!empty($filters['business_unit_id']), fn ($query) => $query->where('business_unit_id', $filters['business_unit_id']))
+            ->when(!empty($filters['source']), fn ($query) => $query->where('source', $filters['source']))
+            ->when(!empty($filters['business_unit_id']), fn ($query) => $query->where('business_unit_id', $filters['business_unit_id']))
             ->when(!empty($filters['type']), fn ($query) => $query->where('type', $filters['type']))
             ->when(!empty($filters['from']), fn ($query) => $query->whereDate('created_at', '>=', $filters['from']))
             ->when(!empty($filters['to']), fn ($query) => $query->whereDate('created_at', '<=', $filters['to']))
@@ -35,7 +38,8 @@ class InventoryReportController extends Controller
         return view('admin.reports.inventory', [
             'movements' => $movements,
             'filters' => $filters,
-            'products' => Product::orderBy('name')->get(['id', 'name']),\n            'businessUnits' => BusinessUnit::orderBy('name')->get(['id', 'name']),
+            'products' => Product::orderBy('name')->get(['id', 'name']),
+            'businessUnits' => BusinessUnit::orderBy('name')->get(['id', 'name']),
         ]);
     }
 }
