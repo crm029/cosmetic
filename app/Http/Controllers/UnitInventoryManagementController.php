@@ -152,7 +152,7 @@ class UnitInventoryManagementController extends Controller
         $unitId = (int) $request->session()->get('active_business_unit_id', 0);
         $unit = BusinessUnit::query()->where('is_active', true)->findOrFail($unitId);
 
-        DB::transaction(function () use ($data, $product, $unit) {
+        DB::transaction(function () use ($data, $product, $unit, $request) {
             $locked = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
             $hasVariants = $locked->variants()->where('is_active', true)->exists();
 
