@@ -83,6 +83,10 @@ class BalePosService
         $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->first();
         if (!$subscriber || !str_starts_with((string) $subscriber->conversation_state, 'pos.')) return false;
         $data = (array) json_decode($subscriber->conversation_data ?: '{}', true);
+        if ($subscriber->conversation_state === 'pos.choose_unit') {
+            $bot->sendMessage($chatId, 'لطفاً یکی از واحدهای نمایش‌داده‌شده را انتخاب کن.');
+            return true;
+        }
         $this->assertCanUsePos($user, $data);
 
         if ($subscriber->conversation_state === 'pos.search') {
