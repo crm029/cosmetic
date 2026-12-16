@@ -32,6 +32,24 @@ class CheckoutController extends Controller {
   throw new RuntimeException('ساخت شماره سفارش یکتا ممکن نشد؛ لطفاً دوباره تلاش کنید.');
  }
  private function parseCartKey(string|int $key): array { $parts=explode(':',(string)$key,2);return [(int)$parts[0],isset($parts[1])?(int)$parts[1]:0]; }
+ private function cartContainsUnitManagedItems(array $cart): bool {
+  if (!$cart) return false;
+  $productIds = [];
+  foreach (array_keys($cart) as $key) {
+   [$productId] = $this->parseCartKey($key);
+   if ($productId > 0) $productIds[] = $productId;
+  }
+  if (!$productIds) return false;
+  $managed = DB::table('business_unit_stocks')
+   ->whereIn('product_id', array_unique($productIds))
+   ->get(['product_id', 'product_variant_id'])
+   ->mapWithKeys(fn ($row) => [$row->product_id.':'.($row->product_variant_id ?: 0) => true]);
+  foreach ($cart as $key => $quantity) {
+   [$productId, $variantId] = $this->parseCartKey($key);
+   if ($managed->has($productId.':'.($variantId ?: 0))) return true;
+  }
+  return false;
+ }
  private function reserved(int $productId,?int $variantId): int {
   $query=DB::table('stock_reservations')->where('product_id',$productId)->whereNull('released_at')->whereNull('consumed_at')->where('expires_at','>',now());
   $variantId?$query->where('product_variant_id',$variantId):$query->whereNull('product_variant_id');
@@ -77,7 +95,7 @@ class CheckoutController extends Controller {
   $deliveryOptions=DeliveryOption::where('is_active',true)->orderBy('sort_order')->orderBy('id')->get();
   $shippingOptions=$deliveryOptions->where('type','shipping')->values();
   $pickupBranches=$deliveryOptions->where('type','pickup')->values();
-  $businessUnits=BusinessUnit::where('is_active',true)->orderBy('fulfillment_priority')->orderBy('id')->get();
+  $businessUnits=BusinessUnit::where('is_active',true)->orderBy('fulfillment_priority')->orderBy('id')->get();\n  $requiresPickupUnit=$this->cartContainsUnitManagedItems($cart);
   if($deliveryOptions->isEmpty())return redirect()->route('cart.index')->withErrors(['checkout'=>'در حال حاضر روش دریافت فعالی برای سفارش‌ها تعریف نشده است.']);
   $cardTransferCheckout=$request->session()->get('card_transfer_checkout',[]);
   $requestedOptionId=$request->query('delivery_option_id',$request->session()->getOldInput('delivery_option_id',$request->session()->get('checkout_delivery_option_id',$cardTransferCheckout['delivery_option_id']??null)));
@@ -88,7 +106,7 @@ class CheckoutController extends Controller {
   $coupon=\App\Models\Coupon::where('code',$request->session()->get('coupon_code'))->first();
   $discount=$coupon&&$coupon->isAvailable()?$coupon->discountFor($subtotal):0;$total=max(0,$subtotal+$shipping-$discount);
   $integrationSettings=IntegrationSetting::current();
-  return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','settings','deliveryOptions','shippingOptions','pickupBranches','businessUnits','selectedDeliveryOption','integrationSettings','cardTransferCheckout'));
+  return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','settings','deliveryOptions','shippingOptions','pickupBranches','businessUnits','requiresPickupUnit','selectedDeliveryOption','integrationSettings','cardTransferCheckout'));
  }
 
  private function cardDestinationOptions(IntegrationSetting $integration): array {
@@ -219,7 +237,7 @@ class CheckoutController extends Controller {
   }
 
   $pickupBusinessUnitId = null;
-  if ($deliveryOption->type === 'pickup') {
+  if ($deliveryOption->type === 'pickup' && $this->cartContainsUnitManagedItems($request->session()->get('cart', []))) {
    $pickupBusinessUnitId = (int) ($data['pickup_business_unit_id'] ?? 0);
    if (!$pickupBusinessUnitId || !BusinessUnit::where('is_active', true)->whereKey($pickupBusinessUnitId)->exists()) {
     return redirect()->route('checkout.index')->withErrors(['pickup_business_unit_id' => 'شعبه تحویل حضوری معتبر نیست؛ لطفاً دوباره انتخاب کنید.']);
@@ -392,7 +410,7 @@ class CheckoutController extends Controller {
   $deliveryOption=DeliveryOption::whereKey($data['delivery_option_id'])->where('is_active',true)->first();
   if(!$deliveryOption)return redirect()->route('checkout.index')->withErrors(['delivery_option_id'=>'روش دریافت انتخاب‌شده دیگر فعال نیست؛ لطفاً روش دیگری انتخاب کنید.'])->withInput();
   $pickupBusinessUnitId=null;
-  if($deliveryOption->type==='pickup'){
+  if($deliveryOption->type==='pickup' && $this->cartContainsUnitManagedItems($request->session()->get('cart',[]))){
    $pickupBusinessUnitId=(int)($data['pickup_business_unit_id']??0);
    if(!$pickupBusinessUnitId||!BusinessUnit::where('is_active',true)->whereKey($pickupBusinessUnitId)->exists())return redirect()->route('checkout.index')->withErrors(['pickup_business_unit_id'=>'برای تحویل حضوری یک شعبه فعال انتخاب کنید.'])->withInput();
   }
