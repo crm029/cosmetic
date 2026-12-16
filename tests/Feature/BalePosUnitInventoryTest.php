@@ -128,7 +128,7 @@ class BalePosUnitInventoryTest extends TestCase
         $bot->shouldReceive('sendMessage')->once()->with(
             'bale-unit-search',
             'محصول موردنظر را انتخاب کن:',
-            Mockery::on(fn ($keyboard) => str_contains(json_encode($keyboard), 'موجودی آزاد 3'))
+            Mockery::on(fn ($keyboard) => str_contains(json_encode($keyboard, JSON_UNESCAPED_UNICODE), 'موجودی آزاد 3'))
         );
 
         app(BalePosService::class)->handleInput($bot, $seller, 'bale-unit-search', 'Bale unit search product');
