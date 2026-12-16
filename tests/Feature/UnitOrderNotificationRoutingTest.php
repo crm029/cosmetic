@@ -130,7 +130,7 @@ class UnitOrderNotificationRoutingTest extends TestCase
             $messages[(string) $chatId] = $message;
         });
 
-        app(BaleNotificationService::class, ['bot' => $bot])->notifyOrderPaid($order);
+        (new BaleNotificationService($bot))->notifyOrderPaid($order);
 
         $this->assertArrayHasKey('manager-chat', $messages);
         $this->assertArrayHasKey('super-chat', $messages);
