@@ -1,17 +1,17 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Models\\BusinessUnit;
-use App\\Models\\BusinessUnitStock;
-use App\\Models\\Order;
-use App\\Models\\OrderItem;
-use App\\Models\\Product;
-use App\\Services\\OrderUnitAllocationService;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Facades\\DB;
+use App\Models\BusinessUnit;
+use App\Models\BusinessUnitStock;
+use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\Product;
+use App\Services\OrderUnitAllocationService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
-use Tests\\TestCase;
+use Tests\TestCase;
 
 class OrderUnitAllocationTest extends TestCase
 {
