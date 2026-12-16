@@ -81,11 +81,25 @@ class UnitOrderLifecycleService
                 ->lockForUpdate()
                 ->first();
 
-            if (!$stock || (int) $stock->quantity < $quantity) {
+            $reservedByOthers = (int) DB::table('stock_reservations')
+                ->where('business_unit_id', $unitId)
+                ->where('product_id', $item->product_id)
+                ->when(
+                    $item->product_variant_id,
+                    fn ($query) => $query->where('product_variant_id', $item->product_variant_id),
+                    fn ($query) => $query->whereNull('product_variant_id')
+                )
+                ->where('order_id', '!=', $order->id)
+                ->whereNull('released_at')
+                ->whereNull('consumed_at')
+                ->where('expires_at', '>', now())
+                ->sum('quantity');
+
+            if (!$stock || (int) $stock->quantity - $reservedByOthers < $quantity) {
                 $this->changeStatus(
                     $order,
                     'paid_stock_issue',
-                    'موجودی واحد مقصد برای تکمیل سفارش کافی نیست و نیاز به بررسی مدیر دارد.'
+                    'موجودی آزاد واحد مقصد برای تکمیل سفارش کافی نیست و نیاز به بررسی مدیر دارد.'
                 );
 
                 return false;
@@ -153,8 +167,22 @@ class UnitOrderLifecycleService
                     ->lockForUpdate()
                     ->first();
 
-                if (!$stock || (int) $stock->quantity < (int) $item->quantity) {
-                    throw new RuntimeException('موجودی مبدأ برای ارسال کامل حواله کافی نیست.');
+                $reservedByOthers = (int) DB::table('stock_reservations')
+                    ->where('business_unit_id', $locked->source_business_unit_id)
+                    ->where('product_id', $item->product_id)
+                    ->when(
+                        $item->product_variant_id,
+                        fn ($query) => $query->where('product_variant_id', $item->product_variant_id),
+                        fn ($query) => $query->whereNull('product_variant_id')
+                    )
+                    ->where('order_id', '!=', $locked->order_id)
+                    ->whereNull('released_at')
+                    ->whereNull('consumed_at')
+                    ->where('expires_at', '>', now())
+                    ->sum('quantity');
+
+                if (!$stock || (int) $stock->quantity - $reservedByOthers < (int) $item->quantity) {
+                    throw new RuntimeException('موجودی آزاد مبدأ برای ارسال کامل حواله کافی نیست.');
                 }
 
                 $previous = (int) $stock->quantity;
