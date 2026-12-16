@@ -64,6 +64,8 @@
                         'price' => $variant->price,
                         'compare' => $variant->compare_price,
                         'stock' => (int) $variant->available_stock,
+                        'unitManaged' => (bool) $variant->unit_managed,
+                        'unitStocks' => $variant->unit_stock_breakdown,
                         'name' => $variant->name,
                     ];
                 }
@@ -119,6 +121,21 @@
             @endif
         </div>
         <p class="stock-note" id="product-stock-note">{{ $variants->isNotEmpty() ? 'برای مشاهده قیمت و موجودی، تنوع را انتخاب کنید.' : ($availableStock > 0 ? 'موجود در فروشگاه' : 'در حال حاضر ناموجود یا رزروشده') }}</p>
+        @if($variants->isEmpty() && $productUnitManaged)
+            <div class="unit-stock-breakdown">
+                <strong>موجودی در شعبه‌ها</strong>
+                @foreach($businessUnitAvailability as $unitStock)
+                    <p>{{ $unitStock['name'] }}: <b>{{ number_format($unitStock['available']) }}</b> عدد</p>
+                @endforeach
+            </div>
+        @elseif($variants->isNotEmpty())
+            <div class="unit-stock-breakdown" id="variant-unit-stock-breakdown" hidden>
+                <strong>موجودی تنوع انتخاب‌شده در شعبه‌ها</strong>
+                @foreach($businessUnits as $unit)
+                    <p data-unit-stock-id="{{ $unit->id }}">{{ $unit->name }}: <b>—</b></p>
+                @endforeach
+            </div>
+        @endif
         @if($variants->isNotEmpty())
             <form method="POST" action="{{ route('cart.add',$product) }}" class="add-cart-form product-purchase-form" id="variant-cart-form">
                 @csrf
@@ -156,6 +173,7 @@
             const contactLink=document.getElementById('product-contact-link');
             const priceBox=document.getElementById('product-detail-price');
             const stockNote=document.getElementById('product-stock-note');
+            const unitStockBreakdown=document.getElementById('variant-unit-stock-breakdown');
             const variants=picker?JSON.parse(picker.dataset.variants||'[]'):[];
             const groups=picker?[...picker.querySelectorAll('[data-variant-group]')]:[];
             const selections={};
@@ -187,7 +205,18 @@
                 const compare=selected?selected.compare:null;
                 const canBuy=chosen&&price!==null&&stock>0;
                 priceBox.innerHTML=!chosen?'<strong class="detail-price">انتخاب گزینه‌ها</strong>':(price===null?'<strong class="detail-price">تماس بگیرید</strong>':(compare&&Number(compare)>Number(price)?'<del>'+Number(compare).toLocaleString('fa-IR')+' تومان</del> <strong class="detail-price">'+Number(price).toLocaleString('fa-IR')+' تومان</strong>':'<strong class="detail-price">'+Number(price).toLocaleString('fa-IR')+' تومان</strong>'));
-                stockNote.textContent=!chosen?'ابتدا گزینه‌های موردنظر را انتخاب کنید.':(stock>0?'موجودی: '+stock.toLocaleString('fa-IR')+' عدد':'این ترکیب ناموجود است.');
+                stockNote.textContent=!chosen?'ابتدا گزینه‌های موردنظر را انتخاب کنید.':(stock>0?'موجودی آزاد کل: '+stock.toLocaleString('fa-IR')+' عدد':'این ترکیب ناموجود است.');
+                if(unitStockBreakdown){
+                    unitStockBreakdown.hidden=!(selected&&selected.unitManaged);
+                    if(selected&&selected.unitManaged){
+                        unitStockBreakdown.querySelectorAll('[data-unit-stock-id]').forEach(row=>{
+                            const id=row.getAttribute('data-unit-stock-id');
+                            const item=(selected.unitStocks||[]).find(unit=>String(unit.id)===String(id));
+                            const value=row.querySelector('b');
+                            if(value)value.textContent=item?Number(item.available||0).toLocaleString('fa-IR')+' عدد':'0 عدد';
+                        });
+                    }
+                }
                 if(quantity){quantity.max=String(Math.max(1,Math.min(20,stock)));if(Number(quantity.value)>Number(quantity.max))quantity.value=quantity.max;}
                 if(addButton)addButton.disabled=!canBuy;
                 if(buyButton)buyButton.disabled=!canBuy;
