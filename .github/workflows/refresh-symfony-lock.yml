@@ -1,0 +1,43 @@
+name: Refresh Symfony security fixes
+
+on:
+  push:
+    branches:
+      - unit-inventory-manual-transfers
+    paths:
+      - '.github/workflows/refresh-symfony-lock.yml'
+      - 'composer.json'
+
+permissions:
+  contents: write
+
+jobs:
+  refresh-lock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: unit-inventory-manual-transfers
+          persist-credentials: true
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - name: Update Symfony dependencies within existing constraints
+        run: composer update "symfony/*" --with-all-dependencies --no-interaction --prefer-dist
+      - name: Validate lockfile and security audit
+        run: |
+          composer validate --no-check-publish
+          composer audit --no-interaction
+      - name: Commit refreshed lockfile
+        run: |
+          if ! git diff --quiet -- composer.lock; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add composer.lock
+            git commit -m "fix: update Symfony security patches"
+            git push origin HEAD:unit-inventory-manual-transfers
+          fi
