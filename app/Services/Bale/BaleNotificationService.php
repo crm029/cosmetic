@@ -4,6 +4,7 @@ namespace App\Services\Bale;
 
 use App\Models\AdminAuditLog;
 use App\Models\BusinessUnit;
+use App\Models\BusinessUnitTransfer;
 use App\Models\OrderItemFulfillment;
 use App\Models\Order;
 use App\Models\User;
