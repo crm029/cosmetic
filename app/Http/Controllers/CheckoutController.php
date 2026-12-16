@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 use App\Models\Order;
+use App\Models\BusinessUnit;
 use App\Models\AdminAuditLog;
 use App\Models\DeliveryOption;
 use App\Models\IntegrationSetting;
@@ -11,6 +12,7 @@ use App\Models\ProductVariant;
 use App\Models\StoreSetting;
 use App\Services\ZarinpalService;
 use App\Services\StockReservationService;
+use App\Services\UnitInventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -74,7 +76,8 @@ class CheckoutController extends Controller {
   $settings=StoreSetting::current();
   $deliveryOptions=DeliveryOption::where('is_active',true)->orderBy('sort_order')->orderBy('id')->get();
   $shippingOptions=$deliveryOptions->where('type','shipping')->values();
-  $pickupBranches=$deliveryOptions->where('type','pickup')->values();\n  $businessUnits=BusinessUnit::where('is_active',true)->orderBy('fulfillment_priority')->orderBy('id')->get();
+  $pickupBranches=$deliveryOptions->where('type','pickup')->values();
+  $businessUnits=BusinessUnit::where('is_active',true)->orderBy('fulfillment_priority')->orderBy('id')->get();
   if($deliveryOptions->isEmpty())return redirect()->route('cart.index')->withErrors(['checkout'=>'در حال حاضر روش دریافت فعالی برای سفارش‌ها تعریف نشده است.']);
   $cardTransferCheckout=$request->session()->get('card_transfer_checkout',[]);
   $requestedOptionId=$request->query('delivery_option_id',$request->session()->getOldInput('delivery_option_id',$request->session()->get('checkout_delivery_option_id',$cardTransferCheckout['delivery_option_id']??null)));
@@ -246,9 +249,8 @@ class CheckoutController extends Controller {
      if(!$variant&&$product->variants()->exists())throw new RuntimeException('لطفاً تنوع محصول '.$product->name.' را انتخاب کنید.');
      $price=$variant?$variant->price:$product->price;
      if($price===null)throw new RuntimeException('قیمت '.$product->name.' نیازمند استعلام است و امکان پرداخت وجود ندارد.');
-     $stock=$variant?(int)$variant->stock:(int)$product->stock;
-     $reserved=$this->reserved($product->id,$variant?->id);
-     if($stock-$reserved<$line['quantity'])throw new RuntimeException('موجودی آزاد '.$product->name.' برای تنوع انتخاب‌شده کافی نیست.');
+     $available=app(UnitInventoryService::class)->availableAcrossUnits($product,$variant);
+     if($available<$line['quantity'])throw new RuntimeException('موجودی آزاد '.$product->name.' برای تنوع انتخاب‌شده کافی نیست.');
      $subtotal+=$price*$line['quantity'];
      $orderLines[]=['product'=>$product,'variant'=>$variant,'quantity'=>$line['quantity'],'price'=>$price];
     }
@@ -420,8 +422,8 @@ class CheckoutController extends Controller {
      if($line['variant_id']&&!$v)throw new RuntimeException('یکی از تنوع‌های انتخاب‌شده دیگر فعال نیست.');
      if(!$v&&$p->variants()->exists())throw new RuntimeException('لطفاً تنوع محصول '.$p->name.' را انتخاب کنید.');
      $price=$v?$v->price:$p->price;if($price===null)throw new RuntimeException('قیمت '.$p->name.' نیازمند استعلام است و امکان پرداخت آنلاین ندارد.');
-     $stock=$v?(int)$v->stock:(int)$p->stock;$reserved=$this->reserved($p->id,$v?->id);
-     if($stock-$reserved<$line['quantity'])throw new RuntimeException('موجودی آزاد '.$p->name.' برای تنوع انتخاب‌شده کافی نیست.');
+     $available=app(UnitInventoryService::class)->availableAcrossUnits($p,$v);
+     if($available<$line['quantity'])throw new RuntimeException('موجودی آزاد '.$p->name.' برای تنوع انتخاب‌شده کافی نیست.');
      $subtotal+=$price*$line['quantity'];$orderLines[]=['product'=>$p,'variant'=>$v,'quantity'=>$line['quantity'],'price'=>$price];
     }
     $settings=StoreSetting::current();
