@@ -30,7 +30,7 @@ class BalePosService
         $hasMemberships = $user->businessUnits()->exists();
         $isGlobalManager = !$hasMemberships && ($user->is_admin || $user->hasRole('admin')) && $user->hasPermission('sales.create');
 
-        if ($isGlobalManager) $units = $units->values();
+        if ($isGlobalManager) $units = BusinessUnit::query()->where('is_active', true)->orderBy('fulfillment_priority')->orderBy('id')->get();
 
         abort_unless($user->is_super_admin || $isGlobalManager || $units->isNotEmpty() || (!$hasMemberships && $user->hasPermission('sales.create')), 403);
 
