@@ -43,6 +43,22 @@
   <aside class="admin-sidebar" aria-label="منوی مدیریت">
    <div class="admin-sidebar-brand"><span class="admin-sidebar-mark">T</span><div><b>TAHA COSMETIC</b><small>CONTROL PANEL</small></div></div>
    <div class="admin-sidebar-label">مدیریت فروشگاه</div>
+   @php
+    $availableBusinessUnits = auth()->user()->is_super_admin
+     ? \App\Models\BusinessUnit::where('is_active', true)->orderBy('name')->get()
+     : auth()->user()->businessUnits()->where('business_units.is_active', true)->orderBy('business_units.name')->get();
+   @endphp
+   @if($availableBusinessUnits->isNotEmpty())
+    <div class="admin-sidebar-label">واحد فعال</div>
+    @foreach($availableBusinessUnits as $businessUnit)
+     <form method="POST" action="{{ route('admin.business-units.select', $businessUnit) }}">
+      @csrf
+      <button type="submit" class="admin-side-link" style="width:100%;border:0;text-align:right;cursor:pointer;{{ (int) session('active_business_unit_id') === $businessUnit->id ? 'background:var(--surface-2,rgba(255,255,255,.12));font-weight:700' : '' }}">
+       <span>▦</span> {{ $businessUnit->name }} @if((int) session('active_business_unit_id') === $businessUnit->id) ✓ @endif
+      </button>
+     </form>
+    @endforeach
+   @endif
    @if(auth()->user()->hasPermission('reports.view'))<a class="admin-side-link {{ request()->routeIs('admin.overview') ? 'active' : '' }}" href="{{ route('admin.overview') }}"><span>▦</span> نمای کلی</a>@else<a class="admin-side-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}" href="{{ route('admin.dashboard') }}"><span>▦</span> صفحه اصلی پنل</a>@endif
    @if(auth()->user()->hasPermission('orders.view'))<a class="admin-side-link {{ request()->routeIs('admin.orders*') ? 'active' : '' }}" href="{{ route('admin.orders') }}"><span>▤</span> سفارش‌ها <i>{{ \App\Models\Order::where('status','processing')->where('payment_status','paid')->count() }}</i></a>@endif
    @if(auth()->user()->hasPermission('catalog.view'))<a class="admin-side-link {{ request()->routeIs('admin.products*') ? 'active' : '' }}" href="{{ route('admin.products') }}"><span>◇</span> محصولات</a>@endif

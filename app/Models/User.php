@@ -5,6 +5,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Facades\DB;
 class User extends Authenticatable {
  protected $attributes=['is_active'=>true];
  use HasFactory,Notifiable;
@@ -20,12 +21,23 @@ class User extends Authenticatable {
  public function businessUnits(): BelongsToMany { return $this->belongsToMany(BusinessUnit::class)->withTimestamps(); }
  public function businessUnitPermissions(BusinessUnit $unit): BelongsToMany {
   return $this->belongsToMany(Permission::class, 'business_unit_user_permission', 'user_id', 'permission_id')
-   ->withPivotValue('business_unit_id', $unit->id)->withTimestamps();
+   ->withPivot('business_unit_id')->wherePivot('business_unit_id', $unit->id)->withTimestamps();
+ }
+ public function businessUnitPermissionIds(BusinessUnit $unit) {
+  return DB::table('business_unit_user_permission')
+   ->where('business_unit_id',$unit->id)
+   ->where('user_id',$this->id)
+   ->pluck('permission_id');
  }
  public function hasPermissionInUnit(string $permission, BusinessUnit $unit): bool {
   if($this->is_super_admin)return true;
-  if(!$this->is_active || !$this->businessUnits()->whereKey($unit->id)->exists())return false;
-  return $this->businessUnitPermissions($unit)->where('permissions.name',$permission)->exists();
+  if(!$this->is_active || !$unit->is_active || !$this->businessUnits()->whereKey($unit->id)->exists())return false;
+  return DB::table('business_unit_user_permission')
+   ->join('permissions','permissions.id','=','business_unit_user_permission.permission_id')
+   ->where('business_unit_user_permission.business_unit_id',$unit->id)
+   ->where('business_unit_user_permission.user_id',$this->id)
+   ->where('permissions.name',$permission)
+   ->exists();
  }
  public function isStaffAccount(): bool {
   return $this->is_admin || $this->is_super_admin || $this->roles()->exists();
@@ -33,6 +45,14 @@ class User extends Authenticatable {
  public function hasPermission(string $permission): bool {
   if($this->is_super_admin)return true;
   if(!$this->is_active)return false;
+
+  if($this->businessUnits()->exists()){
+   $unitId=session('active_business_unit_id');
+   if(!$unitId)return false;
+   $unit=BusinessUnit::query()->whereKey($unitId)->where('is_active',true)->first();
+   return $unit ? $this->hasPermissionInUnit($permission,$unit) : false;
+  }
+
   return $this->permissions()->where('permissions.name',$permission)->exists();
  }
  public function verifiedMobile(): ?string {

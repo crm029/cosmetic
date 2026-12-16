@@ -6,6 +6,7 @@ use App\Models\BusinessUnit;
 use App\Models\Permission;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class BusinessUnitFoundationTest extends TestCase
@@ -34,8 +35,20 @@ class BusinessUnitFoundationTest extends TestCase
         $inventory = Permission::where('name', 'inventory.manage')->firstOrFail();
 
         $staff->businessUnits()->sync([$wholesale->id, $retail->id]);
-        $staff->businessUnitPermissions($wholesale)->sync([$inventory->id]);
+        DB::table('business_unit_user_permission')->insert([
+            'business_unit_id' => $wholesale->id,
+            'user_id' => $staff->id,
+            'permission_id' => $inventory->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
+        $this->assertDatabaseHas('business_unit_user_permission', [
+            'business_unit_id' => $wholesale->id,
+            'user_id' => $staff->id,
+            'permission_id' => $inventory->id,
+        ]);
+        $this->assertTrue((bool) $wholesale->is_active);
         $this->assertTrue($staff->hasPermissionInUnit('inventory.manage', $wholesale));
         $this->assertFalse($staff->hasPermissionInUnit('inventory.manage', $retail));
     }

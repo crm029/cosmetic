@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class BusinessUnit extends Model
 {
+    protected $attributes = ['is_active' => true];
+
     protected $fillable = ['name', 'code', 'is_active'];
 
     protected function casts(): array
@@ -22,7 +24,8 @@ class BusinessUnit extends Model
     public function permissionsFor(User $user): BelongsToMany
     {
         return $this->belongsToMany(Permission::class, 'business_unit_user_permission', 'business_unit_id', 'permission_id')
-            ->withPivotValue('user_id', $user->id)
+            ->withPivot('user_id')
+            ->wherePivot('user_id', $user->id)
             ->withTimestamps();
     }
 }

@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\AdminAuditLog;
+use App\Models\BusinessUnit;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -104,6 +106,7 @@ class StaffController extends Controller
 
         if ($oldRoleIds !== $newRoleIds) {
             $user->permissions()->detach();
+            DB::table('business_unit_user_permission')->where('user_id', $user->id)->delete();
         }
 
         AdminAuditLog::create([
@@ -129,19 +132,34 @@ class StaffController extends Controller
         abort_unless($user->isStaffAccount(), 403, 'ابتدا باید برای کاربر یک نقش عملیاتی تعیین شود.');
         abort_unless($this->canManageTarget($actor, $user), 403, 'شما اجازه مدیریت دسترسی این حساب را ندارید.');
 
-        $permissions = Permission::query()
-            ->when(!$actor->is_super_admin, fn ($query) => $query->whereNotIn('name', ['users.manage', 'security.manage']))
-            ->orderBy('id')
-            ->get();
+        $actorHasUnitMemberships = $actor->businessUnits()->exists();
+        $units = BusinessUnit::query()->where('is_active', true)->orderBy('name')->get()
+            ->filter(fn (BusinessUnit $unit) => $actor->is_super_admin
+                || (!$actorHasUnitMemberships && $actor->hasPermission('users.manage'))
+                || $actor->hasPermissionInUnit('users.manage', $unit))
+            ->values();
 
-        if (!$actor->is_super_admin) {
-            $allowedIds = $actor->permissions()->pluck('permissions.id')->all();
-            $permissions = $permissions->whereIn('id', $allowedIds)->values();
+        $permissionsByUnit = [];
+        foreach ($units as $unit) {
+            $allowed = Permission::query()
+                ->when(!$actor->is_super_admin, fn ($query) => $query->whereNotIn('name', ['users.manage', 'security.manage']));
+
+            if (!$actor->is_super_admin) {
+                $grantableIds = $actorHasUnitMemberships
+                    ? $actor->businessUnitPermissionIds($unit)
+                    : $actor->permissions()->pluck('permissions.id');
+                $allowed->whereIn('id', $grantableIds);
+            }
+
+            $permissionsByUnit[$unit->id] = $allowed->orderBy('id')->get();
+            $unit->setAttribute('is_member', $user->businessUnits()->whereKey($unit->id)->exists());
+            $unit->setAttribute('assigned_permission_ids', $user->businessUnitPermissionIds($unit)->map(fn ($id) => (int) $id)->all());
         }
 
         return view('admin.staff.permissions', [
             'staff' => $user->load(['roles', 'permissions']),
-            'permissions' => $permissions,
+            'units' => $units,
+            'permissionsByUnit' => $permissionsByUnit,
         ]);
     }
 
@@ -151,34 +169,107 @@ class StaffController extends Controller
         abort_unless($user->isStaffAccount(), 403, 'ابتدا باید برای کاربر یک نقش عملیاتی تعیین شود.');
         abort_unless($this->canManageTarget($actor, $user), 403, 'شما اجازه تغییر دسترسی این حساب را ندارید.');
 
-        $data = $request->validate([
-            'permissions' => ['nullable', 'array'],
-            'permissions.*' => ['integer', 'distinct', Rule::exists('permissions', 'id')],
-        ]);
+        if ($request->has('permissions') && !$request->has('units')) {
+            $legacy = $request->validate([
+                'permissions' => ['nullable', 'array'],
+                'permissions.*' => ['integer', 'distinct', Rule::exists('permissions', 'id')],
+            ]);
 
-        $selectedIds = collect($data['permissions'] ?? [])->map(fn ($id) => (int) $id)->unique()->values();
-        $allowedQuery = Permission::query();
+            $selectedIds = collect($legacy['permissions'] ?? [])->map(fn ($id) => (int) $id)->unique()->values();
+            $allowedQuery = Permission::query();
 
-        if (!$actor->is_super_admin) {
-            $allowedQuery->whereNotIn('name', ['users.manage', 'security.manage'])
-                ->whereIn('id', $actor->permissions()->pluck('permissions.id'));
+            if (!$actor->is_super_admin) {
+                $allowedQuery->whereNotIn('name', ['users.manage', 'security.manage'])
+                    ->whereIn('id', $actor->permissions()->pluck('permissions.id'));
+            }
+
+            $allowedIds = $allowedQuery->pluck('id');
+            abort_unless($selectedIds->diff($allowedIds)->isEmpty(), 403, 'امکان اعطای دسترسی بالاتر از سطح مجاز شما وجود ندارد.');
+
+            $user->permissions()->sync($selectedIds->all());
+
+            AdminAuditLog::create([
+                'user_id' => $actor->id,
+                'source' => 'web',
+                'action' => 'staff.permissions.updated',
+                'subject_type' => User::class,
+                'subject_id' => $user->id,
+                'metadata' => ['permission_ids' => $selectedIds->all(), 'legacy_global_permissions' => true],
+                'ip_address' => $request->ip(),
+            ]);
+
+            return redirect()->route('admin.staff')->with('success', 'دسترسی‌های سراسری کاربر ذخیره شد.');
         }
 
-        $allowedIds = $allowedQuery->pluck('id');
-        abort_unless($selectedIds->diff($allowedIds)->isEmpty(), 403, 'امکان اعطای دسترسی بالاتر از سطح مجاز شما وجود ندارد.');
+        $data = $request->validate([
+            'units' => ['nullable', 'array'],
+            'units.*.member' => ['nullable', 'boolean'],
+            'units.*.permissions' => ['nullable', 'array'],
+            'units.*.permissions.*' => ['integer', 'distinct', Rule::exists('permissions', 'id')],
+        ]);
 
-        $user->permissions()->sync($selectedIds->all());
+        $actorHasUnitMemberships = $actor->businessUnits()->exists();
+        $manageableUnits = BusinessUnit::query()->where('is_active', true)->get()
+            ->filter(fn (BusinessUnit $unit) => $actor->is_super_admin
+                || (!$actorHasUnitMemberships && $actor->hasPermission('users.manage'))
+                || $actor->hasPermissionInUnit('users.manage', $unit))
+            ->keyBy('id');
+
+        $submittedIds = collect(array_keys($data['units'] ?? []))->map(fn ($id) => (int) $id);
+        abort_unless($submittedIds->diff($manageableUnits->keys())->isEmpty(), 403, 'امکان تغییر دسترسی این واحد را ندارید.');
+
+        $audit = [];
+        foreach ($manageableUnits as $unit) {
+            $entry = $data['units'][$unit->id] ?? [];
+            $isMember = (bool) ($entry['member'] ?? false);
+            $selectedIds = collect($entry['permissions'] ?? [])->map(fn ($id) => (int) $id)->unique()->values();
+
+            $allowed = Permission::query()
+                ->when(!$actor->is_super_admin, fn ($query) => $query->whereNotIn('name', ['users.manage', 'security.manage']));
+
+            if (!$actor->is_super_admin) {
+                $grantableIds = $actorHasUnitMemberships
+                    ? $actor->businessUnitPermissions($unit)->pluck('permissions.id')
+                    : $actor->permissions()->pluck('permissions.id');
+                $allowed->whereIn('id', $grantableIds);
+            }
+
+            $allowedIds = $allowed->pluck('id');
+            abort_unless($selectedIds->diff($allowedIds)->isEmpty(), 403, 'امکان اعطای دسترسی بالاتر از سطح مجاز شما وجود ندارد.');
+
+            if ($isMember) {
+                $user->businessUnits()->syncWithoutDetaching([$unit->id]);
+                DB::table('business_unit_user_permission')
+                    ->where('business_unit_id', $unit->id)
+                    ->where('user_id', $user->id)
+                    ->delete();
+                if ($selectedIds->isNotEmpty()) {
+                    $now = now();
+                    DB::table('business_unit_user_permission')->insert($selectedIds->map(fn ($permissionId) => [
+                        'business_unit_id' => $unit->id,
+                        'user_id' => $user->id,
+                        'permission_id' => $permissionId,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ])->all());
+                }
+            } else {
+                $user->businessUnits()->detach($unit->id);
+            }
+
+            $audit[$unit->id] = ['member' => $isMember, 'permission_ids' => $isMember ? $selectedIds->all() : []];
+        }
 
         AdminAuditLog::create([
             'user_id' => $actor->id,
             'source' => 'web',
-            'action' => 'staff.permissions.updated',
+            'action' => 'staff.unit_permissions.updated',
             'subject_type' => User::class,
             'subject_id' => $user->id,
-            'metadata' => ['permission_ids' => $selectedIds->all()],
+            'metadata' => ['units' => $audit],
             'ip_address' => $request->ip(),
         ]);
 
-        return redirect()->route('admin.staff')->with('success', 'دسترسی‌های کاربر با موفقیت ذخیره شد.');
+        return redirect()->route('admin.staff')->with('success', 'عضویت و دسترسی‌های واحدهای کارمند ذخیره شد.');
     }
 }

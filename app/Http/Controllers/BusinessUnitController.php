@@ -45,4 +45,20 @@ class BusinessUnitController extends Controller
 
         return back()->with('success', $businessUnit->is_active ? 'واحد فعال شد.' : 'واحد غیرفعال شد.');
     }
+
+    public function select(Request $request, BusinessUnit $businessUnit)
+    {
+        abort_unless($businessUnit->is_active, 404);
+
+        $user = $request->user();
+        abort_unless(
+            $user->is_super_admin || $user->businessUnits()->whereKey($businessUnit->id)->exists(),
+            403,
+            'شما به این واحد تجاری دسترسی ندارید.'
+        );
+
+        $request->session()->put('active_business_unit_id', $businessUnit->id);
+
+        return back()->with('success', 'واحد فعال پنل تغییر کرد.');
+    }
 }

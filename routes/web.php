@@ -144,6 +144,7 @@ Route::middleware(['auth','admin'])->prefix('admin')->name('admin.')->group(func
  Route::post('/business-units',[BusinessUnitController::class,'store'])->middleware('permission:users.manage')->name('business-units.store');
  Route::put('/business-units/{businessUnit}',[BusinessUnitController::class,'update'])->middleware('permission:users.manage')->name('business-units.update');
  Route::patch('/business-units/{businessUnit}/toggle',[BusinessUnitController::class,'toggle'])->middleware('permission:users.manage')->name('business-units.toggle');
+ Route::post('/business-units/{businessUnit}/select',[BusinessUnitController::class,'select'])->name('business-units.select');
  Route::get('/staff',[StaffController::class,'index'])->middleware('permission:users.manage')->name('staff');
  Route::get('/staff/search',[StaffController::class,'search'])->middleware('permission:users.manage')->name('staff.search');
  Route::put('/staff/{user}',[StaffController::class,'update'])->middleware('permission:users.manage')->name('staff.update');
