@@ -368,7 +368,8 @@ class CheckoutController extends Controller {
    'recipient_name'=>['nullable','string','max:120'],
    'recipient_mobile'=>['nullable','regex:/^09[0-9]{9}$/'],
    'email'=>['nullable','email','max:190'],
-   'delivery_option_id'=>['required','integer','exists:delivery_options,id'],\n   'pickup_business_unit_id'=>['nullable','integer','exists:business_units,id'],
+   'delivery_option_id'=>['required','integer','exists:delivery_options,id'],
+   'pickup_business_unit_id'=>['nullable','integer','exists:business_units,id'],
    'notes'=>['nullable','string','max:1000'],
   ]);
   $recipientIsCustomer=$request->boolean('recipient_is_customer');
@@ -380,12 +381,18 @@ class CheckoutController extends Controller {
   }
   $data['recipient_is_customer']=$recipientIsCustomer;
   $deliveryOption=DeliveryOption::whereKey($data['delivery_option_id'])->where('is_active',true)->first();
-  if(!$deliveryOption)return redirect()->route('checkout.index')->withErrors(['delivery_option_id'=>'روش دریافت انتخاب‌شده دیگر فعال نیست؛ لطفاً روش دیگری انتخاب کنید.'])->withInput();\n  $pickupBusinessUnitId=null;\n  if($deliveryOption->type==='pickup'){\n   $pickupBusinessUnitId=(int)($data['pickup_business_unit_id']??0);\n   if(!$pickupBusinessUnitId||!BusinessUnit::where('is_active',true)->whereKey($pickupBusinessUnitId)->exists())return redirect()->route('checkout.index')->withErrors(['pickup_business_unit_id'=>'برای تحویل حضوری یک شعبه فعال انتخاب کنید.'])->withInput();\n  }
+  if(!$deliveryOption)return redirect()->route('checkout.index')->withErrors(['delivery_option_id'=>'روش دریافت انتخاب‌شده دیگر فعال نیست؛ لطفاً روش دیگری انتخاب کنید.'])->withInput();
+  $pickupBusinessUnitId=null;
+  if($deliveryOption->type==='pickup'){
+   $pickupBusinessUnitId=(int)($data['pickup_business_unit_id']??0);
+   if(!$pickupBusinessUnitId||!BusinessUnit::where('is_active',true)->whereKey($pickupBusinessUnitId)->exists())return redirect()->route('checkout.index')->withErrors(['pickup_business_unit_id'=>'برای تحویل حضوری یک شعبه فعال انتخاب کنید.'])->withInput();
+  }
   $addressRules=$deliveryOption->type==='shipping'?['required','string','min:10','max:1500']:['nullable','string','max:1500'];
   $addressData=$request->validate(['shipping_address'=>$addressRules,'postal_code'=>['nullable','regex:/^[0-9]{10}$/']]);
   $data['shipping_address']=$addressData['shipping_address']??'';
   $data['postal_code']=$addressData['postal_code']??null;
-  $data['shipping_method']=$deliveryOption->type;\n  $data['pickup_business_unit_id']=$pickupBusinessUnitId;
+  $data['shipping_method']=$deliveryOption->type;
+  $data['pickup_business_unit_id']=$pickupBusinessUnitId;
   $integration=IntegrationSetting::current();
   if($integration->zarinpal_enabled){
    if(!$integration->zarinpalReady())return redirect()->route('checkout.index')->withErrors(['checkout'=>'درگاه آنلاین فعال است اما تنظیمات اتصال آن کامل نیست. لطفاً با پشتیبانی تماس بگیرید.']);
