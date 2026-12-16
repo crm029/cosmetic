@@ -73,6 +73,12 @@
                 @foreach($transfer->items as $item)
                     <p>{{ $item->product?->name }}{{ $item->variant ? ' — '.$item->variant->name : '' }} × {{ number_format($item->quantity) }}</p>
                 @endforeach
+                @if((int)session('active_business_unit_id') === (int)$transfer->source_business_unit_id && $transfer->status === 'pending' && !$transfer->order_id)
+                    <form method="POST" action="{{ route('admin.transfers.cancel', $transfer) }}" style="display:inline" onsubmit="return confirm('این حواله لغو شود و موجودی آن آزاد گردد؟')">
+                        @csrf
+                        <button class="button button-outline" type="submit">لغو حواله</button>
+                    </form>
+                @endif
                 @if((int)session('active_business_unit_id') === (int)$transfer->source_business_unit_id && $transfer->status === 'pending')
                     <form method="POST" action="{{ route('admin.transfers.dispatch', $transfer) }}">
                         @csrf
