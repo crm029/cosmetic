@@ -46,7 +46,7 @@
    @php
     $availableBusinessUnits = auth()->user()->is_super_admin
      ? \App\Models\BusinessUnit::where('is_active', true)->orderBy('name')->get()
-     : auth()->user()->businessUnits()->where('is_active', true)->orderBy('name')->get();
+     : auth()->user()->businessUnits()->where('business_units.is_active', true)->orderBy('business_units.name')->get();
    @endphp
    @if($availableBusinessUnits->isNotEmpty())
     <div class="admin-sidebar-label">واحد فعال</div>
