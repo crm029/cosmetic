@@ -149,6 +149,7 @@ Route::middleware(['auth','admin'])->prefix('admin')->name('admin.')->group(func
  Route::post('/business-units/{businessUnit}/select',[BusinessUnitController::class,'select'])->name('business-units.select');
  Route::get('/transfers',[BusinessUnitTransferController::class,'index'])->middleware('permission:inventory.view')->name('transfers.index');
  Route::post('/transfers',[BusinessUnitTransferController::class,'store'])->middleware('permission:inventory.manage')->name('transfers.store');
+ Route::post('/transfers/{businessUnitTransfer}/cancel',[BusinessUnitTransferController::class,'cancel'])->middleware('permission:inventory.manage')->name('transfers.cancel');
  Route::post('/transfers/{businessUnitTransfer}/dispatch',[BusinessUnitTransferController::class,'dispatch'])->middleware('permission:inventory.manage')->name('transfers.dispatch');
  Route::post('/transfers/{businessUnitTransfer}/receive',[BusinessUnitTransferController::class,'receive'])->middleware('permission:inventory.manage')->name('transfers.receive');
  Route::get('/staff',[StaffController::class,'index'])->middleware('permission:users.manage')->name('staff');
