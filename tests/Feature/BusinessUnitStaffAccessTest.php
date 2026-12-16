@@ -134,7 +134,13 @@ class BusinessUnitStaffAccessTest extends TestCase
         $unit = BusinessUnit::create(['name' => 'شعبه غیرفعال', 'code' => 'inactive-branch', 'is_active' => false]);
         $staff->businessUnits()->attach($unit);
         $permission = Permission::where('name', 'inventory.view')->firstOrFail();
-        $staff->businessUnitPermissions($unit)->syncWithPivotValues([$permission->id], ['business_unit_id' => $unit->id]);
+        DB::table('business_unit_user_permission')->insert([
+            'business_unit_id' => $unit->id,
+            'user_id' => $staff->id,
+            'permission_id' => $permission->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         $this->assertFalse($staff->fresh()->hasPermissionInUnit('inventory.view', $unit));
     }
