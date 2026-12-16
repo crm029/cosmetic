@@ -299,7 +299,7 @@ class UnitOrderLifecycleService
 
             $fresh = $locked->fresh();
             if ($fresh->order_id) {
-                $order = Order::find($fresh->order_id);
+                $order = Order::query()->whereKey($fresh->order_id)->lockForUpdate()->first();
                 if ($order && $order->payment_status === 'paid' && !$order->stock_deducted_at) {
                     $deducted = $this->deductPaidOrder($order);
                     if ($deducted) {
