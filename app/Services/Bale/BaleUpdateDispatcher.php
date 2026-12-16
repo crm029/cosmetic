@@ -195,7 +195,7 @@ class BaleUpdateDispatcher
                     'overview' => 'reports.view',
                     'customers' => 'orders.view', 'reports' => 'reports.view',
                     'discounts' => 'settings.manage', 'reviews' => 'reviews.manage', 'support' => 'support.manage',
-                    'messages' => 'reports.view', 'settings' => 'settings.manage', 'loyalty' => 'settings.manage', 'inventory' => 'inventory.view', 'pos' => 'sales.create',
+                    'messages' => 'reports.view', 'settings' => 'settings.manage', 'loyalty' => 'settings.manage', 'inventory' => 'inventory.view',
                     'staff' => 'users.manage',
                 ];
                 if (isset($permissionBySection[$section])) abort_unless($user->hasPermission($permissionBySection[$section]), 403);
@@ -393,6 +393,8 @@ class BaleUpdateDispatcher
                     $this->menu->send($bot, $user, $chatId);
                 } elseif ($action === 'pos.start') {
                     $this->pos->start($bot, $user, $chatId);
+                } elseif (preg_match('/^pos\\.unit\\.(\\d+)$/', $action, $match)) {
+                    $this->pos->selectUnit($bot, $user, $chatId, (int) $match[1]);
                 } elseif (preg_match('/^pos\\.select\\.(\\d+)\\.(\\d+)$/', $action, $match)) {
                     $this->pos->selectProduct($bot, $user, $chatId, (int) $match[1], (int) $match[2]);
                 } elseif ($action === 'pos.price.website' || $action === 'pos.price.custom') {
