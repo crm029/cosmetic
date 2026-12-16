@@ -285,6 +285,7 @@ class CheckoutController extends Controller {
      'discount_amount'=>$discount,
      'shipping_method'=>$lockedDeliveryOption->type,
      'delivery_option_id'=>$lockedDeliveryOption->id,
+     'pickup_business_unit_id'=>$pickupBusinessUnitId,
      'delivery_option_name'=>$lockedDeliveryOption->name,
      'delivery_option_description'=>$lockedDeliveryOption->description,
      'order_number'=>$this->generateOrderNumber(),
