@@ -8,6 +8,7 @@ use App\Models\OrderItemFulfillment;
 use App\Models\Order;
 use App\Models\User;
 use App\Services\BaleBotService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class BaleNotificationService
