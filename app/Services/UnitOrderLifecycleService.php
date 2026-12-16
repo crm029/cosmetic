@@ -273,7 +273,15 @@ class UnitOrderLifecycleService
             if ($fresh->order_id) {
                 $order = Order::find($fresh->order_id);
                 if ($order && $order->payment_status === 'paid' && !$order->stock_deducted_at) {
-                    $deducted = $this->deductPaidOrder($order);\n                    if ($deducted) {\n                        DB::afterCommit(function () use ($order) {\n                            $freshOrder = Order::with('items')->find($order->id);\n                            if ($freshOrder) {\n                                app(\\App\\Services\\Bale\\BaleNotificationService::class)->notifyOrderPaid($freshOrder);\n                            }\n                        });\n                    }
+                    $deducted = $this->deductPaidOrder($order);
+                    if ($deducted) {
+                        DB::afterCommit(function () use ($order) {
+                            $freshOrder = Order::with('items')->find($order->id);
+                            if ($freshOrder) {
+                                app(\App\Services\Bale\BaleNotificationService::class)->notifyOrderPaid($freshOrder);
+                            }
+                        });
+                    }
                 }
             }
 
