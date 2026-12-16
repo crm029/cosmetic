@@ -17,6 +17,16 @@ class User extends Authenticatable {
  public function loyaltyTransactions(): HasMany { return $this->hasMany(LoyaltyPointTransaction::class)->latest(); }
  public function roles(): BelongsToMany { return $this->belongsToMany(Role::class); }
  public function permissions(): BelongsToMany { return $this->belongsToMany(Permission::class); }
+ public function businessUnits(): BelongsToMany { return $this->belongsToMany(BusinessUnit::class)->withTimestamps(); }
+ public function businessUnitPermissions(BusinessUnit $unit): BelongsToMany {
+  return $this->belongsToMany(Permission::class, 'business_unit_user_permission', 'user_id', 'permission_id')
+   ->wherePivot('business_unit_id', $unit->id)->withTimestamps();
+ }
+ public function hasPermissionInUnit(string $permission, BusinessUnit $unit): bool {
+  if($this->is_super_admin)return true;
+  if(!$this->is_active || !$this->businessUnits()->whereKey($unit->id)->exists())return false;
+  return $this->businessUnitPermissions($unit)->where('permissions.name',$permission)->exists();
+ }
  public function isStaffAccount(): bool {
   return $this->is_admin || $this->is_super_admin || $this->roles()->exists();
  }
