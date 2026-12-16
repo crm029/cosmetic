@@ -62,9 +62,9 @@ class CheckoutController extends Controller {
    if(($variantId&&!$variant)||($product->variants->isNotEmpty()&&!$variant)){$removedUnavailable=true;continue;}
    $price=$variant?$variant->price:$product->price;
    if($price===null){$removedUnavailable=true;continue;}
-   $qty=(int)$quantity;$stock=$variant?(int)$variant->stock:(int)$product->stock;
+   $qty=(int)$quantity;$available=app(UnitInventoryService::class)->availableAcrossUnits($product,$variant);
    if($qty<1||$qty>20)return redirect()->route('cart.index')->withErrors(['cart'=>'تعداد انتخاب‌شده برای '.$product->name.' معتبر نیست.']);
-   if($qty>$stock-$this->reserved($productId,$variant?->id))return redirect()->route('cart.index')->withErrors(['cart'=>'موجودی آزاد '.$product->name.' برای تنوع انتخاب‌شده کافی نیست.']);
+   if($qty>$available)return redirect()->route('cart.index')->withErrors(['cart'=>'موجودی آزاد '.$product->name.' برای تنوع انتخاب‌شده کافی نیست.']);
    $validCart[$key]=$qty;$line=$price*$qty;$subtotal+=$line;
    $lines[]=['product'=>$product,'variant'=>$variant,'quantity'=>$qty,'unit_price'=>$price,'line_total'=>$line];
   }
@@ -74,7 +74,7 @@ class CheckoutController extends Controller {
   $settings=StoreSetting::current();
   $deliveryOptions=DeliveryOption::where('is_active',true)->orderBy('sort_order')->orderBy('id')->get();
   $shippingOptions=$deliveryOptions->where('type','shipping')->values();
-  $pickupBranches=$deliveryOptions->where('type','pickup')->values();
+  $pickupBranches=$deliveryOptions->where('type','pickup')->values();\n  $businessUnits=BusinessUnit::where('is_active',true)->orderBy('fulfillment_priority')->orderBy('id')->get();
   if($deliveryOptions->isEmpty())return redirect()->route('cart.index')->withErrors(['checkout'=>'در حال حاضر روش دریافت فعالی برای سفارش‌ها تعریف نشده است.']);
   $cardTransferCheckout=$request->session()->get('card_transfer_checkout',[]);
   $requestedOptionId=$request->query('delivery_option_id',$request->session()->getOldInput('delivery_option_id',$request->session()->get('checkout_delivery_option_id',$cardTransferCheckout['delivery_option_id']??null)));
@@ -85,7 +85,7 @@ class CheckoutController extends Controller {
   $coupon=\App\Models\Coupon::where('code',$request->session()->get('coupon_code'))->first();
   $discount=$coupon&&$coupon->isAvailable()?$coupon->discountFor($subtotal):0;$total=max(0,$subtotal+$shipping-$discount);
   $integrationSettings=IntegrationSetting::current();
-  return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','settings','deliveryOptions','shippingOptions','pickupBranches','selectedDeliveryOption','integrationSettings','cardTransferCheckout'));
+  return view('checkout.index',compact('lines','subtotal','shipping','total','coupon','discount','settings','deliveryOptions','shippingOptions','pickupBranches','businessUnits','selectedDeliveryOption','integrationSettings','cardTransferCheckout'));
  }
 
  private function cardDestinationOptions(IntegrationSetting $integration): array {
@@ -137,9 +137,9 @@ class CheckoutController extends Controller {
    if(($variantId&&!$variant)||($product->variants->isNotEmpty()&&!$variant)){$removedUnavailable=true;continue;}
    $price=$variant?$variant->price:$product->price;
    if($price===null){$removedUnavailable=true;continue;}
-   $qty=(int)$quantity;$stock=$variant?(int)$variant->stock:(int)$product->stock;
+   $qty=(int)$quantity;$available=app(UnitInventoryService::class)->availableAcrossUnits($product,$variant);
    if($qty<1||$qty>20)return redirect()->route('cart.index')->withErrors(['cart'=>'تعداد انتخاب‌شده برای '.$product->name.' معتبر نیست.']);
-   if($qty>$stock-$this->reserved($productId,$variant?->id))return redirect()->route('cart.index')->withErrors(['cart'=>'موجودی آزاد '.$product->name.' برای تنوع انتخاب‌شده کافی نیست.']);
+   if($qty>$available)return redirect()->route('cart.index')->withErrors(['cart'=>'موجودی آزاد '.$product->name.' برای تنوع انتخاب‌شده کافی نیست.']);
    $validCart[$key]=$qty;
    $subtotal+=$price*$qty;
   }
