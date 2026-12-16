@@ -89,6 +89,32 @@ class BusinessUnitStaffAccessTest extends TestCase
         $this->post(route('admin.business-units.select', $otherUnit))->assertForbidden();
     }
 
+    public function test_changing_staff_role_resets_unit_permissions_but_keeps_membership(): void
+    {
+        $superadmin = User::factory()->create(['is_admin' => true, 'is_super_admin' => true]);
+        $staff = User::factory()->create(['is_admin' => false, 'is_super_admin' => false]);
+        $staff->roles()->attach(Role::where('name', 'seller')->firstOrFail());
+
+        $unit = BusinessUnit::create(['name' => 'شعبه', 'code' => 'branch-role-reset']);
+        $permission = Permission::where('name', 'sales.create')->firstOrFail();
+        $staff->businessUnits()->attach($unit);
+        $staff->businessUnitPermissions($unit)->sync([$permission->id]);
+
+        $this->actingAsAdmin($superadmin)
+            ->put(route('admin.staff.update', $staff), [
+                'role_id' => Role::where('name', 'warehouse')->value('id'),
+                'is_active' => 1,
+            ])
+            ->assertRedirect();
+
+        $this->assertTrue($staff->fresh()->businessUnits()->whereKey($unit->id)->exists());
+        $this->assertDatabaseMissing('business_unit_user_permission', [
+            'business_unit_id' => $unit->id,
+            'user_id' => $staff->id,
+            'permission_id' => $permission->id,
+        ]);
+    }
+
     public function test_inactive_business_unit_grants_no_permissions(): void
     {
         $staff = User::factory()->create(['is_admin' => false, 'is_super_admin' => false]);
