@@ -19,7 +19,7 @@ class OrderFulfillmentService {
    $lockedOrder=Order::whereKey($order->id)->lockForUpdate()->first();if(!$lockedOrder)return false;
    if($lockedOrder->stock_deducted_at)return true;
    if($lockedOrder->payment_status!=='paid'||$lockedOrder->status==='refund_required')return false;
-   if($lockedOrder->status==='cancelled'){$this->changeStatus($lockedOrder,'refund_required','پرداخت پس از لغو سفارش تأیید شد؛ بازپرداخت لازم است.');return false;}
+   if($lockedOrder->status==='cancelled'){$this->changeStatus($lockedOrder,'refund_required','پرداخت پس از لغو سفارش تأیید شد؛ بازپرداخت لازم است.');return false;}\n   $unitResult = app(UnitOrderLifecycleService::class)->deductPaidOrder($lockedOrder);\n   if ($unitResult !== null) return $unitResult;
    $items=$lockedOrder->items()->get()->groupBy(fn($item)=>$this->key($item->product_id,$item->product_variant_id));
    if($items->isEmpty()){$this->changeStatus($lockedOrder,'paid_stock_issue','کسر موجودی سفارش با مشکل مواجه شد و نیاز به بررسی دارد.');return false;}
    $productIds=$items->flatMap(fn($rows)=>$rows)->pluck('product_id')->filter()->unique()->sort()->values();
