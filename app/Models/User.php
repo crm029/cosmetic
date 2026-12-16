@@ -24,7 +24,7 @@ class User extends Authenticatable {
  }
  public function hasPermissionInUnit(string $permission, BusinessUnit $unit): bool {
   if($this->is_super_admin)return true;
-  if(!$this->is_active || !$this->businessUnits()->whereKey($unit->id)->exists())return false;
+  if(!$this->is_active || !$unit->is_active || !$this->businessUnits()->whereKey($unit->id)->exists())return false;
   return $this->businessUnitPermissions($unit)->where('permissions.name',$permission)->exists();
  }
  public function isStaffAccount(): bool {
@@ -33,6 +33,14 @@ class User extends Authenticatable {
  public function hasPermission(string $permission): bool {
   if($this->is_super_admin)return true;
   if(!$this->is_active)return false;
+
+  if($this->businessUnits()->exists()){
+   $unitId=session('active_business_unit_id');
+   if(!$unitId)return false;
+   $unit=BusinessUnit::query()->whereKey($unitId)->where('is_active',true)->first();
+   return $unit ? $this->hasPermissionInUnit($permission,$unit) : false;
+  }
+
   return $this->permissions()->where('permissions.name',$permission)->exists();
  }
  public function verifiedMobile(): ?string {
