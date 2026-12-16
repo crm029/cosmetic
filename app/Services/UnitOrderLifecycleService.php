@@ -51,6 +51,13 @@ class UnitOrderLifecycleService
                     'پرداخت تأیید شد؛ سفارش حضوری تا تکمیل انتقال کالا به شعبه مقصد در انتظار تأمین است.'
                 );
 
+                DB::afterCommit(function () use ($order) {
+                    $freshOrder = Order::with(['items', 'unitFulfillments.orderItem', 'unitFulfillments.source', 'unitFulfillments.destination'])->find($order->id);
+                    if ($freshOrder) {
+                        app(\App\Services\Bale\BaleNotificationService::class)->notifyOrderPaid($freshOrder);
+                    }
+                });
+
                 return false;
             }
         }
