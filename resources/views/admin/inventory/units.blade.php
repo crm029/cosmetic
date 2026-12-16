@@ -51,11 +51,21 @@
                     </form>
                 @else
                     @if($product->variants->isNotEmpty())
+                        @if($product->variants->contains(fn ($variant) => !$variant->is_unit_managed))
+                            <form method="POST" action="{{ route('admin.unit-inventory.initialize', $product) }}" onsubmit="return confirm('موجودی قدیمی تنوع‌های منتقل‌نشده به واحد فعال منتقل شود؟')">
+                                @csrf
+                                <button class="button button-outline" type="submit">انتقال تنوع‌های قدیمی به {{ $unit->name }}</button>
+                            </form>
+                        @endif
                         @foreach($product->variants as $variant)
                             <div class="unit-stock-row">
                                 <div>
                                     <strong>{{ $variant->name }}</strong>
-                                    <small>موجودی فیزیکی: {{ number_format($variant->unit_stock?->quantity ?? 0) }} | آزاد: {{ number_format($variant->unit_available) }}</small>
+                                    @if($variant->is_unit_managed)
+                                        <small>موجودی فیزیکی: {{ number_format($variant->unit_stock?->quantity ?? 0) }} | آزاد: {{ number_format($variant->unit_available) }}</small>
+                                    @else
+                                        <small>موجودی قدیمی منتقل‌نشده: {{ number_format($variant->stock) }}</small>
+                                    @endif
                                 </div>
                                 <form method="POST" action="{{ route('admin.unit-inventory.adjust', $product) }}" class="unit-stock-adjust-form">
                                     @csrf
