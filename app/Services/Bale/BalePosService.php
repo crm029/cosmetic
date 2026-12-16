@@ -123,12 +123,16 @@ class BalePosService
             }
 
             $reservations = app(StockReservationService::class);
+            $inventory = app(UnitInventoryService::class);
+            $unitId = (int) ($data['business_unit_id'] ?? 0);
             $buttons = [];
             foreach ($products as $product) {
                 if ($product->variants->isNotEmpty()) {
                     foreach ($product->variants as $variant) {
                         $price = $variant->price === null ? 'قیمت نامشخص' : number_format($variant->price).' تومان';
-                        $available = $reservations->availableQuantity($product, $variant);
+                        $available = $inventory->hasUnitStock($product, $variant)
+                            ? ($unitId > 0 ? $inventory->availableInUnit($unitId, $product, $variant) : 0)
+                            : $reservations->availableQuantity($product, $variant);
                         $buttons[] = [[
                             'text' => $product->name.' · '.$variant->name.' | SKU: '.($variant->sku ?: '—').' | '.$price.' | موجودی آزاد '.$available,
                             'callback_data' => 'pos.select.'.$product->id.'.'.$variant->id,
@@ -136,7 +140,9 @@ class BalePosService
                     }
                 } else {
                     $price = $product->price === null ? 'قیمت نامشخص' : number_format($product->price).' تومان';
-                    $available = $reservations->availableQuantity($product);
+                    $available = $inventory->hasUnitStock($product)
+                        ? ($unitId > 0 ? $inventory->availableInUnit($unitId, $product) : 0)
+                        : $reservations->availableQuantity($product);
                     $buttons[] = [[
                         'text' => $product->name.' | SKU: '.($product->sku ?: '—').' | '.$price.' | موجودی آزاد '.$available,
                         'callback_data' => 'pos.select.'.$product->id.'.0',
@@ -197,7 +203,13 @@ class BalePosService
         abort_if($variantId && (!$variant || !$variant->is_active), 404);
         abort_if(!$variant && $product->variants->where('is_active', true)->isNotEmpty(), 422);
 
-        $available = app(StockReservationService::class)->availableQuantity($product, $variant);
+        $subscriber = DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->first();
+        $conversationData = (array) json_decode($subscriber?->conversation_data ?: '{}', true);
+        $unitId = (int) ($conversationData['business_unit_id'] ?? 0);
+        $inventory = app(UnitInventoryService::class);
+        $available = $inventory->hasUnitStock($product, $variant)
+            ? ($unitId > 0 ? $inventory->availableInUnit($unitId, $product, $variant) : 0)
+            : app(StockReservationService::class)->availableQuantity($product, $variant);
         if ($available < 1) {
             $bot->sendMessage($chatId, 'موجودی آزاد این کالا برای فروش حضوری کافی نیست؛ ممکن است موجودی آن برای سفارش‌های اینترنتی رزرو شده باشد.');
             return;
@@ -209,6 +221,8 @@ class BalePosService
             'product_name' => $product->name,
             'variant_name' => $variant?->name,
             'website_price' => $variant ? $variant->price : $product->price,
+            'business_unit_id' => $unitId ?: null,
+            'unit_managed' => $inventory->hasUnitStock($product, $variant),
         ];
         DB::table('bale_subscribers')->where('bale_user_id', (string) $chatId)->update([
             'conversation_state' => 'pos.quantity',
