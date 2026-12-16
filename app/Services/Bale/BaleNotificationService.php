@@ -33,22 +33,51 @@ class BaleNotificationService
             })
             ->get(['id', 'bale_user_id']);
 
-        if ($admins->isEmpty()) {
-            Log::warning('No active admin or super-admin has a Bale chat linked.');
+        $this->sendToUsers($admins, $message, 'admin');
+    }
+
+    public function notifyStoreManager(string $message): void
+    {
+        $managers = User::query()
+            ->where('is_active', true)
+            ->where('is_super_admin', false)
+            ->whereNotNull('bale_user_id')
+            ->where('bale_user_id', '<>', '')
+            ->where(function ($query) {
+                $query->where('is_admin', true)
+                    ->orWhereHas('roles', fn ($roles) => $roles->where('roles.name', 'admin'));
+            })
+            ->get(['id', 'bale_user_id']);
+
+        $this->sendToUsers($managers, $message, 'store-manager');
+    }
+
+    public function notifySuperAdmins(string $message): void
+    {
+        $superAdmins = User::query()
+            ->where('is_active', true)
+            ->where('is_super_admin', true)
+            ->whereNotNull('bale_user_id')
+            ->where('bale_user_id', '<>', '')
+            ->get(['id', 'bale_user_id']);
+
+        $this->sendToUsers($superAdmins, $message, 'super-admin');
+    }
+
+    private function sendToUsers($users, string $message, string $recipientType): void
+    {
+        if ($users->isEmpty()) {
+            Log::warning('No active '.$recipientType.' users have a Bale chat linked.');
             return;
         }
 
-        foreach ($admins as $admin) {
+        foreach ($users as $recipient) {
             try {
-                $this->bot->sendMessage((string) $admin->bale_user_id, $message);
-                Log::info('Bale admin notification delivered.', [
-                    'user_id' => $admin->id,
-                    'chat_id' => (string) $admin->bale_user_id,
-                ]);
-            } catch (\Throwable $exception) {
-                Log::warning('Could not send admin Bale notification.', [
-                    'user_id' => $admin->id,
-                    'chat_id' => (string) $admin->bale_user_id,
+                $this->bot->sendMessage((string) $recipient->bale_user_id, $message);
+            } catch (\\Throwable $exception) {
+                Log::warning('Could not send '.$recipientType.' Bale notification.', [
+                    'user_id' => $recipient->id,
+                    'chat_id' => (string) $recipient->bale_user_id,
                     'exception' => get_class($exception),
                     'message' => $exception->getMessage(),
                 ]);
@@ -57,16 +86,6 @@ class BaleNotificationService
     }
 
     // Keep existing method names compatible with other notification flows.
-    public function notifyStoreManager(string $message): void
-    {
-        $this->notifyAdminsAndSuperAdmins($message);
-    }
-
-    public function notifySuperAdmins(string $message): void
-    {
-        $this->notifyAdminsAndSuperAdmins($message);
-    }
-
     public function notifyOrderPaid(Order $order): void
     {
         if (AdminAuditLog::where('action', 'bale.order.paid.notified')
