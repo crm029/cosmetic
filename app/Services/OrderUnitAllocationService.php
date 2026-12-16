@@ -1,15 +1,15 @@
 <?php
 
-namespace App\\Services;
+namespace App\Services;
 
-use App\\Models\\BusinessUnit;
-use App\\Models\\BusinessUnitStock;
-use App\\Models\\BusinessUnitTransfer;
-use App\\Models\\Order;
-use App\\Models\\OrderItemFulfillment;
-use Illuminate\\Support\\Collection;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\Support\\Str;
+use App\Models\BusinessUnit;
+use App\Models\BusinessUnitStock;
+use App\Models\BusinessUnitTransfer;
+use App\Models\Order;
+use App\Models\OrderItemFulfillment;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 class OrderUnitAllocationService
