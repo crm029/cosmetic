@@ -20,20 +20,23 @@ class UnitInventoryService
      */
     public function availableAcrossUnits(Product $product, ?ProductVariant $variant = null): int
     {
-        $stocks = BusinessUnitStock::query()
+        $allStocks = BusinessUnitStock::query()
+            ->with('businessUnit')
             ->where('product_id', $product->id)
             ->when(
                 $variant,
                 fn ($query) => $query->where('product_variant_id', $variant->id),
                 fn ($query) => $query->whereNull('product_variant_id')
             )
-            ->whereHas('businessUnit', fn ($query) => $query->where('is_active', true))
             ->get();
 
-        if ($stocks->isEmpty()) {
+        if ($allStocks->isEmpty()) {
             return $this->legacyReservations->availableQuantity($product, $variant);
         }
 
+        // Once a product has unit-scoped records, inactive units must not
+        // make the service fall back to legacy global stock.
+        $stocks = $allStocks->filter(fn ($stock) => (bool) $stock->businessUnit?->is_active);
         $total = 0;
 
         foreach ($stocks as $stock) {
@@ -63,6 +66,7 @@ class UnitInventoryService
     ): int {
         $stock = BusinessUnitStock::query()
             ->where('business_unit_id', $businessUnitId)
+            ->whereHas('businessUnit', fn ($query) => $query->where('is_active', true))
             ->where('product_id', $product->id)
             ->when(
                 $variant,
