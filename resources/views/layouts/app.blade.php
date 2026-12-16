@@ -57,6 +57,7 @@
    @if(auth()->user()->hasPermission('settings.manage'))<a class="admin-side-link {{ request()->routeIs('admin.settings*') ? 'active' : '' }}" href="{{ route('admin.settings') }}"><span>⚙</span> تنظیمات</a>@endif
    @if(auth()->user()->hasPermission('sales.create'))<a class="admin-side-link {{ request()->routeIs('admin.pos*') ? 'active' : '' }}" href="{{ route('admin.pos') }}"><span>▣</span> فروش حضوری</a>@endif
    @if(auth()->user()->hasPermission('users.manage'))<a class="admin-side-link {{ request()->routeIs('admin.staff*') ? 'active' : '' }}" href="{{ route('admin.staff') }}"><span>♙</span> کاربران و دسترسی‌ها</a>@endif
+   @if(auth()->user()->hasPermission('users.manage'))<a class="admin-side-link {{ request()->routeIs('admin.business-units*') ? 'active' : '' }}" href="{{ route('admin.business-units.index') }}"><span>▦</span> واحدهای تجاری</a>@endif
    <div class="admin-sidebar-bottom"><a href="{{ route('admin.profile') }}">پروفایل و تغییر رمز</a><a href="{{ route('home') }}" target="_blank" rel="noopener">مشاهده فروشگاه ↗</a><form method="POST" action="{{ route('admin.logout') }}">@csrf<button type="submit">خروج امن از حساب</button></form></div>
   </aside>
   <div class="admin-main-content">@yield('content')</div>
