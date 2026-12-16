@@ -9,6 +9,7 @@ use App\Models\BusinessUnitTransferItem;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Services\UnitInventoryService;
+use App\Services\Bale\BaleNotificationService;
 use App\Services\UnitOrderLifecycleService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
