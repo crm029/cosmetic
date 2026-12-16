@@ -118,14 +118,18 @@ class BusinessUnitTransferController extends Controller
     public function cancel(Request $request, BusinessUnitTransfer $businessUnitTransfer)
     {
         abort_unless(
-            !$businessUnitTransfer->order_id
-            && $businessUnitTransfer->status === 'pending'
-            && (int) $request->session()->get('active_business_unit_id') === (int) $businessUnitTransfer->source_business_unit_id,
+            (int) $request->session()->get('active_business_unit_id') === (int) $businessUnitTransfer->source_business_unit_id,
             403,
-            'فقط حواله دستی در انتظار ارسال از واحد مبدأ قابل لغو است.'
+            'برای لغو حواله باید واحد مبدأ را فعال کنید.'
         );
 
-        $businessUnitTransfer->update(['status' => 'cancelled']);
+        DB::transaction(function () use ($businessUnitTransfer) {
+            $locked = BusinessUnitTransfer::query()->whereKey($businessUnitTransfer->id)->lockForUpdate()->firstOrFail();
+            if ($locked->order_id || $locked->status !== 'pending') {
+                throw ValidationException::withMessages(['transfer' => 'فقط حواله دستی در انتظار ارسال قابل لغو است.']);
+            }
+            $locked->update(['status' => 'cancelled']);
+        });
 
         return back()->with('success', 'حواله لغو شد و موجودی آن دوباره آزاد شد.');
     }
