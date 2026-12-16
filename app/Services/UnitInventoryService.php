@@ -59,6 +59,18 @@ class UnitInventoryService
         return $total;
     }
 
+    public function hasUnitStock(Product $product, ?ProductVariant $variant = null): bool
+    {
+        return BusinessUnitStock::query()
+            ->where('product_id', $product->id)
+            ->when(
+                $variant,
+                fn ($query) => $query->where('product_variant_id', $variant->id),
+                fn ($query) => $query->whereNull('product_variant_id')
+            )
+            ->exists();
+    }
+
     public function availableInUnit(
         int $businessUnitId,
         Product $product,
